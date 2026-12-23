@@ -37,13 +37,14 @@ namespace Match3.Authoring.Editor
         int heldCell;
         bool recording;
 
-        public PreviewStage(PieceAsset focus, int width, int height, BoardTiming timing)
+        /// <param name="alone">只有本棋子，没有别的棋子，也没有棋盘规则。</param>
+        public PreviewStage(PieceAsset focus, int width, int height, BoardTiming timing, bool alone = false)
         {
             Width = width;
             Height = height;
-            pieces = PieceLibrary.All().Where(piece => piece == focus || PieceExport.Problems(piece).Count == 0).ToList();
+            pieces = alone ? new List<PieceAsset> { focus } : PieceLibrary.All().Where(piece => piece == focus || PieceExport.Problems(piece).Count == 0).ToList();
             focusKind = pieces.IndexOf(focus);
-            var rules = RulesExport.Asset;   // 没存盘的改动也算
+            var rules = alone ? null : RulesExport.Asset;   // 没存盘的改动也算
             config = new GameConfig(pieces.Select(piece => piece.ToDef()).ToList(),
                 rules == null ? new BoardRules(new MatchRule[0]) : rules.ToRules(pieces, new List<string>()), new LevelDef
             {
@@ -129,6 +130,19 @@ namespace Match3.Authoring.Editor
             view.EndAndDrawPreview(rect);
         }
 
+        /// <summary>棋盘上只有这一个棋子时的样子，画成一张正方形的图。用完由调用的人销毁。</summary>
+        public static Texture2D PictureOf(PieceAsset piece, int pixels)
+        {
+            var def = piece.ToDef();
+            using var stage = new PreviewStage(piece, def.Width, def.Height, new BoardTiming(), alone: true);
+            stage.view.camera.orthographicSize = Mathf.Max(def.Width, def.Height) / 2f;
+            stage.view.BeginStaticPreview(new Rect(0f, 0f, pixels, pixels));
+            stage.view.Render(allowScriptableRenderPipeline: true, updatefov: false);
+            var picture = stage.view.EndStaticPreview();
+            picture.hideFlags = HideFlags.HideAndDontSave;
+            return picture;
+        }
+
         /// <summary>做完这些以后的局面，用来判断下一个手势能不能做。和正在演的互不影响。</summary>
         public Sandbox Replay(IEnumerable<PreviewMove> moves) => Replay(moves, out _);
 
@@ -176,6 +190,7 @@ namespace Match3.Authoring.Editor
             {
                 case PreviewMove.Kinds.Swap: return sandbox.Swap(move.Cell, move.To).Reject;
                 case PreviewMove.Kinds.Destroy: return sandbox.Destroy(move.Cell).Reject;
+                case PreviewMove.Kinds.Hit: return sandbox.Hit(move.Cell, move.Damage) ? Reject.None : Reject.NotClickable;
                 case PreviewMove.Kinds.Paint:
                     var painted = PieceAt(sandbox, move.Cell);
                     if (painted != null && ColorsOf(painted).Contains(move.Color)) sandbox.Paint(move.Cell, move.Color);
@@ -209,22 +224,29 @@ namespace Match3.Authoring.Editor
         void Play(Sandbox sandbox, in PreviewMove move)
         {
             string who = NameAt(sandbox.State, move.Cell);
+            int health = HealthAt(sandbox.State, move.Cell);
             var reject = Apply(sandbox, move, ref focus);
             var events = sandbox.State.Events;
             foreach (var e in events)
                 if (e.Kind == EventKind.Died && e.Entity == focus) heldCell = e.To;
-            Timeline.Title = TitleOf(move, who, reject);
+            Timeline.Title = TitleOf(move, who, health, reject);
             if (reject == Reject.None) player.Play(events);
             else if (reject == Reject.NoEffect) player.PlaySwapBack(move.Cell, move.To);
             else if (reject == Reject.NotSwappable) player.PlayBlocked(move.Cell, move.To);
         }
 
-        string TitleOf(in PreviewMove move, string who, Reject reject)
+        /// <param name="health">这一格的棋子原来有几点血，没有血量就是 0。</param>
+        string TitleOf(in PreviewMove move, string who, int health, Reject reject)
         {
             switch (move.Kind)
             {
                 case PreviewMove.Kinds.Place: return reject == Reject.None ? "放下" + move.Piece.DisplayName : "放不下";
                 case PreviewMove.Kinds.Destroy: return "点击" + who + (reject == Reject.None ? "" : "：没有血量，打不掉");
+                case PreviewMove.Kinds.Hit:   // 打中了没死的，棋子上看不出来，所以血量写在这里
+                    int damage = (int)move.Damage;
+                    string kind = Labels.Of(typeof(DamageKinds)).First(label => label.Value == damage).Name;
+                    return "点击" + who + "：" + (reject == Reject.None ? "受到 1 点" + kind + "伤害，血量 " + health + " → " + (health - 1)
+                        : health > 0 ? "不吃" + kind + "伤害，没有反应" : "没有血量，没有反应");
                 case PreviewMove.Kinds.Swap:
                     bool upright = move.To % Width == move.Cell % Width;
                     string way = upright ? (move.To > move.Cell ? "下" : "上") : move.To > move.Cell ? "右" : "左";
@@ -297,6 +319,12 @@ namespace Match3.Authoring.Editor
         {
             var entity = state.Board.Top(cell);
             return entity.IsNone ? "" : entity == focus ? "本棋子" : NameOf(state, entity);
+        }
+
+        static int HealthAt(GameState state, int cell)
+        {
+            var entity = state.Board.Top(cell);
+            return !entity.IsNone && state.World.TryGet(entity, out Health health) ? health.Current : 0;
         }
 
         string NameOf(GameState state, Entity entity)

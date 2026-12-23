@@ -24,7 +24,7 @@ namespace Match3.Authoring
             foreach (var field in component.Fields) Field(field.MemberName);
         }
 
-        /// <summary>按类型选控件：整数、开关、多选、单选、范围。</summary>
+        /// <summary>按类型选控件：整数、开关、多选、单选、范围、终点规则。</summary>
         public void Field(string member)
         {
             var info = Info(member);
@@ -32,6 +32,7 @@ namespace Match3.Authoring
             if (type == typeof(int)) Number(member);
             else if (type == typeof(YesNo)) Check(member);
             else if (type == typeof(Area)) AreaGrid(member);
+            else if (type == typeof(SeekOrder)) SeekOrderList.Draw(info.Name, Property(member));
             else if (!info.One && type.IsDefined(typeof(System.FlagsAttribute), false)) Toggles(member);
             else if (type.IsEnum) Choice(member);
             else EditorGUILayout.HelpBox("还没有写 " + type.Name + " 类型的控件。", MessageType.Warning);

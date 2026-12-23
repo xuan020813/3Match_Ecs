@@ -14,7 +14,7 @@ namespace Match3.Authoring.Editor
     /// </summary>
     sealed class AddComponentPopup : PopupWindowContent
     {
-        const float SearchHeight = 32f, NameHeight = 18f, PadX = 11f, PadY = 6f, ScrollbarWidth = 14f;
+        const float SearchHeight = 32f, PadX = CardStyles.OptionPadX, ScrollbarWidth = 14f;
         const float LeastWidth = 300f, MostHeight = 480f;
         const string SearchField = "搜组件";
 
@@ -85,19 +85,11 @@ namespace Match3.Authoring.Editor
             bool has = piece.Has(component);
             var now = Event.current;
             if (now.type == EventType.MouseMove && row.Contains(now.mousePosition)) Choose(has ? null : component);
-            if (component == chosen) EditorGUI.DrawRect(row, CardStyles.Selected);
-            else if (!first) EditorGUI.DrawRect(new Rect(row.x, row.y, row.width, 1f), CardStyles.Divider);
-
             var along = Missing(component).ToList();
             string note = has ? "✓ 已添加" : along.Count == 0 ? "" : "一起带上：" + PieceAssetEditor.Names(along);
-            var name = new Rect(row.x + PadX, row.y + PadY, row.width - 2f * PadX, NameHeight);
+            CardStyles.DrawOption(row, component.Name, note, component.About, TextWidth, enabled: !has, selected: component == chosen, first);
             using (new EditorGUI.DisabledScope(has))
-            {
-                GUI.Label(name, component.Name, CardStyles.Title);
-                GUI.Label(name, note, CardStyles.Note);
-                GUI.Label(new Rect(name.x, name.yMax, TextWidth, row.height - NameHeight - 2f * PadY), component.About, CardStyles.About);
                 if (GUI.Button(row, GUIContent.none, GUIStyle.none)) Add(component, next: null);
-            }
         }
 
         /// <summary>上下键选，回车加，Esc 关。要赶在搜索框之前收，不然会被它吃掉；正在用输入法拼字时留给输入法。</summary>
@@ -156,6 +148,6 @@ namespace Match3.Authoring.Editor
 
         /// <summary>给滚动条留出位置，出不出现说明都在同一处换行。</summary>
         float TextWidth => width - 2f * PadX - ScrollbarWidth;
-        float HeightOf(ComponentType component) => NameHeight + Mathf.Ceil(CardStyles.About.CalcHeight(new GUIContent(component.About), TextWidth)) + 2f * PadY;
+        float HeightOf(ComponentType component) => CardStyles.OptionHeight(component.About, TextWidth);
     }
 }

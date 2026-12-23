@@ -5,6 +5,7 @@ using Match3.Client;
 using Match3.Game;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace Match3.Tests.EditMode
@@ -77,6 +78,22 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(Focus, stage.HeldCell);
             stage.Seek(timeline.Length);
             Assert.AreEqual(-1, stage.HeldCell);
+        }
+
+        /// <summary>打一次伤害：吃的扣血，死了和平常一样播；不吃的什么也不播，标题说明原因。</summary>
+        [Test]
+        public void Hitting_with_one_kind_of_damage_says_what_happened()
+        {
+            var timeline = Show(PreviewMove.Hit(Focus, DamageKinds.Explosion), Fruit(Right));
+            Assert.AreEqual("点击本棋子：受到 1 点爆炸伤害，血量 1 → 0", timeline.Title);
+            CollectionAssert.AreEqual(new[] { "死亡特效" }, Names(timeline.Own));
+            Assert.IsEmpty(timeline.Others);
+            Assert.IsFalse(stage.FocusAlive);
+
+            timeline = Show(PreviewMove.Hit(Focus, DamageKinds.Splash));
+            Assert.AreEqual("点击本棋子：不吃溅射伤害，没有反应", timeline.Title);
+            Assert.AreEqual(0f, timeline.Length);
+            Assert.IsTrue(stage.FocusAlive);
         }
 
         [Test]
@@ -153,6 +170,25 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(0f, stage.Timeline.Length);
             var state = stage.Replay(new[] { PreviewMove.Paint(Focus, Colors.Green) }).State;
             Assert.AreEqual(Colors.Green, state.World.Get<PieceColor>(state.Board.Top(Focus)).Value);
+        }
+
+        /// <summary>无人机是几张图拼的，左边那片螺旋桨也要在。</summary>
+        [Test]
+        public void A_picture_shows_the_whole_piece_as_on_the_board()
+        {
+            Assert.IsTrue(IsWarm(PixelOf("fruit", 0.5f, 0.5f)));
+            Assert.IsTrue(IsWarm(PixelOf("drone", 0.28f, 0.58f)));
+            Assert.IsFalse(IsWarm(PixelOf("drone", 0.1f, 0.1f)), "角上是格子，蓝的");
+
+            bool IsWarm(Color color) => color.r > color.b * 1.5f;
+            Color PixelOf(string id, float x, float y)
+            {
+                var picture = PreviewStage.PictureOf(AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf(id)), 64);
+                Assert.AreEqual((64, 64), (picture.width, picture.height));
+                var pixel = picture.GetPixel((int)(x * 64), (int)(y * 64));
+                Object.DestroyImmediate(picture);
+                return pixel;
+            }
         }
     }
 }

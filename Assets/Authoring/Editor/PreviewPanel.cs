@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Match3.Client;
+using Match3.Ecs;
 using Match3.Game;
 using UnityEditor;
 using UnityEngine;
@@ -15,8 +16,11 @@ namespace Match3.Authoring.Editor
     /// </summary>
     sealed class PreviewPanel : IDisposable
     {
-        const float StageSize = 270f, TimelineHeight = 206f, RowHeight = 18f, LabelWidth = 84f, SecondsWidth = 34f;
+        const float StageSize = 270f, RowHeight = 18f, LabelWidth = 84f, SecondsWidth = 34f;
         const int LargestBoard = 20;
+
+        /// <summary>点一下做什么：第一个是销毁，后面是每一种伤害。</summary>
+        static readonly (string Name, int Value)[] Clicks = Labels.Of(typeof(DamageKinds)).Prepend(("销毁", (int)DamageKinds.None)).ToArray();
 
         static readonly Color OwnColor = new Color(0.35f, 0.58f, 0.88f), OtherColor = new Color(0.66f, 0.55f, 0.84f), HoldColor = new Color(0.93f, 0.65f, 0.20f);
 
@@ -28,6 +32,7 @@ namespace Match3.Authoring.Editor
         float speed = 1f, time;
         bool playing;
         double lastTick;
+        int click;   // Clicks 里的第几个
         int pressed = -1, hovered = -1, landing = -1;
         Vector2 scroll;
         GUIStyle ownLabel, otherLabel, holdLabel, spanLabel;
@@ -43,7 +48,7 @@ namespace Match3.Authoring.Editor
         public void Draw(PieceAsset target, PieceView prefab)
         {
             if (target.HasBrokenCards) return;
-            Refresh(target, prefab);
+            Refresh(target);
             Tick();
             using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox, GUILayout.Height(StageSize + 8f)))
             {
@@ -61,14 +66,14 @@ namespace Match3.Authoring.Editor
         }
 
         /// <summary>换了棋子就从头来；改了数据或预制体，就照原来的手势重演，停在原来那一刻。</summary>
-        void Refresh(PieceAsset target, PieceView prefab)
+        void Refresh(PieceAsset target)
         {
             if (piece != target)
             {
                 piece = target;
                 Clear();
             }
-            int now = EditorUtility.GetDirtyCount(target) + prefab.GetComponentsInChildren<Component>(true).Where(component => component != null).Sum(EditorUtility.GetDirtyCount);
+            int now = PiecePictures.VersionOf(target);
             if (RulesExport.Asset != null) now += EditorUtility.GetDirtyCount(RulesExport.Asset);
             if (stage != null && now == version) return;
             version = now;
@@ -154,7 +159,7 @@ namespace Match3.Authoring.Editor
                     break;
                 case EventType.MouseUp when GUIUtility.hotControl == id:
                     GUIUtility.hotControl = 0;
-                    if (pressed >= 0 && under == pressed) Do(PreviewMove.Destroy(pressed));
+                    if (pressed >= 0 && under == pressed) Do(click == 0 ? PreviewMove.Destroy(pressed) : PreviewMove.Hit(pressed, (DamageKinds)Clicks[click].Value));
                     pressed = -1;
                     now.Use();
                     break;
@@ -278,7 +283,13 @@ namespace Match3.Authoring.Editor
                 GUILayout.FlexibleSpace();
                 GUILayout.Label(time.ToString("0.00") + " / " + stage.Timeline.Length.ToString("0.00") + " 秒", EditorStyles.miniLabel);
             }
-            GUILayout.Label(new GUIContent(stage.Timeline.Title, stage.Timeline.Title), EditorStyles.label);
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                Label(new GUIContent("点击", "点棋盘上的棋子会做什么。选一种伤害，就对那一格造成 1 点这种伤害，不带颜色，也不波及旁边"));
+                click = GUILayout.Toolbar(click, Clicks.Select(option => option.Name).ToArray(), EditorStyles.miniButton, GUILayout.MaxWidth(Clicks.Length * 46f));
+                GUILayout.FlexibleSpace();
+            }
+            GUILayout.Label(stage.Timeline.Title, EditorStyles.wordWrappedLabel);
 
             void Label(GUIContent text) => GUILayout.Label(text, GUILayout.ExpandWidth(false));
         }
@@ -287,7 +298,7 @@ namespace Match3.Authoring.Editor
         {
             PrepareStyles();
             var timeline = stage.Timeline;
-            var all = GUILayoutUtility.GetRect(0f, TimelineHeight, GUILayout.ExpandWidth(true));
+            var all = GUILayoutUtility.GetRect(0f, 10000f, RowHeight * 4f, 10000f, GUILayout.ExpandWidth(true), GUILayout.ExpandHeight(true));   // 上面剩下的都给它
             var last = new Rect(all.x, all.yMax - RowHeight, all.width, RowHeight);
             var body = new Rect(all.x, all.y, all.width, all.height - RowHeight - 3f);
 
@@ -336,7 +347,7 @@ namespace Match3.Authoring.Editor
         {
             string hint = !stage.FocusFits ? "棋盘太小，放不下这个棋子。"
                 : !stage.FocusAlive ? "本棋子已经没了。点「重置」，或从最左边再拖一个上来。"
-                : "从最左边把棋子拖上来，它只作参考。\n拖向旁边是交换，拖向空格是换不动。\n点一下是销毁。\n滚轮换颜色。";
+                : "从最左边把棋子拖上来，它只作参考。\n拖向旁边是交换，拖向空格是换不动。\n点一下是销毁，也可以在上面选一种伤害来打。\n滚轮换颜色。";
             GUI.Label(body, hint, EditorStyles.wordWrappedMiniLabel);
         }
 

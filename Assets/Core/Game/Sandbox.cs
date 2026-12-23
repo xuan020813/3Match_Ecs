@@ -4,7 +4,7 @@ using Match3.Ecs;
 namespace Match3.Game
 {
     /// <summary>
-    /// 编辑器里试棋子用的一局。规则和正式的一样，另外多了几件玩家做不到的事：放一个棋子、直接打掉一个棋子、换颜色。
+    /// 编辑器里试棋子用的一局。规则和正式的一样，另外多了几件玩家做不到的事：放一个棋子、直接打掉一个棋子、对一格造成一次伤害、换颜色。
     /// 正式对局和录像里没有这些。
     /// </summary>
     public sealed class Sandbox
@@ -51,6 +51,18 @@ namespace Match3.Game
             // 先排好一次足够打死它的攻击再点：点击引起了攻击，这一步就成立，后面照平常结算。
             State.Attacks.Enqueue(new Attack(Entity.None, DamageKinds.None, health.Current, cell), stackalloc int[] { cell });
             return runner.Step(State, click);
+        }
+
+        /// <summary>
+        /// 对这一格造成 1 点这种伤害，后面照平常结算。只打这一格，不带颜色，也不带溅射。
+        /// 最上层的不吃这种伤害就什么也不发生，返回 false。
+        /// </summary>
+        public bool Hit(int cell, DamageKinds kind)
+        {
+            var entity = State.Board.Top(cell);
+            if (entity.IsNone || !AttackSystem.Accepts(State, entity, kind, Colors.None)) return false;
+            runner.Hit(State, cell, kind, 1);
+            return true;
         }
 
         /// <summary>换一种颜色。不会马上连线，要等下一次操作。</summary>

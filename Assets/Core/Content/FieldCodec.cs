@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，还有「十字 3」这样的范围。</summary>
+    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，「十字 3」这样的范围，还有排好先后的「终点规则」。</summary>
     static class FieldCodec
     {
         /// <summary>读不出来时返回 false，<paramref name="problem"/> 说明应该怎么写。</summary>
@@ -36,6 +36,12 @@ namespace Match3.Content
             {
                 if (token.Type == JTokenType.String && TryReadArea((string)token, out var area)) { value = area; return true; }
                 problem = "要写成 " + string.Join("、", Labels.Of(typeof(AreaShape)).Select(l => new Area((AreaShape)l.Value, 3).ToString())) + " 这样";
+                return false;
+            }
+            if (type == typeof(SeekOrder))
+            {
+                if (token is JArray list && TryReadOrder(list, out var order)) { value = order; return true; }
+                problem = "要写成一串，排在前面的先比，每项最多写一次，能选的有：" + string.Join("、", Labels.Of(typeof(SeekRule)).Select(l => l.Name));
                 return false;
             }
             if (type.IsEnum)
@@ -76,6 +82,19 @@ namespace Match3.Content
             return at >= 0 && (area.HasSize ? parts.Length == 2 && TryReadPositive(parts[1], out area.Size) : parts.Length == 1);
         }
 
+        static bool TryReadOrder(JArray names, out SeekOrder order)
+        {
+            var rules = new List<SeekRule>();
+            order = default;
+            foreach (var name in names)
+            {
+                if (!TryReadNames(new[] { name }, Labels.Of(typeof(SeekRule)), out int rule) || rules.Contains((SeekRule)rule)) return false;
+                rules.Add((SeekRule)rule);
+            }
+            order = new SeekOrder(rules);
+            return true;
+        }
+
         static bool TryReadPositive(string text, out int value)
             => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;
 
@@ -97,6 +116,7 @@ namespace Match3.Content
             if (type == typeof(int)) return ((int)value).ToString(CultureInfo.InvariantCulture);
             if (type == typeof(YesNo)) return (YesNo)value == YesNo.Yes ? "true" : "false";
             if (type == typeof(Area)) return Quote(value.ToString());
+            if (type == typeof(SeekOrder)) return "[" + string.Join(", ", ((SeekOrder)value).ToList().Select(rule => Write(rule, typeof(SeekRule)))) + "]";
             if (type.IsEnum)
             {
                 int bits = (int)value;

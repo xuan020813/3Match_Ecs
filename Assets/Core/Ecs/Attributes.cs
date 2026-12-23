@@ -45,8 +45,10 @@ namespace Match3.Ecs
     [AttributeUsage(AttributeTargets.Field | AttributeTargets.Class)]
     public sealed class LabelAttribute : Attribute
     {
-        public LabelAttribute(string name) { Name = name; }
+        public LabelAttribute(string name, string about = "") { Name = name; About = about; }
         public string Name { get; }
+        /// <summary>一句话说清选它会怎样，只在编辑器里显示。</summary>
+        public string About { get; }
     }
 
     /// <summary>枚举里标了名字的选项，按代码里的先后，去掉 <c>except</c> 那一项。</summary>
@@ -61,6 +63,14 @@ namespace Match3.Ecs
                 if (label != null && (int)field.GetValue(null) != except) result.Add((label.Name, (int)field.GetValue(null)));
             }
             return result;
+        }
+
+        /// <summary>某个选项的说明，没有写就是空的。</summary>
+        public static string AboutOf(Type type, int value)
+        {
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+                if ((int)field.GetValue(null) == value) return field.GetCustomAttribute<LabelAttribute>()?.About ?? "";
+            return "";
         }
     }
 }

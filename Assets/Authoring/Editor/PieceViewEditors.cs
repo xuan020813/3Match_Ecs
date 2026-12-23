@@ -28,7 +28,7 @@ namespace Match3.Authoring.Editor
         }
     }
 
-    /// <summary>多一栏「默认图」，也就是主图上的图：没有颜色的棋子靠它显示，列表里的缩略图也是它。</summary>
+    /// <summary>多一栏「默认图」，也就是主图上的图：没有颜色的棋子靠它显示。</summary>
     [CustomEditor(typeof(PieceView))]
     public sealed class PieceViewEditor : PieceViewPartEditor
     {

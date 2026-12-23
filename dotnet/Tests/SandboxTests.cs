@@ -70,6 +70,29 @@ namespace Match3.Tests
             Assert.Equal(1, sandbox.State.World.Count);
         }
 
+        /// <summary>一次 1 点，只打这一格最上层；不吃的打不动。对它来说是别人打过来的，死了照样爆炸。</summary>
+        [Fact]
+        public void One_hit_takes_one_health_from_a_piece_that_takes_it()
+        {
+            var sandbox = Board("RxS", "SSS");
+            Assert.False(sandbox.Hit(1, DamageKinds.Match));
+            Assert.False(sandbox.Hit(2, DamageKinds.Explosion));   // 石头没有血量
+            Assert.Equal(9, TestBoard.HealthAt(sandbox.State, 1, 0));
+            Assert.True(sandbox.Hit(1, DamageKinds.Splash));
+            Assert.True(sandbox.Hit(1, DamageKinds.Explosion));
+            Assert.Equal(7, TestBoard.HealthAt(sandbox.State, 1, 0));
+
+            Assert.False(sandbox.Hit(0, DamageKinds.Splash));
+            Assert.True(sandbox.Hit(0, DamageKinds.Match));
+            Assert.Equal(new[] { ".xS", "SSS" }, TestBoard.Draw(sandbox.State));
+            Assert.Equal(7, TestBoard.HealthAt(sandbox.State, 1, 0));   // 旁边的箱子没有挨溅射
+            Assert.False(sandbox.Hit(0, DamageKinds.Match));   // 空格
+
+            sandbox = Board("RYG", "B*P", "RYG");
+            Assert.True(sandbox.Hit(4, DamageKinds.Explosion));
+            Assert.Equal(0, sandbox.State.World.Count);
+        }
+
         [Fact]
         public void Painting_waits_for_the_next_move_to_match()
         {

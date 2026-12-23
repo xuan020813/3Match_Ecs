@@ -1,4 +1,5 @@
 using System;
+using Match3.Ecs;
 
 namespace Match3.Game
 {
@@ -10,7 +11,7 @@ namespace Match3.Game
     public sealed class BoardRunner
     {
         /// <summary>规则代码的版本。改动会让同样的操作算出不同结果时加一，旧录像就不再拿来校验。</summary>
-        public const int RulesVersion = 4;
+        public const int RulesVersion = 5;
 
         /// <summary>一步里最多消几轮。正常玩不会到，只防配置错误造成停不下来。</summary>
         const int MaxRounds = 1000;
@@ -66,6 +67,14 @@ namespace Match3.Game
         {
             state.Events.Clear();
             lifecycle.Spawn(state, piece, cell, color);
+            Settle(state);
+        }
+
+        /// <summary>凭空对一格造成一次伤害，算到盘面稳定。不算一步，只给 <see cref="Sandbox"/> 用。</summary>
+        internal void Hit(GameState state, int cell, DamageKinds kind, int damage)
+        {
+            state.Events.Clear();
+            state.Attacks.Enqueue(new Attack(Entity.None, kind, damage, cell), stackalloc int[] { cell });
             Settle(state);
         }
 

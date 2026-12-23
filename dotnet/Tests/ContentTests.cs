@@ -14,7 +14,7 @@ namespace Match3.Tests
         /// <summary>只在测试里有的棋子，用来试水果用不到的组件和参数。</summary>
         const string Blaster = "{ \"名字\": \"爆破\", \"占格\": \"1x1\", \"层\": \"棋子层\", \"组件\": { \"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] },"
             + " \"可下落\": {}, \"可交换\": {}, \"触发\": { \"点击时\": true, \"交换时\": true }, \"爆炸\": { \"范围\": \"方形 5\", \"伤害\": 1 },"
-            + " \"寻路\": { \"终点规则\": \"优先级最高\", \"次数\": 1, \"伤害类型\": \"爆炸\", \"伤害范围\": \"单格\", \"伤害\": 2 } } }";
+            + " \"寻路\": { \"终点规则\": [\"覆盖物\", \"血量最少\"], \"次数\": 1, \"伤害类型\": \"爆炸\", \"伤害范围\": \"单格\", \"伤害\": 2 } } }";
 
         static Dictionary<string, string> With(string file, string from, string to)
         {
@@ -37,7 +37,7 @@ namespace Match3.Tests
         public void The_fruit_file_says_exactly_what_the_table_says()
         {
             var fruit = new ContentPack(Files()).PieceDefs.Single(piece => piece.Id == "fruit");
-            Assert.Equal(new[] { "血量", "颜色", "可交换", "可下落", "寻路优先级" }, fruit.Components.Values.Select(v => v.Type.Name));
+            Assert.Equal(new[] { "血量", "颜色", "可交换", "可下落" }, fruit.Components.Values.Select(v => v.Type.Name));
             Assert.True(fruit.Components.TryGet(out PieceColor color));
             Assert.Equal((TestBoard.AllColors, YesNo.Yes), (color.Options, color.Matchable));
             Assert.True(fruit.Components.TryGet(out Health health));
@@ -56,6 +56,7 @@ namespace Match3.Tests
                 Assert.Equal((AreaShape.Cross, 3, 1), (blast.Area.Shape, blast.Area.Size, blast.Damage));
                 Assert.True(pack.PieceDefs[piece].Components.TryGet(out Seek seek));
                 Assert.Equal((times, DamageKinds.Explosion, AreaShape.Cell, 1), (seek.Count, seek.Kind, seek.Area.Shape, seek.Damage));
+                Assert.Equal(TestBoard.Usual, seek.Order.ToList());
             }
             Assert.True(pack.PieceDefs[drone].Components.TryGet(out Trigger trigger));
             Assert.Equal((YesNo.Yes, YesNo.Yes), (trigger.OnClick, trigger.OnSwap));
@@ -121,6 +122,9 @@ namespace Match3.Tests
         [InlineData("pieces/test-blaster", "单格", "单格 3", "「伤害范围」要写成")]
         [InlineData("pieces/test-blaster", "\"伤害类型\": \"爆炸\"", "\"伤害类型\": [\"爆炸\"]", "能选的有：匹配、爆炸")]
         [InlineData("pieces/test-blaster", "\"伤害类型\": \"爆炸\"", "\"伤害类型\": \"溅射\"", "能选的有：匹配、爆炸")]
+        [InlineData("pieces/test-blaster", "[\"覆盖物\", \"血量最少\"]", "\"覆盖物\"", "「终点规则」要写成一串，排在前面的先比，每项最多写一次，能选的有：覆盖物、障碍、只吃爆炸、血量最少")]
+        [InlineData("pieces/test-blaster", "\"血量最少\"", "\"覆盖物\"", "每项最多写一次")]
+        [InlineData("pieces/test-blaster", "\"血量最少\"", "\"血量最多\"", "每项最多写一次")]
         [InlineData("pieces/test-blaster", "\"点击时\": true, \"交换时\": true", "\"点击时\": false, \"交换时\": false", "至少要勾一个")]
         [InlineData("pieces/test-blaster", "\"可交换\": {},", "", "勾了「交换时」，就需要「可交换」")]
         [InlineData("pieces/test-blaster", "\"伤害\": 1", "\"伤害\": 1.5", "「伤害」要写整数，不小于 1")]

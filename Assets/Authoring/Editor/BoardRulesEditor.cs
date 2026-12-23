@@ -36,8 +36,8 @@ namespace Match3.Authoring.Editor
             => new ReorderableList(serializedObject, serializedObject.FindProperty(property), true, headerHeight > 0f, true, true)
             {
                 showDefaultBackground = false,   // 外面已经有卡片了
-                drawElementBackgroundCallback = (rect, index, active, focused) => DrawRowBack(rect, index, active, focused, line: index > 0 || headerHeight > 0f),
-                drawFooterCallback = rect => DrawFooter(rect, property == "matches" ? matches : combines),
+                drawElementBackgroundCallback = (rect, index, active, focused) => ListParts.DrawRowBack(rect, index, active, focused, line: index > 0 || headerHeight > 0f),
+                drawFooterCallback = rect => ListParts.DrawButtons(rect, property == "matches" ? matches : combines),
                 headerHeight = headerHeight,
                 drawHeaderCallback = header,
                 drawElementCallback = draw,
@@ -49,23 +49,6 @@ namespace Match3.Authoring.Editor
                     list.index = at;
                 },
             };
-
-        static void DrawRowBack(Rect rect, int index, bool active, bool focused, bool line)
-        {
-            ReorderableList.defaultBehaviours.DrawElementBackground(rect, index, active, focused, true);
-            if (line && Event.current.type == EventType.Repaint) EditorGUI.DrawRect(new Rect(rect.x, rect.y, rect.width, 1f), new Color(0f, 0f, 0f, 0.25f));
-        }
-
-        /// <summary>右下角的加一行、删掉选中的那行。</summary>
-        static void DrawFooter(Rect rect, ReorderableList list)
-        {
-            const float Size = 20f;
-            if (GUI.Button(new Rect(rect.xMax - 2f * Size - 4f, rect.y, Size, Size), EditorGUIUtility.IconContent("Toolbar Plus", "|加一行"), EditorStyles.iconButton))
-                list.onAddCallback(list);   // 加的是空行，不照抄上一行
-            using (new EditorGUI.DisabledScope(list.index < 0 || list.index >= list.count))
-                if (GUI.Button(new Rect(rect.xMax - Size, rect.y, Size, Size), EditorGUIUtility.IconContent("Toolbar Minus", "|删掉选中的一行"), EditorStyles.iconButton))
-                    ReorderableList.defaultBehaviours.DoRemoveButton(list);
-        }
 
         /// <summary>棋子增减或改了名字。</summary>
         void Refresh()

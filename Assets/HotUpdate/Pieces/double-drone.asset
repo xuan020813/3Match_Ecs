@@ -42,7 +42,11 @@ MonoBehaviour:
       type: {class: SeekCard, ns: Match3.Authoring, asm: Match3.Authoring}
       data:
         value:
-          Rule: 0
+          Order:
+            First: 1
+            Second: 2
+            Third: 3
+            Fourth: 4
           Count: 3
           Kind: 4
           Area:

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using Match3.Client;
 using UnityEditor;
 using UnityEngine;
 
@@ -22,6 +21,7 @@ namespace Match3.Authoring.Editor
         readonly Dictionary<PieceAsset, (int Edits, bool Unready)> checks = new Dictionary<PieceAsset, (int, bool)>();
         List<PieceAsset> pieces = new List<PieceAsset>();
         readonly PrefabPane prefabPane = new PrefabPane();
+        readonly PiecePictures pictures = new PiecePictures();
         UnityEditor.Editor inspector;
         Vector2 pressedAt;
 
@@ -50,6 +50,7 @@ namespace Match3.Authoring.Editor
         {
             DestroyImmediate(inspector);
             prefabPane.Clear();
+            pictures.Dispose();
         }
 
         void OnProjectChange()
@@ -63,6 +64,7 @@ namespace Match3.Authoring.Editor
             pieces = PieceLibrary.All();
             checks.Clear();
             prefabPane.Clear();   // 预制体可能重新导入过
+            pictures.Refresh(pieces);
             if (!pieces.Contains(selected)) selected = pieces.FirstOrDefault();
         }
 
@@ -85,7 +87,7 @@ namespace Match3.Authoring.Editor
                     else DrawSelected(list, data);
                 }
             }
-            if (AssetPreview.IsLoadingAssetPreviews() || prefabPane.Playing) Repaint();
+            if (pictures.MakeNext() || prefabPane.Playing) Repaint();
         }
 
         void DrawToolbar()
@@ -134,7 +136,7 @@ namespace Match3.Authoring.Editor
             HandleRow(rect, piece);
 
             float y = rect.y + (RowHeight - PictureSize) / 2f;
-            DrawPicture(new Rect(rect.x + 6f, y, PictureSize, PictureSize), piece);
+            pictures.Draw(new Rect(rect.x + 6f, y, PictureSize, PictureSize), piece);
             float x = rect.x + PictureSize + 14f, width = rect.width - PictureSize - 40f;
             GUI.Label(new Rect(x, y, width, 18f), TitleOf(piece), EditorStyles.label);
             GUI.Label(new Rect(x, y + 18f, width, 16f), piece.name, EditorStyles.miniLabel);
@@ -212,7 +214,7 @@ namespace Match3.Authoring.Editor
             EditorGUILayout.Space(6f);
             using (new EditorGUILayout.HorizontalScope())
             {
-                DrawPicture(GUILayoutUtility.GetRect(PictureSize, PictureSize, GUILayout.Width(PictureSize)), selected);
+                pictures.Draw(GUILayoutUtility.GetRect(PictureSize, PictureSize, GUILayout.Width(PictureSize)), selected);
                 using (new EditorGUILayout.VerticalScope())
                 {
                     EditorGUILayout.LabelField(TitleOf(selected), EditorStyles.boldLabel);
@@ -319,27 +321,6 @@ namespace Match3.Authoring.Editor
         }
 
         static string TitleOf(PieceAsset piece) => piece.DisplayName.Length == 0 ? "（没有名字）" : piece.DisplayName;
-
-        static void DrawPicture(Rect rect, PieceAsset piece)
-        {
-            EditorGUI.DrawRect(rect, new Color(0.5f, 0.5f, 0.5f, 0.18f));
-            if (piece.Prefab == null) { DrawFallback(rect, piece); return; }
-            var outline = piece.Prefab.TryGetComponent(out PieceView view) ? view.Outline : null;
-            var sprite = piece.Prefab.GetComponentsInChildren<SpriteRenderer>(true).Where(renderer => renderer != outline).Select(renderer => renderer.sprite).FirstOrDefault(s => s != null);
-            if (sprite == null) return;
-            var picture = AssetPreview.GetAssetPreview(sprite);
-            if (picture != null) GUI.DrawTexture(rect, picture, ScaleMode.ScaleToFit);
-        }
-
-        /// <summary>和游戏里的 Fallback 一样：边框和名字。</summary>
-        static void DrawFallback(Rect rect, PieceAsset piece)
-        {
-            var color = EditorStyles.miniLabel.normal.textColor;
-            Handles.DrawSolidRectangleWithOutline(rect, Color.clear, color);
-            var style = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleCenter, padding = new RectOffset() };
-            style.fontSize = Mathf.Clamp(Mathf.FloorToInt((rect.width - 4f) / Mathf.Max(1, piece.DisplayName.Length)), 6, 12);
-            GUI.Label(rect, piece.DisplayName, style);
-        }
 
         /// <summary>点「新建」弹出来的小窗：填编号和名字。</summary>
         sealed class NewPiecePopup : PopupWindowContent

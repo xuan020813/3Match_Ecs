@@ -15,7 +15,7 @@ namespace Match3.Tests
         static GameEvent[] Flights(StepResult result) => result.Events.Where(e => e.Kind == EventKind.Flew).ToArray();
 
         [Fact]
-        public void It_blows_a_cross_and_then_flies_to_the_most_important_piece()
+        public void It_blows_a_cross_and_then_flies_to_the_best_end()
         {
             var state = Open(new[] { "RYGBPK", "GBdKRY", "PKRYGx" });
             var result = runner.Step(state, PlayerInput.Click(8));
@@ -39,29 +39,67 @@ namespace Match3.Tests
             Assert.DoesNotContain(EventKind.Flew, kinds.Skip(flight + 1));
         }
 
-        [Fact]
-        public void Equal_priorities_are_chosen_at_random()
+        /// <summary>六十个种子里去过的所有终点，从小到大。</summary>
+        int[] Ends(string[] main, string[] cover = null, PieceDef custom = null, int from = 0)
         {
             var ends = new HashSet<int>();
             for (ulong seed = 0; seed < 60; seed++)
             {
-                var state = Open(new[] { "d.xRx.x" }, seed: seed);
-                ends.Add(Flights(runner.Step(state, PlayerInput.Click(0))).Single().To);
+                var result = runner.Step(runner.NewGame(TestBoard.Config(main, cover, custom: custom), seed), PlayerInput.Click(from));
+                Assert.True(result.Legal);
+                foreach (var flight in Flights(result)) ends.Add(flight.To);
             }
-            Assert.Equal(new[] { 2, 4, 6 }, ends.OrderBy(cell => cell));   // 水果优先级低，一次也没有选中
+            return ends.OrderBy(cell => cell).ToArray();
         }
 
-        /// <summary>只看最上层：箱子被罩子盖住时，罩子没有寻路优先级，这一格就选不到。</summary>
         [Fact]
-        public void Pieces_without_a_priority_are_never_chosen()
-        {
-            var state = Open(new[] { "d.xSR" }, new[] { "..b.." });
-            Assert.Equal(4, Flights(runner.Step(state, PlayerInput.Click(0))).Single().To);
+        public void Equal_ends_are_chosen_at_random() => Assert.Equal(new[] { 2, 4, 6 }, Ends(new[] { "d.xRx.x" }));   // 障碍先于水果
 
-            state = Open(new[] { "d.xSg" }, new[] { "..b.." });
-            var result = runner.Step(state, PlayerInput.Click(0));
-            Assert.True(result.Legal);
-            Assert.Empty(Flights(result));
+        /// <summary>前一项分不出才比下一项：覆盖物、障碍、只吃爆炸、血量最少。</summary>
+        [Theory]
+        [InlineData("d.xtgR", ".....i", 5)]   // 覆盖物最先，哪怕下面是水果
+        [InlineData("d.xRtg", null, 4)]       // 都是障碍，铁块只吃爆炸
+        [InlineData("d.xRg.", null, 4)]       // 箱子血量 9，绿障碍 1
+        [InlineData("d.RY*d", null, 2, 3)]    // 特殊棋子不选，剩下水果
+        public void The_usual_order_is_compared_one_by_one(string main, string cover, params int[] ends)
+            => Assert.Equal(ends, Ends(new[] { main }, cover == null ? null : new[] { cover }));
+
+        [Fact]
+        public void The_order_belongs_to_the_piece_that_flies()
+        {
+            int[] EndsOf(params SeekRule[] order) => Ends(new[] { "?.xRt" }, custom: TestBoard.Seeker(new Area(AreaShape.Cell), order));
+            Assert.Equal(new[] { 2, 4 }, EndsOf(SeekRule.Obstacle));
+            Assert.Equal(new[] { 4 }, EndsOf(SeekRule.ExplosionOnly));
+            Assert.Equal(new[] { 3 }, EndsOf(SeekRule.LowestHealth, SeekRule.Obstacle));
+            Assert.Equal(new[] { 2, 3, 4 }, EndsOf());   // 一项都没有就完全随机
+        }
+
+        /// <summary>打一片的，数这一片里有几格符合；打不动的石头不算。血量只看落点那一格。</summary>
+        [Fact]
+        public void Wide_damage_counts_every_cell_it_covers()
+        {
+            var wide = new Area(AreaShape.Square, 3);
+            string[] main = { "?SSSYP..RG", "..SxSB..xt", "..SSSP..BY" };
+            Assert.Equal(new[] { 8, 9, 18, 19, 28, 29 }, Ends(main, custom: TestBoard.Seeker(wide, SeekRule.Obstacle)));
+            Assert.Equal(new[] { 8, 9, 28, 29 }, Ends(main, custom: TestBoard.Seeker(wide, SeekRule.Obstacle, SeekRule.LowestHealth)));
+            Assert.Equal(new[] { 13, 15, 18, 19 }, Ends(main, custom: TestBoard.Seeker(new Area(AreaShape.Row), SeekRule.Obstacle)));   // 打整行，落在这一行哪里都一样
+        }
+
+        /// <summary>只看最上层，而且要吃这类伤害：罩子只吃溅射，盖着的箱子就选不到。</summary>
+        [Fact]
+        public void What_it_cannot_hurt_is_never_chosen()
+        {
+            Assert.Equal(new[] { 4 }, Ends(new[] { "d.xSR" }, new[] { "..b.." }));
+            Assert.Empty(Ends(new[] { "d.xS." }, new[] { "..b.." }));
+        }
+
+        /// <summary>加了比较项，就要多留一个位置，每一项也要有给策划看的说明。</summary>
+        [Fact]
+        public void Every_rule_has_a_place_and_an_explanation()
+        {
+            var rules = Labels.Of(typeof(SeekRule));
+            Assert.Equal(SeekOrder.Length, rules.Count);
+            Assert.All(rules, rule => Assert.NotEmpty(Labels.AboutOf(typeof(SeekRule), rule.Value)));
         }
 
         /// <summary>三次一次一次来：前一次打掉了，后一次就换别的。</summary>

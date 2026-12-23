@@ -1,13 +1,69 @@
 using System;
+using System.Collections.Generic;
 using Match3.Ecs;
 
 namespace Match3.Game
 {
-    /// <summary>寻路时怎么选终点。</summary>
+    /// <summary>
+    /// 比较两个终点时比什么。只看棋子已有的数据，不认具体是哪种棋子，所以新做的棋子不用另外配。
+    /// 加一项时，<see cref="SeekOrder"/> 也要多留一个位置。
+    /// </summary>
     public enum SeekRule
     {
-        /// <summary>「寻路优先级」最高的一格，一样高的随机选。</summary>
-        [Label("优先级最高")] HighestPriority,
+        None = 0,
+        [Label("覆盖物", "伤害范围里，在覆盖层的格子越多越好")] Cover = 1,
+        [Label("障碍", "伤害范围里，不可匹配也不能触发的格子越多越好，覆盖物也算")] Obstacle = 2,
+        [Label("只吃爆炸", "伤害范围里，只能靠爆炸打掉的格子越多越好")] ExplosionOnly = 3,
+        [Label("血量最少", "落点那格的棋子，血量越少越好")] LowestHealth = 4,
+    }
+
+    /// <summary>几项 <see cref="SeekRule"/> 的先后：前一项分不出才比下一项。每项最多出现一次，空位都在最后。</summary>
+    [Serializable]
+    public struct SeekOrder
+    {
+        public const int Length = 4;
+        public SeekRule First, Second, Third, Fourth;
+
+        public SeekOrder(IReadOnlyList<SeekRule> rules)
+        {
+            First = Second = Third = Fourth = SeekRule.None;
+            for (int i = 0; i < rules.Count; i++) this[i] = rules[i];
+        }
+
+        /// <summary>从 0 数的第几项。</summary>
+        public SeekRule this[int index]
+        {
+            readonly get
+            {
+                switch (index)
+                {
+                    case 0: return First;
+                    case 1: return Second;
+                    case 2: return Third;
+                    case 3: return Fourth;
+                    default: throw new ArgumentOutOfRangeException(nameof(index));
+                }
+            }
+            set
+            {
+                switch (index)
+                {
+                    case 0: First = value; break;
+                    case 1: Second = value; break;
+                    case 2: Third = value; break;
+                    case 3: Fourth = value; break;
+                    default: throw new ArgumentOutOfRangeException(nameof(index));
+                }
+            }
+        }
+
+        /// <summary>去掉空位，按先后列出来。</summary>
+        public readonly List<SeekRule> ToList()
+        {
+            var rules = new List<SeekRule>();
+            for (int i = 0; i < Length; i++) if (this[i] != SeekRule.None) rules.Add(this[i]);
+            return rules;
+        }
     }
 
     /// <summary>
@@ -16,19 +72,12 @@ namespace Match3.Game
     [Serializable, Component("寻路", "该组件允许棋子被消除后飞向终点造成伤害，可以飞好几次。"), Requires(typeof(Health))]
     public struct Seek
     {
-        [Field("终点规则")] public SeekRule Rule;
+        [Field("终点规则")] public SeekOrder Order;
         [Field("次数", Min = 1, Max = 20)] public int Count;
         /// <summary>只能选一类。「溅射」是匹配带出来的，不能单独发出。</summary>
         [Field("伤害类型", One = true, Except = (int)DamageKinds.Splash)] public DamageKinds Kind;
         /// <summary>以终点那一格为中心。</summary>
         [Field("伤害范围")] public Area Area;
         [Field("伤害", Min = 1)] public int Damage;
-    }
-
-    /// <summary>没有这个组件就不会被选中。</summary>
-    [Serializable, Component("寻路优先级", "该组件允许棋子被「寻路」选为终点，数值越大越先被选中。"), Requires(typeof(Health))]
-    public struct SeekPriority
-    {
-        [Field("数值", Min = 0)] public int Value;
     }
 }

@@ -28,7 +28,7 @@ namespace Match3.Game
         {
             while (state.Seeks.TryDequeue(out var shot, out _))
             {
-                int to = FindEnd(state);
+                int to = FindEnd(state, shot.Seek);
                 if (to < 0) continue;
                 state.Events.Add(GameEvent.Flew(shot.Source, shot.Piece, shot.From, to));
                 Span<int> cells = stackalloc int[state.Board.CellCount];
@@ -39,27 +39,55 @@ namespace Match3.Game
             return false;
         }
 
-        /// <summary>最上层棋子的优先级最高的一格，一样高的等可能地选；一格都没有就是 −1。占多格的棋子，每一格都算一个。</summary>
-        static int FindEnd(GameState state)
+        /// <summary>
+        /// 从每一个能选的格子里挑最好的：照「终点规则」逐项比，前一项分不出才比下一项，都一样就等可能地选。
+        /// 一格都没有就是 −1。占多格的棋子，每一格都算一个。
+        /// </summary>
+        static int FindEnd(GameState state, in Seek seek)
         {
-            int best = -1, count = 0;
+            Span<int> ends = stackalloc int[state.Board.CellCount];
+            Span<int> best = stackalloc int[SeekOrder.Length], score = stackalloc int[SeekOrder.Length];
+            int count = 0;
             for (int cell = 0; cell < state.Board.CellCount; cell++)
             {
-                int priority = PriorityAt(state, cell);
-                if (priority < 0 || priority < best) continue;
-                if (priority > best) { best = priority; count = 0; }
-                count++;
+                if (!CanChoose(state, seek, cell)) continue;
+                for (int i = 0; i < score.Length; i++) score[i] = Score(state, seek, seek.Order[i], cell);
+                int order = count == 0 ? 1 : score.SequenceCompareTo(best);
+                if (order < 0) continue;
+                if (order > 0) { score.CopyTo(best); count = 0; }
+                ends[count++] = cell;
             }
-            if (count == 0) return -1;
-            int skip = state.Rng.Range(count);
-            for (int cell = 0; ; cell++)
-                if (PriorityAt(state, cell) == best && skip-- == 0) return cell;
+            return count == 0 ? -1 : ends[state.Rng.Range(count)];
         }
 
-        static int PriorityAt(GameState state, int cell)
+        /// <summary>最上层的打得动，又不是自己能触发的棋子（特殊棋子留给玩家用）。</summary>
+        static bool CanChoose(GameState state, in Seek seek, int cell)
         {
             var entity = state.Board.Top(cell);
-            return !entity.IsNone && state.World.TryGet(entity, out SeekPriority priority) ? priority.Value : -1;
+            return !entity.IsNone && !state.World.Has<Trigger>(entity) && AttackSystem.Accepts(state, entity, seek.Kind, Colors.None);
+        }
+
+        /// <summary>落在这一格，这一项是多少，越大越好。</summary>
+        static int Score(GameState state, in Seek seek, SeekRule rule, int end)
+        {
+            if (rule == SeekRule.None) return 0;
+            if (rule == SeekRule.LowestHealth) return -state.World.Get<Health>(state.Board.Top(end)).Current;
+            Span<int> cells = stackalloc int[state.Board.CellCount];
+            int count = seek.Area.Cells(state.Board, end, 1, 1, cells), fits = 0;
+            for (int i = 0; i < count; i++)
+                if (CanChoose(state, seek, cells[i]) && Fits(state, rule, state.Board.Top(cells[i]))) fits++;
+            return fits;
+        }
+
+        static bool Fits(GameState state, SeekRule rule, Entity entity)
+        {
+            switch (rule)
+            {
+                case SeekRule.Cover: return state.World.Get<Unit>(entity).Layer == Layer.Cover;
+                case SeekRule.Obstacle: return !state.World.TryGet(entity, out PieceColor color) || color.Matchable == YesNo.No;
+                case SeekRule.ExplosionOnly: return state.World.Get<Health>(entity).Takes == DamageKinds.Explosion;
+                default: throw new ArgumentOutOfRangeException(nameof(rule));
+            }
         }
     }
 }
