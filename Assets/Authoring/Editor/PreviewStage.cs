@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Match3.Client;
-using Match3.Content;
 using Match3.Ecs;
 using Match3.Game;
 using UnityEditor;
@@ -28,6 +27,7 @@ namespace Match3.Authoring.Editor
         readonly BoardPlayer player;
         readonly EditorFxClock clock = new EditorFxClock();
         readonly HashSet<GameObject> knownFx = new HashSet<GameObject>();
+        readonly HashSet<FxClipPlayer> knownBodies = new HashSet<FxClipPlayer>();   // 这一帧刚开始播、已经记过的
         readonly Dictionary<PieceView, string> names = new Dictionary<PieceView, string>();   // 别的棋子怎么称呼
 
         IReadOnlyList<PreviewMove> before = Array.Empty<PreviewMove>();
@@ -43,8 +43,9 @@ namespace Match3.Authoring.Editor
             Height = height;
             pieces = PieceLibrary.All().Where(piece => piece == focus || PieceExport.Problems(piece).Count == 0).ToList();
             focusKind = pieces.IndexOf(focus);
-            var rules = ContentFiles.FromDirectory(PieceExport.ContentRoot).Where(file => file.Key == ContentPack.Rules);
-            config = new GameConfig(pieces.Select(piece => piece.ToDef()).ToList(), new ContentPack(rules).Shapes, new LevelDef
+            var rules = RulesExport.Asset;   // 没存盘的改动也算
+            config = new GameConfig(pieces.Select(piece => piece.ToDef()).ToList(),
+                rules == null ? new BoardRules(new MatchRule[0]) : rules.ToRules(pieces, new List<string>()), new LevelDef
             {
                 Id = "preview",
                 Width = width,
@@ -201,7 +202,7 @@ namespace Match3.Authoring.Editor
             NameOthers(sandbox.State);
             if (last is PreviewMove move) Play(sandbox, move);
             FocusAlive = sandbox.State.World.IsAlive(focus);
-            if (!recording) clock.Advance(player.Fx, 0f);
+            if (!recording) clock.Advance(player.Fx, player.Pieces, 0f);
         }
 
         /// <summary>让核心算出结果，再按结果播放，和 <see cref="PlayController.Submit"/> 一样。</summary>
@@ -236,9 +237,10 @@ namespace Match3.Authoring.Editor
         {
             Time += seconds;
             RememberFx();
+            knownBodies.Clear();
             player.Advance(seconds);
             foreach (var piece in player.Pieces) Animate(piece, seconds);
-            if (!recording) clock.Advance(player.Fx, seconds);
+            if (!recording) clock.Advance(player.Fx, player.Pieces, seconds);
         }
 
         void OnActed(PieceView piece, PieceAct act, float seconds)
@@ -254,6 +256,8 @@ namespace Match3.Authoring.Editor
             string name = Labels.Of(typeof(PieceAct)).First(label => label.Value == (int)act).Name;
             var playing = Playing(piece);
             float animation = playing != null && playing.time == 0f ? playing.length / playing.speed : 0f;
+            foreach (var body in piece.GetComponentsInChildren<FxClipPlayer>())
+                if (body.Clip != null && body.Time == 0f && knownBodies.Add(body)) animation = Mathf.Max(animation, body.Clip.length / body.Speed);
             var effects = player.Fx.Active.Where(fx => !knownFx.Contains(fx.Instance)).Select(fx => fx.Left).ToList();
             RememberFx();
 
@@ -264,7 +268,7 @@ namespace Match3.Authoring.Editor
                 return;
             }
             if (animation > 0f || act == PieceAct.Die) Timeline.CutOwnAnimation(Time);
-            if (seconds > 0f) Timeline.AddOwn(act == PieceAct.Swap ? "移动" : act == PieceAct.Drop ? "落下" : "缩小", Time, seconds);
+            if (seconds > 0f) Timeline.AddOwn(act == PieceAct.Swap ? "移动" : act == PieceAct.Drop ? "落下" : act == PieceAct.Merge ? "滑去合成" : "缩小", Time, seconds);
             if (animation > 0f) Timeline.AddOwn(name + "动画", Time, animation, animation: true);
             foreach (float left in effects) Timeline.AddOwn(name + "特效", Time, left);
             if (act != PieceAct.Die) return;
@@ -314,6 +318,7 @@ namespace Match3.Authoring.Editor
 
         static void Animate(PieceView piece, float seconds)
         {
+            foreach (var body in piece.GetComponentsInChildren<FxClipPlayer>()) body.Time += seconds * body.Speed;
             var state = Playing(piece);
             if (state == null) return;
             state.time += seconds * state.speed;

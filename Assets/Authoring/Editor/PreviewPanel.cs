@@ -69,6 +69,7 @@ namespace Match3.Authoring.Editor
                 Clear();
             }
             int now = EditorUtility.GetDirtyCount(target) + prefab.GetComponentsInChildren<Component>(true).Where(component => component != null).Sum(EditorUtility.GetDirtyCount);
+            if (RulesExport.Asset != null) now += EditorUtility.GetDirtyCount(RulesExport.Asset);
             if (stage != null && now == version) return;
             version = now;
             Dispose();

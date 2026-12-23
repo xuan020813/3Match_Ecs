@@ -57,7 +57,7 @@ namespace Match3.Tests.EditMode
         public void Requirements_come_along_and_go_together()
         {
             var piece = ScriptableObject.CreateInstance<PieceAsset>();
-            piece.Add(GameComponents.All.Get<DetonateOnClick>());
+            piece.Add(GameComponents.All.Get<Trigger>());
             Assert.IsTrue(piece.Has(GameComponents.All.Get<Health>()));
             piece.Remove(GameComponents.All.Get<Health>());
             CollectionAssert.IsEmpty(piece.Cards);

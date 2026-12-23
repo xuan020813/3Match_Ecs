@@ -13,7 +13,7 @@ namespace Match3.Game
     /// <summary>玩家点了这个棋子。只能发起攻击，不能直接改局面：没有任何攻击就算点了没反应。</summary>
     public interface IOnClicked : IReaction { void OnClicked(GameState state, Entity entity); }
 
-    /// <summary>玩家把这个棋子换到了新位置。两个棋子各通知一次。只能发起攻击，不能直接改局面：换了没有效果时要原样退回。</summary>
+    /// <summary>玩家把这个棋子换到了新位置。两个棋子各通知一次；组合成了新棋子就不通知。只能发起攻击，不能直接改局面：换了没有效果时要原样退回。</summary>
     public interface IOnSwapped : IReaction { void OnSwapped(GameState state, Entity entity, Entity other); }
 
     /// <summary>棋子死亡，还没有从棋盘上拿走。离场不算死亡，不会通知。</summary>

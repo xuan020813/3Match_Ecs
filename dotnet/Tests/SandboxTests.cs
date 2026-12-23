@@ -7,9 +7,8 @@ namespace Match3.Tests
     public class SandboxTests
     {
         const int Fruit = 0;
-        static readonly int Stone = IndexOf("stone"), Bomb = IndexOf("bomb"), Block = IndexOf("block");
+        static readonly int Stone = TestBoard.IndexOf("stone"), Bomb = TestBoard.IndexOf("bomb"), Block = TestBoard.IndexOf("block");
 
-        static int IndexOf(string id) => TestBoard.Pieces.Select((piece, i) => (piece, i)).First(p => p.piece.Id == id).i;
         static Sandbox Board(params string[] rows) => new Sandbox(TestBoard.Config(rows));
 
         [Fact]

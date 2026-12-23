@@ -13,7 +13,8 @@ namespace Match3.Tests
 
         /// <summary>只在测试里有的棋子，用来试水果用不到的组件和参数。</summary>
         const string Blaster = "{ \"名字\": \"爆破\", \"占格\": \"1x1\", \"层\": \"棋子层\", \"组件\": { \"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] },"
-            + " \"可下落\": {}, \"可交换\": {}, \"可点击引爆\": {}, \"死亡时攻击\": { \"范围\": \"5x5\", \"伤害\": 1 } } }";
+            + " \"可下落\": {}, \"可交换\": {}, \"触发\": { \"点击时\": true, \"交换时\": true }, \"爆炸\": { \"范围\": \"方形 5\", \"伤害\": 1 },"
+            + " \"寻路\": { \"终点规则\": \"优先级最高\", \"次数\": 1, \"伤害类型\": \"爆炸\", \"伤害范围\": \"单格\", \"伤害\": 2 } } }";
 
         static Dictionary<string, string> With(string file, string from, string to)
         {
@@ -26,25 +27,53 @@ namespace Match3.Tests
 
         static string OnlyError(Dictionary<string, string> files) => Assert.Single(Assert.Throws<ContentException>(() => new ContentPack(files)).Errors);
 
+        /// <summary>策划要在卡片上看到每个组件是做什么的。</summary>
+        [Fact]
+        public void Every_component_a_piece_can_have_says_what_it_does()
+            => Assert.All(GameComponents.All.Types.Where(type => type.Type != typeof(Unit)), type => Assert.StartsWith("该组件允许", type.About));
+
         /// <summary>说明第 5 节的表格：水果那一列就是这些，一个不多一个不少。</summary>
         [Fact]
         public void The_fruit_file_says_exactly_what_the_table_says()
         {
-            var fruit = Assert.Single(new ContentPack(Files()).PieceDefs);
-            Assert.Equal(new[] { "血量", "颜色", "可交换", "可下落" }, fruit.Components.Values.Select(v => v.Type.Name));
+            var fruit = new ContentPack(Files()).PieceDefs.Single(piece => piece.Id == "fruit");
+            Assert.Equal(new[] { "血量", "颜色", "可交换", "可下落", "寻路优先级" }, fruit.Components.Values.Select(v => v.Type.Name));
             Assert.True(fruit.Components.TryGet(out PieceColor color));
             Assert.Equal((TestBoard.AllColors, YesNo.Yes), (color.Options, color.Matchable));
             Assert.True(fruit.Components.TryGet(out Health health));
-            Assert.Equal((1, DamageKinds.Explosion), (health.Max, health.Takes));
+            Assert.Equal((1, DamageKinds.Match | DamageKinds.Explosion), (health.Max, health.Takes));
         }
 
-        /// <summary>内容文件都是从 Unity 的棋子资产导出的，所以读进来再写出去要一字不差。</summary>
+        /// <summary>无人机炸十字，飞一次；双无人机不能换也不能点，生成出来就触发，飞三次。</summary>
+        [Fact]
+        public void The_drones_and_the_rules_say_what_was_agreed()
+        {
+            var pack = new ContentPack(Files());
+            int drone = pack.PieceDefs.ToList().FindIndex(piece => piece.Id == "drone"), two = pack.PieceDefs.ToList().FindIndex(piece => piece.Id == "double-drone");
+            foreach (var (piece, times) in new[] { (drone, 1), (two, 3) })
+            {
+                Assert.True(pack.PieceDefs[piece].Components.TryGet(out Explosion blast));
+                Assert.Equal((AreaShape.Cross, 3, 1), (blast.Area.Shape, blast.Area.Size, blast.Damage));
+                Assert.True(pack.PieceDefs[piece].Components.TryGet(out Seek seek));
+                Assert.Equal((times, DamageKinds.Explosion, AreaShape.Cell, 1), (seek.Count, seek.Kind, seek.Area.Shape, seek.Damage));
+            }
+            Assert.True(pack.PieceDefs[drone].Components.TryGet(out Trigger trigger));
+            Assert.Equal((YesNo.Yes, YesNo.Yes), (trigger.OnClick, trigger.OnSwap));
+            Assert.False(pack.PieceDefs[two].Components.TryGet(out Trigger _));
+
+            Assert.Equal(new[] { drone, MatchRule.Nothing }, pack.BoardRules.Matches.Select(rule => rule.Product));
+            Assert.Equal(two, pack.BoardRules.ProductOf(drone, drone));
+        }
+
+        /// <summary>内容文件都是从 Unity 的资产导出的，所以读进来再写出去要一字不差。</summary>
         [Fact]
         public void Exported_files_come_back_the_same()
         {
             var files = Files();
-            foreach (var piece in new ContentPack(files).PieceDefs)
+            var pack = new ContentPack(files);
+            foreach (var piece in pack.PieceDefs)
                 Assert.Equal(files["pieces/" + piece.Id].Replace("\r\n", "\n"), PieceFile.Write(piece));
+            Assert.Equal(files["rules"].Replace("\r\n", "\n"), RulesFile.Write(pack.BoardRules, pack.PieceDefs));
         }
 
         [Fact]
@@ -54,7 +83,7 @@ namespace Match3.Tests
             {
                 string text = PieceFile.Write(piece);
                 Assert.Empty(PieceFile.Check(text, piece.Id));
-                var files = new Dictionary<string, string> { ["rules"] = Files()["rules"], ["pieces/x"] = text };
+                var files = new Dictionary<string, string> { ["rules"] = "{ \"匹配\": [], \"组合\": [] }", ["pieces/x"] = text };
                 Assert.Equal(text, PieceFile.Write(Assert.Single(new ContentPack(files).PieceDefs)));
             }
             var odd = new PieceDef("odd", "引\"号", new Blueprint(GameComponents.All.Value(new Health { Max = 0 })));
@@ -85,21 +114,36 @@ namespace Match3.Tests
         }
 
         [Theory]
-        [InlineData("pieces/test-blaster", "\"5x5\"", "\"4x5\"", "没法以占 1x1 的棋子为中心")]
-        [InlineData("pieces/test-blaster", "\"5x5\"", "5", "「范围」要写成 5x5 这样")]
+        [InlineData("pieces/test-blaster", "方形 5", "方形 4", "没法以占 1x1 的棋子为中心")]
+        [InlineData("pieces/test-blaster", "单格", "十字 2", "没法以一格为中心")]
+        [InlineData("pieces/test-blaster", "\"方形 5\"", "5", "「范围」要写成 单格、方形 3、十字 3、整行、整列 这样")]
+        [InlineData("pieces/test-blaster", "方形 5", "方形", "「范围」要写成")]
+        [InlineData("pieces/test-blaster", "单格", "单格 3", "「伤害范围」要写成")]
+        [InlineData("pieces/test-blaster", "\"伤害类型\": \"爆炸\"", "\"伤害类型\": [\"爆炸\"]", "能选的有：匹配、爆炸")]
+        [InlineData("pieces/test-blaster", "\"伤害类型\": \"爆炸\"", "\"伤害类型\": \"溅射\"", "能选的有：匹配、爆炸")]
+        [InlineData("pieces/test-blaster", "\"点击时\": true, \"交换时\": true", "\"点击时\": false, \"交换时\": false", "至少要勾一个")]
+        [InlineData("pieces/test-blaster", "\"可交换\": {},", "", "勾了「交换时」，就需要「可交换」")]
         [InlineData("pieces/test-blaster", "\"伤害\": 1", "\"伤害\": 1.5", "「伤害」要写整数，不小于 1")]
         [InlineData("pieces/test-blaster", "\"伤害\": 1", "\"伤害\": 99999999999999999999", "「伤害」要写整数")]
-        [InlineData("pieces/test-blaster", "可点击引爆", "可点击引暴", "没有「可点击引暴」这个组件")]
+        [InlineData("pieces/test-blaster", "触发", "触法", "没有「触法」这个组件")]
         [InlineData("pieces/test-blaster", "\"可下落\": {}", "\"可下落\": { \"快\": 1 }", "不认识「快」")]
-        [InlineData("pieces/test-blaster", "[\"爆炸\"]", "[\"魔法\"]", "能选的有：匹配、邻格匹配、爆炸")]
+        [InlineData("pieces/test-blaster", "[\"爆炸\"]", "[\"魔法\"]", "能选的有：匹配、溅射、爆炸")]
         [InlineData("pieces/test-blaster", "棋子层", "覆盖层", "「可交换」现在只支持棋子层上占 1x1 的棋子")]
-        [InlineData("pieces/test-blaster", "\"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] },", "", "「可点击引爆」需要「血量」")]
-        [InlineData("pieces/fruit", "\"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] },", "", "「颜色」需要「血量」")]
+        [InlineData("pieces/test-blaster", "\"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] },", "", "「触发」需要「血量」")]
+        [InlineData("pieces/fruit", "\"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"匹配\", \"爆炸\"] },", "", "「颜色」需要「血量」")]
+        [InlineData("pieces/fruit", "[\"匹配\", \"爆炸\"]", "[\"爆炸\"]", "「颜色」勾了「可匹配」，「血量」的「吃哪类伤害」就要选「匹配」")]
         [InlineData("pieces/fruit", "\"可匹配\": true", "\"可匹配\": \"是\"", "「可匹配」要写 true 或 false")]
         [InlineData("pieces/fruit", "\"最大值\": 1", "\"最大值\": 0", "不小于 1")]
         [InlineData("levels/demo", "\"fruit\": 1", "\"apple\": 1", "没有「apple」这个棋子")]
         [InlineData("levels/demo", "\"棋盘\":", "\"图例\": { \"B\": { \"棋子\": \"test-blaster\", \"颜色\": \"红\" } }, \"棋盘\":", "爆破没有这种颜色")]
-        [InlineData("rules", "[\"###\"]", "[\"#\"]", "至少要有两个 #")]
+        [InlineData("rules", "[\"###\"]", "[\"#\"]", "第 2 个：形状至少要有两格")]
+        [InlineData("rules", "[\"###\"]", "[\"##.#\"]", "连成一片")]
+        [InlineData("rules", "[\"###\"]", "[\"###\", \"##.\"]", "永远轮不到：有这个形状的地方，一定先符合第 1 行")]
+        [InlineData("rules", "\"立即触发\": false", "\"立即触发\": 1", "「立即触发」要写 true 或 false")]
+        [InlineData("rules", "\"可镜像\": false }", "\"可镜像\": false, \"立即触发\": true }", "没有「生成」棋子")]
+        [InlineData("rules", "\"生成\": \"drone\"", "\"生成\": \"dron\"", "没有「dron」这个棋子")]
+        [InlineData("rules", "[\"drone\", \"drone\"]", "[\"drone\"]", "要写两个编号")]
+        [InlineData("rules", "[\"drone\", \"drone\"]", "[\"drone\", \"double-drone\"]", "没有「可交换」")]
         public void Mistakes_are_explained(string file, string from, string to, string message)
         {
             var errors = Assert.Throws<ContentException>(() => new ContentPack(With(file, from, to))).Errors;

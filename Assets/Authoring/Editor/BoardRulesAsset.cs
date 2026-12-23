@@ -1,0 +1,90 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Match3.Game;
+using UnityEngine;
+
+namespace Match3.Authoring.Editor
+{
+    /// <summary>
+    /// 棋盘规则：什么形状会消、消了生成什么，哪两个棋子能组合。在棋子窗口左边列表的最上面打开。
+    /// <para>只在编辑器里用。保存时导出成内容文件 rules.json，游戏和后端读的是导出的那份，见 <see cref="RulesExport"/>。</para>
+    /// </summary>
+    public sealed class BoardRulesAsset : ScriptableObject
+    {
+        public const string Path = "Assets/Settings/BoardRules.asset";
+
+        /// <summary>匹配表的一行。</summary>
+        [Serializable]
+        public sealed class MatchRow
+        {
+            /// <summary>涂在格子上的样子，<c>#</c> 是形状里的格子。</summary>
+            public string[] shape = { "###" };
+            public bool rotate = true;
+            public bool mirror;
+            /// <summary>空的就是只消除。</summary>
+            public PieceAsset product;
+            public bool trigger;
+        }
+
+        /// <summary>组合表的一行。</summary>
+        [Serializable]
+        public sealed class CombineRow
+        {
+            public PieceAsset first, second, product;
+        }
+
+        [SerializeField] List<MatchRow> matches = new List<MatchRow>();
+        [SerializeField] List<CombineRow> combines = new List<CombineRow>();
+
+        public IReadOnlyList<MatchRow> Matches => matches;
+        public IReadOnlyList<CombineRow> Combines => combines;
+
+        /// <summary>
+        /// 核心认识的规则。棋子编号是它在 <paramref name="pieces"/> 里排第几个。
+        /// 没填好的行跳过，原因记在 <paramref name="problems"/> 里；这样填到一半时，预览照样能用别的行。
+        /// </summary>
+        public BoardRules ToRules(IReadOnlyList<PieceAsset> pieces, List<string> problems)
+        {
+            var made = new List<MatchRule>();
+            for (int i = 0; i < matches.Count; i++)
+            {
+                var row = matches[i];
+                string where = "匹配第 " + (i + 1) + " 行：";
+                int product = MatchRule.Nothing;
+                if (!IsUnset(row.product)) product = Find(row.product, pieces, where + "生成的棋子", problems, toMake: true);
+                try { made.Add(new MatchRule(new MatchShape(row.shape, row.rotate, row.mirror), product, product >= 0 && row.trigger)); }
+                catch (ArgumentException e) { problems.Add(where + e.Message); }
+            }
+
+            var combined = new List<CombineRule>();
+            for (int i = 0; i < combines.Count; i++)
+            {
+                var row = combines[i];
+                string where = "组合第 " + (i + 1) + " 行：";
+                if (new[] { row.first, row.second, row.product }.Any(IsUnset)) { problems.Add(where + "三个棋子都要选"); continue; }
+                int a = Find(row.first, pieces, where + "左边的棋子", problems), b = Find(row.second, pieces, where + "右边的棋子", problems);
+                int product = Find(row.product, pieces, where + "组合成的棋子", problems, toMake: true);
+                if (a >= 0 && b >= 0 && product >= 0) combined.Add(new CombineRule(a, b, product));
+            }
+            return new BoardRules(made, combined);
+        }
+
+        /// <summary>从来没有选过。选过以后又被删掉的不算，那是一个问题。</summary>
+        public static bool IsUnset(PieceAsset piece) => piece == null && (ReferenceEquals(piece, null) || piece.GetInstanceID() == 0);
+
+        static int Find(PieceAsset piece, IReadOnlyList<PieceAsset> pieces, string what, List<string> problems, bool toMake = false)
+        {
+            if (piece == null) { problems.Add(what + "已经被删掉了"); return -1; }
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                if (pieces[i] != piece) continue;
+                if (!toMake || BoardRules.CanMake(piece.ToDef())) return i;
+                problems.Add(what + "「" + piece.DisplayName + "」要在棋子层上占 1x1");
+                return -1;
+            }
+            problems.Add(what + "「" + piece.DisplayName + "」自己还没配好");
+            return -1;
+        }
+    }
+}

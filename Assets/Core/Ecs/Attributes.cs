@@ -10,8 +10,10 @@ namespace Match3.Ecs
     [AttributeUsage(AttributeTargets.Struct)]
     public sealed class ComponentAttribute : Attribute
     {
-        public ComponentAttribute(string name) { Name = name; }
+        public ComponentAttribute(string name, string about = "") { Name = name; About = about; }
         public string Name { get; }
+        /// <summary>一句话说清它的作用，写给策划看，只在编辑器里显示。</summary>
+        public string About { get; }
     }
 
     /// <summary>这个组件依赖的其他组件，缺了就不成立。</summary>
@@ -33,26 +35,30 @@ namespace Match3.Ecs
         /// <summary>整数参数的取值范围，两端都包含。</summary>
         public int Min { get; set; } = int.MinValue;
         public int Max { get; set; } = int.MaxValue;
+        /// <summary>这种枚举平常可以多选，在这里只能选一个。</summary>
+        public bool One { get; set; }
+        /// <summary>枚举里不能在这里选的那一项。−1 就是都能选。</summary>
+        public int Except { get; set; } = -1;
     }
 
-    /// <summary>枚举选项的名字，用在内容文件和编辑器里；也可以标在画面组件的参数上，只给编辑器显示。</summary>
-    [AttributeUsage(AttributeTargets.Field)]
+    /// <summary>枚举选项的名字，用在内容文件和编辑器里；也可以标在画面组件和它的参数上，只给编辑器显示。</summary>
+    [AttributeUsage(AttributeTargets.Field | AttributeTargets.Class)]
     public sealed class LabelAttribute : Attribute
     {
         public LabelAttribute(string name) { Name = name; }
         public string Name { get; }
     }
 
-    /// <summary>枚举里标了名字的选项，按代码里的先后。</summary>
+    /// <summary>枚举里标了名字的选项，按代码里的先后，去掉 <c>except</c> 那一项。</summary>
     public static class Labels
     {
-        public static List<(string Name, int Value)> Of(Type type)
+        public static List<(string Name, int Value)> Of(Type type, int except = -1)
         {
             var result = new List<(string, int)>();
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
             {
                 var label = field.GetCustomAttribute<LabelAttribute>();
-                if (label != null) result.Add((label.Name, (int)field.GetValue(null)));
+                if (label != null && (int)field.GetValue(null) != except) result.Add((label.Name, (int)field.GetValue(null)));
             }
             return result;
         }

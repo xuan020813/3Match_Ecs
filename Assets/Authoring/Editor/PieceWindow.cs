@@ -1,18 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Match3.Client;
 using UnityEditor;
 using UnityEngine;
 
 namespace Match3.Authoring.Editor
 {
-    /// <summary>浏览和编辑全部棋子：最左边是列表，选中的棋子分两栏，左边数据，右边预制体。中间的分割线可以拖。</summary>
+    /// <summary>浏览和编辑全部棋子：最左边是列表，选中的棋子分两栏，左边数据，右边预制体。中间的分割线可以拖。列表最上面是棋盘规则。</summary>
     public sealed class PieceWindow : EditorWindow
     {
         const float RowHeight = 44f, PictureSize = 36f;
-        const float DividerWidth = 7f, LeastList = 120f, LeastData = 260f, LeastPrefab = 480f;
+        const float DividerWidth = 7f, LeastList = 120f, LeastData = 300f, LeastPrefab = 480f;
 
         [SerializeField] PieceAsset selected;
+        [SerializeField] bool showRules;   // 右边现在是棋盘规则，不是棋子
         [SerializeField] string search = "";
         [SerializeField] Vector2 listScroll, dataScroll;
         [SerializeField] float listWidth = 200f, dataWidth;   // 数据栏是 0 就还没有拖过，跟着窗口大小走
@@ -34,6 +36,13 @@ namespace Match3.Authoring.Editor
         {
             Open();
             GetWindow<PieceWindow>().Select(piece);
+        }
+
+        /// <summary>打开棋盘规则。</summary>
+        public static void OpenRules()
+        {
+            Open();
+            GetWindow<PieceWindow>().SelectRules();
         }
 
         void OnEnable() => Reload();
@@ -70,7 +79,11 @@ namespace Match3.Authoring.Editor
                     listWidth = Mathf.Clamp(x, LeastList, list + data - LeastData);
                     dataWidth = list + data - listWidth;
                 }
-                using (new EditorGUILayout.VerticalScope()) DrawSelected(list, data);
+                using (new EditorGUILayout.VerticalScope())
+                {
+                    if (showRules) DrawRules();
+                    else DrawSelected(list, data);
+                }
             }
             if (AssetPreview.IsLoadingAssetPreviews() || prefabPane.Playing) Repaint();
         }
@@ -89,6 +102,7 @@ namespace Match3.Authoring.Editor
 
         void DrawList()
         {
+            DrawRulesRow();
             EditorGUILayout.Space(4f);
             search = EditorGUILayout.TextField(search, EditorStyles.toolbarSearchField);
             if (search.Length == 0 && Event.current.type == EventType.Repaint)
@@ -116,7 +130,7 @@ namespace Match3.Authoring.Editor
         void DrawRow(PieceAsset piece)
         {
             var rect = GUILayoutUtility.GetRect(0f, RowHeight, GUILayout.ExpandWidth(true));
-            if (piece == selected) EditorGUI.DrawRect(rect, EditorGUIUtility.isProSkin ? new Color(0.17f, 0.36f, 0.53f) : new Color(0.60f, 0.77f, 0.95f));
+            if (piece == selected && !showRules) EditorGUI.DrawRect(rect, CardStyles.Selected);
             HandleRow(rect, piece);
 
             float y = rect.y + (RowHeight - PictureSize) / 2f;
@@ -125,6 +139,35 @@ namespace Match3.Authoring.Editor
             GUI.Label(new Rect(x, y, width, 18f), TitleOf(piece), EditorStyles.label);
             GUI.Label(new Rect(x, y + 18f, width, 16f), piece.name, EditorStyles.miniLabel);
             if (Unready(piece)) GUI.Label(new Rect(rect.xMax - 24f, rect.y + 13f, 18f, 18f), new GUIContent(EditorGUIUtility.IconContent("console.warnicon.sml").image, "还没配好，没有导出"));
+        }
+
+        void DrawRulesRow()
+        {
+            var rect = GUILayoutUtility.GetRect(0f, 30f, GUILayout.ExpandWidth(true));
+            if (showRules) EditorGUI.DrawRect(rect, CardStyles.Selected);
+            GUI.Label(new Rect(rect.x + 8f, rect.y, rect.width - 8f, rect.height), "棋盘规则", new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleLeft });
+            if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) SelectRules();
+            EditorGUI.DrawRect(GUILayoutUtility.GetRect(0f, 1f, GUILayout.ExpandWidth(true)), new Color(0.5f, 0.5f, 0.5f, 0.4f));
+        }
+
+        void DrawRules()
+        {
+            EditorGUILayout.Space(6f);
+            EditorGUILayout.LabelField("棋盘规则", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("棋子之间的关系。棋子自己是什么样，点左边的棋子去改。", EditorStyles.miniLabel);
+            EditorGUILayout.Space(6f);
+            using (var view = new EditorGUILayout.ScrollViewScope(dataScroll))
+            {
+                dataScroll = view.scrollPosition;
+                var rules = RulesExport.Asset;
+                if (rules == null)
+                {
+                    EditorGUILayout.HelpBox("找不到 " + BoardRulesAsset.Path + "。", MessageType.Error);
+                    return;
+                }
+                UnityEditor.Editor.CreateCachedEditor(rules, null, ref inspector);
+                inspector.OnInspectorGUI();
+            }
         }
 
         /// <summary>点一下选中，拖出去可以放到预览的棋盘上。</summary>
@@ -159,7 +202,7 @@ namespace Match3.Authoring.Editor
         {
             float room = position.width - 2f * DividerWidth - LeastPrefab;
             float list = Mathf.Clamp(listWidth, LeastList, Mathf.Max(LeastList, room - LeastData));
-            float data = dataWidth > 0f ? dataWidth : Mathf.Clamp((position.width - list) * 0.45f, 290f, 440f);
+            float data = dataWidth > 0f ? dataWidth : Mathf.Clamp((position.width - list) * 0.45f, LeastData, 440f);
             return (list, Mathf.Clamp(data, LeastData, Mathf.Max(LeastData, room - list)));
         }
 
@@ -242,6 +285,14 @@ namespace Match3.Authoring.Editor
         {
             if (!pieces.Contains(piece)) Reload();
             selected = piece;
+            Switch(rules: false);
+        }
+
+        void SelectRules() => Switch(rules: true);
+
+        void Switch(bool rules)
+        {
+            showRules = rules;
             dataScroll = Vector2.zero;
             prefabPane.Clear();
             GUIUtility.keyboardControl = 0;   // 正在输入的框不要把旧内容写到新选中的棋子上
@@ -273,7 +324,8 @@ namespace Match3.Authoring.Editor
         {
             EditorGUI.DrawRect(rect, new Color(0.5f, 0.5f, 0.5f, 0.18f));
             if (piece.Prefab == null) { DrawFallback(rect, piece); return; }
-            var sprite = piece.Prefab.GetComponentsInChildren<SpriteRenderer>(true).Select(renderer => renderer.sprite).FirstOrDefault(s => s != null);
+            var outline = piece.Prefab.TryGetComponent(out PieceView view) ? view.Outline : null;
+            var sprite = piece.Prefab.GetComponentsInChildren<SpriteRenderer>(true).Where(renderer => renderer != outline).Select(renderer => renderer.sprite).FirstOrDefault(s => s != null);
             if (sprite == null) return;
             var picture = AssetPreview.GetAssetPreview(sprite);
             if (picture != null) GUI.DrawTexture(rect, picture, ScaleMode.ScaleToFit);

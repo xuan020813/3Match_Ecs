@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using Match3.Client;
 using Match3.Ecs;
 using UnityEditor;
+using UnityEditorInternal;
 using UnityEngine;
 
 namespace Match3.Authoring.Editor
@@ -67,10 +69,9 @@ namespace Match3.Authoring.Editor
             var prefab = piece.Prefab;
             var parts = prefab.GetComponents<PieceViewPart>();
             foreach (var missing in PieceLibrary.MissingParts(piece, prefab))
-                using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox))
+                using (new CardScope(PieceLibrary.ComponentOf(missing).Name, "还没有画面"))
                 {
-                    GUILayout.Label("「" + PieceLibrary.ComponentOf(missing).Name + "」还没有画面", EditorStyles.wordWrappedLabel);
-                    if (!GUILayout.Button("加到预制体", GUILayout.Width(80f))) continue;
+                    if (!GUILayout.Button("加到预制体")) continue;
                     PieceLibrary.AddPart(prefab, missing);
                     Clear();
                     GUIUtility.ExitGUI();
@@ -78,7 +79,7 @@ namespace Match3.Authoring.Editor
             foreach (var part in parts.OrderBy(part => PieceLibrary.ComponentOf(part.GetType())?.Index ?? int.MaxValue))
             {
                 var component = PieceLibrary.ComponentOf(part.GetType());
-                DrawComponent(part, component?.Name ?? part.GetType().Name,
+                DrawComponent(part, component?.Name ?? part.GetType().GetCustomAttribute<LabelAttribute>()?.Name ?? part.GetType().Name,
                     component == null || piece.Has(component) ? "" : "左边没有这个组件，用不上");
             }
             DrawComponent(root, "公用", "");
@@ -94,6 +95,7 @@ namespace Match3.Authoring.Editor
         static readonly (string Method, string Name)[] Moments =
         {
             (nameof(PieceViewPart.OnShow), "上场"),
+            (nameof(PieceViewPart.OnMade), "生成"),
             (nameof(PieceViewPart.OnSwap), "交换"),
             (nameof(PieceViewPart.OnBlocked), "换不动"),
             (nameof(PieceViewPart.OnDrop), "下落"),
@@ -108,17 +110,11 @@ namespace Match3.Authoring.Editor
                 editors[component] = editor = UnityEditor.Editor.CreateEditor(component);
                 if (editor is PieceViewEditor common) common.Hidden = "holdSeconds";   // 在时间轴最下面一行改
             }
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            bool open = InternalEditorUtility.GetIsInspectorExpanded(component);
+            using (var box = new CardScope(title, note.Length > 0 ? note : RespondsTo(component.GetType()), open: open))
             {
-                using (new EditorGUILayout.HorizontalScope())
-                {
-                    bool open = EditorGUILayout.Foldout(UnityEditorInternal.InternalEditorUtility.GetIsInspectorExpanded(component), title, true, EditorStyles.foldoutHeader);
-                    UnityEditorInternal.InternalEditorUtility.SetIsInspectorExpanded(component, open);
-                    GUILayout.FlexibleSpace();
-                    GUILayout.Label(note.Length > 0 ? note : RespondsTo(component.GetType()), EditorStyles.miniLabel);
-                }
-                if (!UnityEditorInternal.InternalEditorUtility.GetIsInspectorExpanded(component)) return;
-                editor.OnInspectorGUI();
+                if (box.Open != open) InternalEditorUtility.SetIsInspectorExpanded(component, box.Open);
+                if (box.Open) editor.OnInspectorGUI();
             }
         }
     }

@@ -1,0 +1,84 @@
+using Match3.Ecs;
+using Match3.Game;
+using UnityEngine;
+
+namespace Match3.Client
+{
+    /// <summary>
+    /// 寻路：棋子死亡以后，从原地飞出去的是什么、怎么飞、落地放什么特效。
+    /// 飞的时候棋子已经不在了，所以这些都从预制体上读。
+    /// </summary>
+    [DisallowMultipleComponent, ViewOf(typeof(Seek))]
+    public sealed class SeekView : PieceViewPart
+    {
+        [SerializeField, Label("飞行的样子")] GameObject flyer;
+        [SerializeField, Label("落地特效")] GameObject hit;
+        [SerializeField, Label("落地特效速度"), Min(0.01f)] float hitSpeed = 1f;
+
+        [Tooltip("爆炸都打完以后，隔多少秒起飞")]
+        [SerializeField, Label("起飞前等"), Min(0f)] float delay = 0.05f;
+        [Tooltip("同时飞出去几个时，前后落地至少隔多少秒")]
+        [SerializeField, Label("落地间隔"), Min(0f)] float interval = 0.1f;
+
+        [Header("快慢：飞得越远越快")]
+        [Tooltip("离得最近时，一秒几格")]
+        [SerializeField, Label("最慢"), Min(0.1f)] float slowest = 4f;
+        [Tooltip("离得够远时，一秒几格")]
+        [SerializeField, Label("最快"), Min(0.1f)] float fastest = 13f;
+        [Tooltip("离开几格就用最快的速度")]
+        [SerializeField, Label("最快要几格"), Min(0.1f)] float farthest = 13f;
+        [Tooltip("横轴是过了多少时间，竖轴是走了多少路")]
+        [SerializeField, Label("起步和落地")] AnimationCurve ease = new AnimationCurve(new Keyframe(0f, 0f, 0.38f, 0.38f), new Keyframe(1f, 1f, 1.38f, 1.38f));
+
+        [Header("路线")]
+        [Tooltip("往旁边弯出去多远，按起点到终点的距离算")]
+        [SerializeField, Label("弯多少"), Min(0f)] float bend = 0.3f;
+        [SerializeField, Label("最少弯几格"), Min(0f)] float leastBend = 1f;
+        [SerializeField, Label("最多弯几格"), Min(0f)] float mostBend = 3f;
+        [Tooltip("横轴是过了多少时间，竖轴是原来的几倍大")]
+        [SerializeField, Label("大小")] AnimationCurve zoom = new AnimationCurve(
+            new Keyframe(0f, 1f, 0f, 0f), new Keyframe(0.21f, 1.47f, 0f, 0f), new Keyframe(0.85f, 1.47f, 0f, 0f), new Keyframe(1f, 1f, -3.5f, -3.5f));
+        [Tooltip("横着每飞一格，往前歪多少度")]
+        [SerializeField, Label("每格歪几度")] float tilt = 2f;
+        [SerializeField, Label("最少歪几度"), Min(0f)] float leastTilt = 10f;
+
+        public float Delay => delay;
+        public float Interval => interval;
+        internal AnimationCurve Ease => ease;
+        internal AnimationCurve Zoom => zoom;
+
+        /// <summary>弯出去最远的那一点。</summary>
+        internal Vector3 CornerOf(Vector3 from, Vector3 to, bool toLeft)
+        {
+            var forward = (to - from).normalized;
+            return from + (forward + Flight.Side(forward, toLeft)) * Mathf.Clamp(Vector3.Distance(from, to) * bend, leastBend, mostBend);
+        }
+
+        /// <summary>飞出去一个。没有配样子，或者就在原地，就返回 null，直接落地。</summary>
+        /// <param name="toLeft">往前进方向的左边弯，不是就往右。</param>
+        /// <param name="atLeast">至少飞这么久。</param>
+        internal Flight Launch(FxPool fx, Vector3 from, Vector3 to, bool toLeft, float atLeast, out float seconds)
+        {
+            seconds = 0f;
+            float distance = Vector3.Distance(from, to);
+            if (flyer == null || distance < 0.01f) return null;
+            var corner = CornerOf(from, to, toLeft);
+            seconds = (Vector3.Distance(from, corner) + Vector3.Distance(corner, to)) / Mathf.Lerp(slowest, fastest, distance / farthest);
+            seconds = Mathf.Max(seconds, atLeast);
+            float across = from.x - to.x;
+            float turn = Mathf.Abs(across) < 0.01f ? 0f : Mathf.Sign(across) * Mathf.Max(leastTilt, Mathf.Abs(across) * tilt);
+            return new Flight(this, fx.Play(flyer, 1f, from, seconds), from, corner, to, toLeft, turn, seconds);
+        }
+
+        internal void PlayHit(FxPool fx, Vector3 at)
+        {
+            if (hit != null) fx.Play(hit, hitSpeed, at);
+        }
+
+        public override void PrepareFx(FxPool pool, int each)
+        {
+            if (flyer != null) pool.Prepare(flyer, 1f, each);
+            if (hit != null) pool.Prepare(hit, hitSpeed, each);
+        }
+    }
+}

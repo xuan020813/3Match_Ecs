@@ -3,18 +3,20 @@ using Match3.Ecs;
 namespace Match3.Game
 {
     /// <summary>
-    /// 执行玩家的操作。成不成立只有一条标准：做了以后有没有引起什么——连成了线，或有系统发起了攻击。
+    /// 执行玩家的操作。成不成立只有一条标准：做了以后有没有引起什么——能匹配，有组合，或有系统发起了攻击。
     /// 不成立时局面原样不动。
     /// </summary>
     sealed class ActionSystem
     {
         readonly Reactions reactions;
         readonly MatchSystem match;
+        readonly MergeSystem merge;
 
-        public ActionSystem(Reactions reactions, MatchSystem match)
+        public ActionSystem(Reactions reactions, MatchSystem match, MergeSystem merge)
         {
             this.reactions = reactions;
             this.match = match;
+            this.merge = merge;
         }
 
         public Reject Run(GameState state, PlayerInput input)
@@ -31,6 +33,7 @@ namespace Match3.Game
 
             Exchange(state, a, b);
             state.Events.Add(GameEvent.Swapped(a, b, from, to));
+            if (merge.TryCombine(state, a, b, from, to)) return Reject.None;   // 组合了就不再各自触发
             reactions.Swapped(state, a, b);
             reactions.Swapped(state, b, a);
             if (state.Attacks.Count > 0 || match.Any(state)) return Reject.None;

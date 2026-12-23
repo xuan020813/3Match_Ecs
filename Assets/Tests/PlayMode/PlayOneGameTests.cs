@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Match3.Authoring;
@@ -13,7 +14,7 @@ using UnityEngine.TestTools;
 namespace Match3.Tests.PlayMode
 {
     /// <summary>
-    /// 在真正的场景里玩完一局并存下录像，之后可以交给后端校验（见 README）。
+    /// 在真正的场景里玩完一局并存下录像，之后可以交给后端校验（见 README）。挑的这一局里合成、寻路、组合都有。
     /// 画面和核心不一致时会报错误日志，测试就不通过。
     /// </summary>
     public class PlayOneGameTests
@@ -25,6 +26,7 @@ namespace Match3.Tests.PlayMode
             var play = Object.FindAnyObjectByType<PlayController>();
             for (float limit = Time.realtimeSinceStartup + 30f; play.State == null && Time.realtimeSinceStartup < limit;) yield return null;
             Assert.IsNotNull(play.State, "资源没有载入");
+            UseSeed(play, SeedWithEverything(play.State.Config));
             Time.timeScale = 10f;
 
             // 用同样的种子另开一局来找能走的操作，不碰正在玩的这一局。
@@ -53,8 +55,7 @@ namespace Match3.Tests.PlayMode
             var play = Object.FindAnyObjectByType<PlayController>();
             for (float limit = Time.realtimeSinceStartup + 30f; play.State == null && Time.realtimeSinceStartup < limit;) yield return null;
             Assert.IsNotNull(play.State, "资源没有载入");
-            typeof(PlayController).GetField("fixedSeed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(play, 20261223L);   // 这个种子第一步是横着三连
-            play.NewGame();
+            UseSeed(play, SeedStartingWithALine(play.State.Config));
             yield return null;
 
             var board = play.State.Board;
@@ -77,6 +78,44 @@ namespace Match3.Tests.PlayMode
             }
             Assert.GreaterOrEqual(heldRefilled - emptied, Long - 0.05f);
             Assert.Less(freeRefilled - emptied, Long / 2f);
+        }
+
+        static void UseSeed(PlayController play, ulong seed)
+        {
+            typeof(PlayController).GetField("fixedSeed", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(play, (long)seed);
+            play.NewGame();
+        }
+
+        /// <summary>照着随机走完整一局，合成、寻路、组合都出现过。</summary>
+        static ulong SeedWithEverything(GameConfig config)
+        {
+            var wanted = new[] { EventKind.Merged, EventKind.Flew, EventKind.Left };
+            var scout = new BoardRunner();
+            for (ulong seed = 1; seed < 3000; seed++)
+            {
+                var game = scout.NewGame(config, seed);
+                var picker = new Rng(seed);
+                var seen = new HashSet<EventKind>();
+                while (game.Outcome == Outcome.Playing && RandomPlayer.TryStep(scout, game, ref picker, out _, out var result))
+                    foreach (var e in result.Events) seen.Add(e.Kind);
+                if (wanted.All(seen.Contains)) return seed;
+            }
+            throw new AssertionException("没有找到这样的一局");
+        }
+
+        /// <summary>第一步是横着三连，什么也没有生成，也没有接着连消。</summary>
+        static ulong SeedStartingWithALine(GameConfig config)
+        {
+            var scout = new BoardRunner();
+            for (ulong seed = 1; seed < 3000; seed++)
+            {
+                var game = scout.NewGame(config, seed);
+                var picker = new Rng(seed);
+                if (!RandomPlayer.TryStep(scout, game, ref picker, out _, out var result)) continue;
+                var dead = result.Events.Where(e => e.Kind == EventKind.Died).Select(e => e.To).ToArray();
+                if (dead.Length == 3 && dead.All(cell => game.Board.Y(cell) == game.Board.Y(dead[0]))) return seed;
+            }
+            throw new AssertionException("没有找到这样的一局");
         }
 
         static PieceView PieceAt(PlayController play, int cell)

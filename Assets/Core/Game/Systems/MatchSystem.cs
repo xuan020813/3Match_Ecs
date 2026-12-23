@@ -6,21 +6,26 @@ namespace Match3.Game
 {
     /// <summary>
     /// 匹配：找出摆成形状的同色棋子，对每一组发起一次伤害为 1、带着这种颜色的攻击。
-    /// 参与匹配的棋子自己扣血；被盖住时换成盖着的东西挨「匹配」。它们上下左右的格子挨「邻格匹配」。同色又相连的几个形状合成一组，这样拐角上的格子只挨一下。
+    /// 参与匹配的格子受「匹配」，它们上下左右的格子受「溅射」，每格都是最上层的挨打。同色又相连的几个形状合成一组，这样拐角上的格子只挨一下。
+    /// 一组最多合成一个棋子，照匹配表里它含有的最靠前的那一行。
     /// </summary>
     sealed class MatchSystem
     {
+        readonly MergeSystem merge;
         Colors[] colors = Array.Empty<Colors>();
         bool[] matched = Array.Empty<bool>();
         bool[] taken = Array.Empty<bool>();
         readonly List<int> group = new List<int>();
         int[] cells = Array.Empty<int>();
 
+        public MatchSystem(MergeSystem merge) { this.merge = merge; }
+
         /// <summary>现在有没有能消的。</summary>
         public bool Any(GameState state) => Scan(state, stopAtFirst: true);
 
-        /// <summary>给每一组相连的同色匹配排上一次攻击。</summary>
-        public void Run(GameState state)
+        /// <summary>给每一组相连的同色匹配排上一次攻击，要合成的交给 <see cref="MergeSystem"/> 记下。</summary>
+        /// <param name="landing">玩家交换的终点，<paramref name="other"/> 是起点；不是玩家换出来的就是 −1。</param>
+        public void Run(GameState state, int landing, int other)
         {
             if (!Scan(state, stopAtFirst: false)) return;
             for (int cell = 0; cell < matched.Length; cell++)
@@ -28,8 +33,10 @@ namespace Match3.Game
                 if (!matched[cell]) continue;
                 CollectGroup(state.Board, cell);
                 group.Sort();
+                var rule = RuleFor(state.Config.Rules.Matches, state.Board.Width);
+                if (rule.Product != MatchRule.Nothing) merge.Prepare(state, rule, group, landing, other);
                 int count = AddNeighbours(state.Board);
-                var attack = new Attack(default, DamageKinds.Match, 1, group[0], colors[cell], beside: count - group.Count);
+                var attack = new Attack(default, DamageKinds.Match, 1, group[0], colors[cell], splash: count - group.Count);
                 state.Attacks.Enqueue(attack, new ReadOnlySpan<int>(cells, 0, count));
             }
         }
@@ -40,8 +47,8 @@ namespace Match3.Game
             var board = state.Board;
             var color = ColorAt(state, cell);
             if (color == Colors.None) return false;
-            foreach (var shape in state.Config.Shapes)
-                foreach (var variant in shape.Variants)
+            foreach (var rule in state.Config.Rules.Matches)
+                foreach (var variant in rule.Shape.Variants)
                     foreach (var (x, y) in variant.Cells)
                         if (Fits(state, variant, board.X(cell) - x, board.Y(cell) - y, color)) return true;
             return false;
@@ -56,15 +63,14 @@ namespace Match3.Game
 
         /// <summary>
         /// 这一格能匹配的颜色；没有颜色或不可匹配就是 None。
-        /// 被盖住时，盖着的东西吃得下这次匹配才参与；不然打了也没有变化，会一直匹配下去。
+        /// 最上层的吃得下这次匹配才参与；不然打了也没有变化，会一直匹配下去。
         /// </summary>
         static Colors ColorAt(GameState state, int cell)
         {
             var entity = state.Board.At(Layer.Main, cell);
             if (entity.IsNone || !state.World.TryGet(entity, out PieceColor color)) return Colors.None;
             if (color.Matchable == YesNo.No) return Colors.None;
-            var top = state.Board.Top(cell);
-            return top == entity || AttackSystem.Accepts(state, top, DamageKinds.Match, color.Value) ? color.Value : Colors.None;
+            return AttackSystem.Accepts(state, state.Board.Top(cell), DamageKinds.Match, color.Value) ? color.Value : Colors.None;
         }
 
         bool Scan(GameState state, bool stopAtFirst)
@@ -81,10 +87,10 @@ namespace Match3.Game
             Array.Clear(matched, 0, matched.Length);
 
             bool found = false;
-            var shapes = state.Config.Shapes;
-            for (int s = 0; s < shapes.Count; s++)
+            var rules = state.Config.Rules.Matches;
+            for (int r = 0; r < rules.Count; r++)
             {
-                var variants = shapes[s].Variants;
+                var variants = rules[r].Shape.Variants;
                 for (int v = 0; v < variants.Count; v++)
                 {
                     var variant = variants[v];
@@ -108,6 +114,30 @@ namespace Match3.Game
             if (color == Colors.None) return false;
             for (int i = 1; i < shape.Length; i++)
                 if (colors[corner + shape[i].Y * width + shape[i].X] != color) return false;
+            return true;
+        }
+
+        /// <summary>这一组含有的形状里，匹配表里最靠前的那一行。组就是由这些形状拼成的，所以一定有。</summary>
+        MatchRule RuleFor(IReadOnlyList<MatchRule> rules, int width)
+        {
+            for (int r = 0; ; r++)
+            {
+                var variants = rules[r].Shape.Variants;
+                for (int v = 0; v < variants.Count; v++)
+                    foreach (int cell in group)
+                        if (GroupHas(variants[v], cell, width)) return rules[r];
+            }
+        }
+
+        /// <summary>把形状的第一格放在 <paramref name="first"/> 上，每一格是不是都在这一组里。</summary>
+        bool GroupHas(MatchShape.Variant variant, int first, int width)
+        {
+            var start = variant.Cells[0];
+            foreach (var (x, y) in variant.Cells)
+            {
+                int column = first % width + x - start.X, cell = first + (y - start.Y) * width + x - start.X;
+                if (column < 0 || column >= width || group.BinarySearch(cell) < 0) return false;
+            }
             return true;
         }
 

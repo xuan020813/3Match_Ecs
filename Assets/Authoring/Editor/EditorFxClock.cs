@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace Match3.Authoring.Editor
 {
-    /// <summary>编辑器没有在运行，特效不会自己往前走。这里替它走：动画片段手动取样，粒子手动推进。</summary>
+    /// <summary>编辑器没有在运行，特效和棋子的帧动画不会自己往前走。这里替它们走：动画片段手动取样，粒子手动推进。</summary>
     sealed class EditorFxClock
     {
         sealed class Item
@@ -13,7 +13,6 @@ namespace Match3.Authoring.Editor
             public FxClipPlayer[] Clips;
             public ParticleSystem[] Particles;
             public HashSet<ParticleSystem> Started = new HashSet<ParticleSystem>();
-            public float Time;
         }
 
         readonly Dictionary<GameObject, Item> known = new Dictionary<GameObject, Item>();
@@ -22,17 +21,24 @@ namespace Match3.Authoring.Editor
         /// <summary>下次再出现的特效都从头开始。</summary>
         public void Clear() => running.Clear();
 
-        public void Advance(FxPool fx, float seconds)
+        /// <param name="pieces">棋子的帧动画播到哪里由预览记着，这里只照着摆。</param>
+        public void Advance(FxPool fx, IEnumerable<PieceView> pieces, float seconds)
         {
-            var active = fx.Active.Select(item => item.Instance).ToList();
+            var effects = fx.Active.Select(item => item.Instance).ToList();
+            var active = effects.Concat(pieces.Select(piece => piece.gameObject)).ToList();
             running.IntersectWith(active);
-            foreach (var instance in active)
+            for (int at = 0; at < active.Count; at++)
             {
+                var instance = active[at];
                 if (!known.TryGetValue(instance, out var item)) known[instance] = item = Prepare(instance);
-                if (running.Add(instance)) Rewind(item);
-                else item.Time += seconds;
+                bool started = running.Add(instance);
+                if (started) Rewind(item);
                 foreach (var player in item.Clips)
-                    if (player.Clip != null) player.Clip.SampleAnimation(player.gameObject, Mathf.Min(item.Time * player.Speed, player.Clip.length));
+                {
+                    if (player.Clip == null) continue;
+                    if (at < effects.Count) player.Time = started ? 0f : player.Time + seconds * player.Speed;
+                    player.Clip.SampleAnimation(player.gameObject, player.Clip.isLooping ? Mathf.Repeat(player.Time, player.Clip.length) : Mathf.Min(player.Time, player.Clip.length));
+                }
                 foreach (var system in item.Particles) Advance(item, system, seconds);
             }
         }
@@ -65,7 +71,6 @@ namespace Match3.Authoring.Editor
 
         static void Rewind(Item item)
         {
-            item.Time = 0f;
             item.Started.Clear();
             foreach (var system in item.Particles) system.Clear(false);
         }

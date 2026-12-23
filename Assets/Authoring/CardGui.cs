@@ -27,11 +27,12 @@ namespace Match3.Authoring
         /// <summary>按类型选控件：整数、开关、多选、单选、范围。</summary>
         public void Field(string member)
         {
-            var type = Info(member).Type;
+            var info = Info(member);
+            var type = info.Type;
             if (type == typeof(int)) Number(member);
             else if (type == typeof(YesNo)) Check(member);
             else if (type == typeof(Area)) AreaGrid(member);
-            else if (type.IsDefined(typeof(System.FlagsAttribute), false)) Toggles(member);
+            else if (!info.One && type.IsDefined(typeof(System.FlagsAttribute), false)) Toggles(member);
             else if (type.IsEnum) Choice(member);
             else EditorGUILayout.HelpBox("还没有写 " + type.Name + " 类型的控件。", MessageType.Warning);
         }
@@ -75,31 +76,38 @@ namespace Match3.Authoring
         public void Choice(string member)
         {
             var field = Info(member);
-            Choice(field.Name, Property(member), field.Type);
+            Choice(field.Name, Property(member), field.Type, field.Except);
         }
 
-        /// <summary>宽、高两个数字，旁边画出以棋子为中心盖住哪些格子。</summary>
-        public void AreaGrid(string member)
+        /// <summary>形状和大小各一行，下面画出盖住哪些格子，中间橙色的是中心。</summary>
+        /// <param name="label">第一行叫什么，不写就用 [Field] 上的名字。</param>
+        public void AreaGrid(string member, string label = null)
         {
-            const float Dot = 10f, Gap = 2f;
-            const int MaxDrawn = 11;
+            const int Longest = 7, MaxDrawn = 11;
             var property = Property(member);
-            var width = property.FindPropertyRelative(nameof(Area.Width));
-            var height = property.FindPropertyRelative(nameof(Area.Height));
+            var shape = property.FindPropertyRelative(nameof(Area.Shape));
+            var size = property.FindPropertyRelative(nameof(Area.Size));
+            Choice(label ?? Info(member).Name, shape, typeof(AreaShape));
+            var area = new Area((AreaShape)shape.intValue, size.intValue);
+            if (area.HasSize) Number(new GUIContent("大小", "宽和高是几格"), size, 1, int.MaxValue);
+            if (area.Shape == AreaShape.Cell) return;
 
-            Size(Info(member).Name, width, height);
-
-            int columns = Mathf.Min(width.intValue, MaxDrawn), rows = Mathf.Min(height.intValue, MaxDrawn);
-            if (columns < 1 || rows < 1) return;
-            var space = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(false, rows * (Dot + Gap)), new GUIContent(" "));
+            int side = Mathf.Min(area.HasSize ? area.Size : Longest, MaxDrawn);
+            int columns = area.Shape == AreaShape.Column ? 1 : side, rows = area.Shape == AreaShape.Row ? 1 : side;
+            var space = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(false, rows * DotStep), new GUIContent(" "));
             for (int y = 0; y < rows; y++)
                 for (int x = 0; x < columns; x++)
                 {
-                    bool center = x == columns / 2 && y == rows / 2;
-                    EditorGUI.DrawRect(new Rect(space.x + x * (Dot + Gap), space.y + y * (Dot + Gap), Dot, Dot),
-                        center ? new Color(0.95f, 0.60f, 0.20f) : new Color(0.35f, 0.58f, 0.88f));
+                    bool middleX = x == columns / 2, middleY = y == rows / 2;
+                    if (area.Shape == AreaShape.Cross && !middleX && !middleY) continue;
+                    EditorGUI.DrawRect(DotAt(space, x, y), middleX && middleY ? new Color(0.95f, 0.60f, 0.20f) : DotColor);
                 }
         }
+
+        /// <summary>用小格子画形状时，一格占多大。</summary>
+        public const float DotStep = 12f;
+        public static readonly Color DotColor = new Color(0.35f, 0.58f, 0.88f);
+        public static Rect DotAt(Rect space, int x, int y) => new Rect(space.x + x * DotStep, space.y + y * DotStep, DotStep - 2f, DotStep - 2f);
 
         /// <summary>「宽 x 高」一行，至少 1x1。棋子的占格也用它。</summary>
         public static void Size(string label, SerializedProperty width, SerializedProperty height)
@@ -114,9 +122,9 @@ namespace Match3.Authoring
             EditorGUI.indentLevel = indent;
         }
 
-        public static void Choice(string label, SerializedProperty property, System.Type type)
+        public static void Choice(string label, SerializedProperty property, System.Type type, int except = -1)
         {
-            var options = Labels.Of(type);
+            var options = Labels.Of(type, except);
             int now = options.FindIndex(o => o.Value == property.intValue);
             int next = EditorGUILayout.Popup(label, now, options.Select(o => o.Name).ToArray());
             if (next != now) property.intValue = options[next].Value;

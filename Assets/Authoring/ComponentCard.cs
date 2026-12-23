@@ -19,7 +19,7 @@ namespace Match3.Authoring
         /// <summary>画参数。不重写就按 [Field] 逐个画；没有参数的组件什么也不画。</summary>
         public virtual void DrawInspector(CardGui gui) => gui.AllFields();
 
-        /// <summary>给组件配一张空白卡片。整数参数从允许的最小值开始。</summary>
+        /// <summary>给组件配一张新卡片，参数先填好能用的。</summary>
         public static ComponentCard New(ComponentType component)
         {
             foreach (var type in UnityEditor.TypeCache.GetTypesDerivedFrom<ComponentCard>())
@@ -46,12 +46,18 @@ namespace Match3.Authoring
         public sealed override ComponentValue ToValue() => GameComponents.All.Value(value);
 
 #if UNITY_EDITOR
-        protected sealed override void Reset()
+        protected sealed override void Reset() => value = Blank;
+
+        /// <summary>新卡片里先填什么。不重写就是整数取允许的最小值，其余取第一个选项。</summary>
+        protected virtual T Blank
         {
-            object boxed = default(T);
-            foreach (var field in Component.Fields)
-                if (field.Type == typeof(int) && field.Min > int.MinValue) field.Set(boxed, field.Min);
-            value = (T)boxed;
+            get
+            {
+                object boxed = default(T);
+                foreach (var field in Component.Fields)
+                    if (field.Type == typeof(int) && field.Min > int.MinValue) field.Set(boxed, field.Min);
+                return (T)boxed;
+            }
         }
 #endif
     }

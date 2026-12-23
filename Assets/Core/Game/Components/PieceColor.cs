@@ -16,10 +16,10 @@ namespace Match3.Game
     }
 
     /// <summary>
-    /// 有颜色。上场时从「哪几种」里随机取一种（关卡没有开放的颜色除外）。
-    /// 「可匹配」的，同色连成形状时自己扣一点血，并打到本格盖着的东西和邻格；有哪些形状由棋盘规则定，不由棋子定。
+    /// 上场时从「哪几种」里随机取一种（关卡没有开放的颜色除外）。
+    /// 「可匹配」只说明它能参与匹配；伤害由棋盘发出，有哪些形状也由棋盘规则定，不由棋子定。
     /// </summary>
-    [Serializable, Component("颜色"), Requires(typeof(Health))]
+    [Serializable, Component("颜色", "该组件允许棋子拥有颜色；勾上「可匹配」后，同色摆成形状时，本格受一次匹配伤害，邻格受一次溅射伤害。"), Requires(typeof(Health))]
     public struct PieceColor
     {
         [Field("哪几种")] public Colors Options;

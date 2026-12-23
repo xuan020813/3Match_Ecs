@@ -1,0 +1,61 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Match3.Content;
+using UnityEditor;
+using UnityEngine;
+
+namespace Match3.Authoring.Editor
+{
+    /// <summary>棋盘规则资产导出成内容文件。它自己存盘时导出；棋子改名、删除、修改以后也要重来一遍，因为规则里写着棋子的编号。</summary>
+    public static class RulesExport
+    {
+        public const string Output = PieceExport.ContentRoot + "/" + ContentPack.Rules + ".json";
+
+        /// <summary>还没有这个资产时是 null。</summary>
+        public static BoardRulesAsset Asset => AssetDatabase.LoadAssetAtPath<BoardRulesAsset>(BoardRulesAsset.Path);
+
+        /// <summary>规则有什么问题，没有问题时 <paramref name="text"/> 是导出的内容。</summary>
+        public static IReadOnlyList<string> Problems(BoardRulesAsset rules, out string text)
+        {
+            var pieces = PieceLibrary.All().Where(piece => PieceExport.Problems(piece).Count == 0).ToList();
+            var defs = pieces.Select(piece => piece.ToDef()).ToList();
+            var problems = new List<string>();
+            var made = rules.ToRules(pieces, problems);
+            text = RulesFile.Write(made, defs);
+            if (problems.Count == 0) problems.AddRange(RulesFile.Check(text, defs));
+            return problems;
+        }
+
+        public static void Export()
+        {
+            var rules = Asset;
+            if (rules == null) return;
+            var problems = Problems(rules, out string text);
+            if (problems.Count > 0)
+            {
+                Debug.LogError("棋盘规则没有导出，游戏里还是上一份：\n" + string.Join("\n", problems), rules);
+                return;
+            }
+            if (File.Exists(Output) && File.ReadAllText(Output) == text) return;
+            File.WriteAllText(Output, text);
+            AssetDatabase.ImportAsset(Output);
+        }
+
+        /// <summary>规则里提到这个棋子的地方：由什么合成，和谁组合。<c>Shape</c> 是形状，不是匹配表里的就是空的。</summary>
+        public static IEnumerable<(string[] Shape, string Text)> MentionsOf(PieceAsset piece)
+        {
+            var rules = Asset;
+            if (rules == null) yield break;
+            foreach (var row in rules.Matches)
+                if (row.product == piece) yield return (row.shape, row.trigger ? "合成，并立即触发" : "合成");
+            foreach (var row in rules.Combines)
+            {
+                if (row.first == null || row.second == null || row.product == null) continue;
+                if (row.product == piece) yield return (null, "由" + row.first.DisplayName + "和" + row.second.DisplayName + "组合成");
+                if (row.first == piece) yield return (null, "和" + row.second.DisplayName + "组合成" + row.product.DisplayName);
+                else if (row.second == piece) yield return (null, "和" + row.first.DisplayName + "组合成" + row.product.DisplayName);
+            }
+        }
+    }
+}

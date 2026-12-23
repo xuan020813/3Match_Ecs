@@ -1,0 +1,82 @@
+using System.Collections.Generic;
+using System.Linq;
+using Match3.Game;
+using Newtonsoft.Json.Linq;
+
+namespace Match3.Content
+{
+    /// <summary>读棋盘规则：匹配表和组合表。</summary>
+    static class RulesReader
+    {
+        public static BoardRules Read(Reader file, IReadOnlyList<PieceDef> pieces)
+        {
+            var matches = ReadMatches(file.Children("匹配"), pieces);
+            var combines = ReadCombines(file.Children("组合"), pieces);
+            file.Done();
+            return new BoardRules(matches, combines);
+        }
+
+        static List<MatchRule> ReadMatches(List<Reader> rows, IReadOnlyList<PieceDef> pieces)
+        {
+            var rules = new List<MatchRule>();
+            var numbers = new List<int>();   // 每条规则在表里是第几行
+            for (int i = 0; i < rows.Count; i++)
+            {
+                var row = rows[i];
+                var lines = row.Lines("形状");
+                bool rotate = row.Flag("可旋转", true), mirror = row.Flag("可镜像", false), trigger = row.Flag("立即触发", false);
+                var product = row.Take("生成", required: false);
+                int piece = product == null ? MatchRule.Nothing : FindProduct(row, product, pieces, trigger);
+                if (product == null && trigger) row.Error("没有「生成」棋子，就不能「立即触发」");
+                row.Done();
+                if (lines == null) continue;
+                MatchShape shape;
+                try { shape = new MatchShape(lines, rotate, mirror); }
+                catch (System.ArgumentException e) { row.Error(e.Message); continue; }
+                int above = rules.FindIndex(rule => shape.AlwaysHas(rule.Shape));
+                if (above >= 0) row.Error("永远轮不到：有这个形状的地方，一定先符合第 " + numbers[above] + " 行。把它排到第 " + numbers[above] + " 行上面");
+                rules.Add(new MatchRule(shape, piece, trigger));
+                numbers.Add(i + 1);
+            }
+            return rules;
+        }
+
+        static List<CombineRule> ReadCombines(List<Reader> rows, IReadOnlyList<PieceDef> pieces)
+        {
+            var rules = new List<CombineRule>();
+            foreach (var row in rows)
+            {
+                var pair = row.Take("棋子");
+                var product = row.Take("生成");
+                row.Done();
+                if (pair == null || product == null) continue;
+                if (!(pair is JArray array) || array.Count != 2) { row.Error("「棋子」要写两个编号"); continue; }
+                int a = Find(row, array[0], pieces), b = Find(row, array[1], pieces), made = FindProduct(row, product, pieces, trigger: true);
+                if (a < 0 || b < 0 || made < 0) continue;
+                foreach (int piece in new[] { a, b }.Distinct())
+                    if (!pieces[piece].Components.Has(GameComponents.All.Get<Swappable>())) row.Error(pieces[piece].Name + "没有「可交换」，换不了就组合不了");
+                if (rules.Any(rule => rule.Matches(a, b))) row.Error(pieces[a].Name + "和" + pieces[b].Name + "的组合写了两次");
+                rules.Add(new CombineRule(a, b, made));
+            }
+            return rules;
+        }
+
+        /// <summary>生成的棋子要能放进一格；要触发的，还得有血量。</summary>
+        static int FindProduct(Reader row, JToken id, IReadOnlyList<PieceDef> pieces, bool trigger)
+        {
+            int at = Find(row, id, pieces);
+            if (at < 0) return at;
+            var piece = pieces[at];
+            if (!BoardRules.CanMake(piece)) row.Error("只能生成棋子层上占 1x1 的棋子，" + piece.Name + "不行");
+            if (trigger && !piece.Components.Has(GameComponents.All.Get<Health>())) row.Error(piece.Name + "没有「血量」，生成以后触发不了");
+            return at;
+        }
+
+        static int Find(Reader row, JToken id, IReadOnlyList<PieceDef> pieces)
+        {
+            for (int i = 0; i < pieces.Count; i++) if (id.Type == JTokenType.String && pieces[i].Id == (string)id) return i;
+            row.Error("没有「" + id + "」这个棋子，有的是：" + string.Join("、", pieces.Select(p => p.Id)));
+            return -1;
+        }
+    }
+}

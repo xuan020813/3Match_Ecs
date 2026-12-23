@@ -14,6 +14,8 @@ namespace Match3.Ecs
             Name = attribute.Name;
             Min = attribute.Min;
             Max = attribute.Max;
+            One = attribute.One;
+            Except = attribute.Except;
         }
 
         public string Name { get; }
@@ -22,6 +24,10 @@ namespace Match3.Ecs
         public Type Type => Info.FieldType;
         public int Min { get; }
         public int Max { get; }
+        /// <summary>可以多选的枚举，在这里只能选一个。</summary>
+        public bool One { get; }
+        /// <summary>枚举里不能在这里选的那一项。−1 就是都能选。</summary>
+        public int Except { get; }
         FieldInfo Info { get; }
 
         /// <summary><paramref name="component"/> 是装箱的组件，直接改它。</summary>
@@ -32,10 +38,11 @@ namespace Match3.Ecs
     /// <summary>一种组件的说明：名字、参数、依赖。读内容文件和编辑器画卡片都靠它。</summary>
     public abstract class ComponentType
     {
-        protected ComponentType(Type type, string name, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<ComponentType> requires)
+        protected ComponentType(Type type, ComponentAttribute attribute, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<ComponentType> requires)
         {
             Type = type;
-            Name = name;
+            Name = attribute.Name;
+            About = attribute.About;
             Index = index;
             Bit = 1UL << index;
             Fields = fields;
@@ -44,6 +51,8 @@ namespace Match3.Ecs
 
         public Type Type { get; }
         public string Name { get; }
+        /// <summary>一句话说清它的作用，给编辑器显示。</summary>
+        public string About { get; }
         /// <summary>登记的先后。遍历和校验码都按它排。</summary>
         public int Index { get; }
         internal ulong Bit { get; }
@@ -62,8 +71,8 @@ namespace Match3.Ecs
 
     sealed class ComponentType<T> : ComponentType where T : unmanaged
     {
-        internal ComponentType(string name, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<ComponentType> requires)
-            : base(typeof(T), name, index, fields, requires) { }
+        internal ComponentType(ComponentAttribute attribute, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<ComponentType> requires)
+            : base(typeof(T), attribute, index, fields, requires) { }
 
         public override object NewBoxed() => default(T);
         public override ComponentValue ToValue(object boxed) => new ComponentValue<T>(this, (T)boxed);
@@ -117,7 +126,7 @@ namespace Match3.Ecs
                 foreach (var other in needed.Components)
                     requires.Add(Find(other) ?? throw new ArgumentException(attribute.Name + " 依赖的 " + other.Name + " 要先登记。"));
 
-            types.Add(new ComponentType<T>(attribute.Name, types.Count, fields, requires));
+            types.Add(new ComponentType<T>(attribute, types.Count, fields, requires));
             return this;
         }
 

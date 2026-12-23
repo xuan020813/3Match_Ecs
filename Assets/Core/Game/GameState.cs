@@ -27,6 +27,8 @@ namespace Match3.Game
 
         /// <summary>等着结算的攻击。一步走完时总是空的。</summary>
         public AttackQueue Attacks { get; } = new AttackQueue();
+        /// <summary>等着出发的寻路，攻击都结算完才轮到它们。一步走完时总是空的。</summary>
+        internal EventQueue<SeekShot> Seeks { get; } = new EventQueue<SeekShot>();
         /// <summary>这一步里发生的事。</summary>
         public EventLog<GameEvent> Events { get; } = new EventLog<GameEvent>();
 

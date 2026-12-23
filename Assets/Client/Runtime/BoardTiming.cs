@@ -9,6 +9,8 @@ namespace Match3.Client
     {
         [Tooltip("交换时移动一格用多久")]
         [SerializeField, Min(0.01f)] float swap = 0.15f;
+        [Tooltip("合成时，几个棋子滑到一起用多久")]
+        [SerializeField, Min(0.01f)] float merge = 0.15f;
         [Tooltip("没有死亡特效的，或只是离场的，缩小消失用多久")]
         [SerializeField, Min(0.01f)] float shrink = 0.15f;
         [Tooltip("连环爆炸时，前后两次之间隔多久")]
@@ -17,6 +19,7 @@ namespace Match3.Client
         [SerializeField, Min(0.01f)] float fall = 0.13f;
 
         public float Swap => swap;
+        public float Merge => merge;
         public float Shrink => shrink;
         public float Chain => chain;
         public float Fall(float cells) => fall * Mathf.Sqrt(Mathf.Max(1f, cells));

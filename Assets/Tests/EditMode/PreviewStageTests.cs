@@ -107,6 +107,37 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(3, timeline.Others.Count);
         }
 
+        /// <summary>右边的红色换进来凑成田字：四个滑到一起，原地变成无人机。</summary>
+        [Test]
+        public void Four_in_a_square_slide_together_and_become_a_drone()
+        {
+            var timeline = Show(PreviewMove.Swap(14, 13), Fruit(Right, Colors.Red), Fruit(19), Fruit(Above, Colors.Red), Fruit(13, Colors.Green), Fruit(14, Colors.Red));
+            CollectionAssert.AreEqual(new[] { "滑去合成" }, Names(timeline.Own));
+            Assert.AreEqual(3, timeline.Others.Count(row => Spans(row).Contains("合成")));
+            var made = timeline.Others.Single(row => row.Name == "新放的棋子").Spans[0];
+            Assert.AreEqual("上场", made.Name);
+            Assert.AreEqual(timeline.Own[0].Spans[0].End, made.Start, Frame);
+            Assert.IsFalse(stage.FocusAlive);
+        }
+
+        /// <summary>点无人机：先炸十字，再飞出去，落地才打到最远的那一个。</summary>
+        [Test]
+        public void A_drone_blows_up_flies_and_then_hits()
+        {
+            stage.Dispose();
+            stage = new PreviewStage(AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("drone")), 5, 4, new BoardTiming());
+            var timeline = Show(PreviewMove.Destroy(Focus), Fruit(Right), Fruit(15));
+            CollectionAssert.AreEqual(new[] { "死亡特效", "飞行特效", "命中特效" }, Names(timeline.Own));
+            var flight = timeline.Own[1].Spans.Single();
+            Assert.Greater(flight.Start, 0f);
+            Assert.Greater(flight.Seconds, 0.1f);
+            Assert.AreEqual(flight.End, timeline.Own[2].Spans.Single().Start, Frame);
+            var far = timeline.Others.Single(row => row.Name == "左2的棋子");
+            Assert.GreaterOrEqual(far.Spans.Single().Start, flight.End - Frame);
+            stage.Seek(timeline.Length);
+            Assert.IsEmpty(stage.Others);
+        }
+
         [Test]
         public void The_next_piece_of_the_same_kind_takes_over_after_the_focused_one_is_gone()
         {

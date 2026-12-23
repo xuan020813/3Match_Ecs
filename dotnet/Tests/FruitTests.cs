@@ -199,11 +199,11 @@ namespace Match3.Tests
         [Fact]
         public void Shapes_include_rotations_and_mirroring_is_separate()
         {
-            Assert.Equal(2, new MatchShape("一行", new[] { "###" }).Variants.Count);
-            Assert.Single(new MatchShape("田字", new[] { "##", "##" }).Variants);
-            Assert.Single(new MatchShape("一行", new[] { "###" }, rotate: false).Variants);
-            Assert.Equal(4, new MatchShape("钩", new[] { "#.", "#.", "##" }).Variants.Count);
-            Assert.Equal(8, new MatchShape("钩", new[] { "#.", "#.", "##" }, mirror: true).Variants.Count);
+            Assert.Equal(2, new MatchShape(new[] { "###" }).Variants.Count);
+            Assert.Single(new MatchShape(new[] { "##", "##" }).Variants);
+            Assert.Single(new MatchShape(new[] { "###" }, rotate: false).Variants);
+            Assert.Equal(4, new MatchShape(new[] { "#.", "#.", "##" }).Variants.Count);
+            Assert.Equal(8, new MatchShape(new[] { "#.", "#.", "##" }, mirror: true).Variants.Count);
         }
 
         /// <summary>第一天就要有的测试：同样的种子和操作跑两遍，每一步都一样。</summary>

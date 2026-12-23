@@ -49,6 +49,7 @@ namespace Match3.Client
             foreach (var part in parts) part.OnShow(piece, color);
         }
 
+        public void PlayMade() { foreach (var part in parts) part.OnMade(); }
         /// <param name="direction">往哪边换，y 向上。</param>
         public void PlaySwap(Vector3 direction) { foreach (var part in parts) part.OnSwap(direction); }
         public void PlayBlocked(Vector3 direction) { foreach (var part in parts) part.OnBlocked(direction); }

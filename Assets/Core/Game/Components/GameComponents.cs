@@ -12,8 +12,9 @@ namespace Match3.Game
             .Add<HitPerCell>()
             .Add<Swappable>()
             .Add<Fallable>()
-            .Add<DetonateOnClick>()
-            .Add<DetonateOnSwap>()
-            .Add<AttackOnDeath>();
+            .Add<Trigger>()
+            .Add<Explosion>()
+            .Add<Seek>()
+            .Add<SeekPriority>();
     }
 }

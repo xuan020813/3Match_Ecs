@@ -40,7 +40,7 @@ namespace Match3.Game
             return State.Events;
         }
 
-        /// <summary>打掉这一格的棋子。它自己点了就会引爆的话，走它自己的引爆。没有血量的打不掉，返回不成立。</summary>
+        /// <summary>打掉这一格的棋子。它自己点了就会触发的话，走它自己的触发。没有血量的打不掉，返回不成立。</summary>
         public StepResult Destroy(int cell)
         {
             var click = PlayerInput.Click(cell);

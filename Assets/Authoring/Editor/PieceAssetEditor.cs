@@ -8,7 +8,7 @@ using UnityEngine;
 
 namespace Match3.Authoring.Editor
 {
-    /// <summary>棋子的数据：基础信息，下面一个组件一张卡片，最后是「添加组件」。预制体不在这里配，在棋子窗口的右边。</summary>
+    /// <summary>棋子的数据：先是基础信息，再一个组件一张卡片，最后是「添加组件」。预制体不在这里配，在棋子窗口的右边。</summary>
     [CustomEditor(typeof(PieceAsset))]
     public sealed class PieceAssetEditor : UnityEditor.Editor
     {
@@ -33,43 +33,69 @@ namespace Match3.Authoring.Editor
                 return;
             }
 
-            EditorGUILayout.PropertyField(serializedObject.FindProperty("displayName"), new GUIContent("名字"));
-            CardGui.Size("占格", serializedObject.FindProperty("width"), serializedObject.FindProperty("height"));
-            CardGui.Choice("层", serializedObject.FindProperty("layer"), typeof(Layer));
-            if (!InWindow && GUILayout.Button("在棋子窗口里配预制体")) PieceWindow.Open(piece);
-            EditorGUILayout.Space();
-
+            DrawBasics();
             ComponentType removed = null;
             for (int i = 0; i < cards.arraySize; i++)
                 if (DrawCard(cards.GetArrayElementAtIndex(i), piece.Cards[i])) removed = piece.Cards[i].Component;
 
-            EditorGUILayout.Space();
             DrawAddButton();
             serializedObject.ApplyModifiedProperties();
             DrawProblems();
             if (removed != null) Remove(removed);
         }
 
+        void DrawBasics()
+        {
+            var name = serializedObject.FindProperty("displayName");
+            using (var box = new CardScope("基础信息", open: !name.isExpanded))   // 默认展开
+            {
+                name.isExpanded = !box.Open;
+                if (!box.Open) return;
+                EditorGUILayout.PropertyField(name, new GUIContent("名字"));
+                CardGui.Size("占格", serializedObject.FindProperty("width"), serializedObject.FindProperty("height"));
+                CardGui.Choice("层", serializedObject.FindProperty("layer"), typeof(Layer));
+                if (!InWindow && GUILayout.Button("在棋子窗口里配预制体")) PieceWindow.Open(piece);
+                DrawMentions();
+            }
+        }
+
+        /// <summary>棋盘规则里提到这个棋子的地方，只能看，点一下去规则里改。</summary>
+        void DrawMentions()
+        {
+            foreach (var (shape, text) in RulesExport.MentionsOf(piece))
+            {
+                var lines = shape == null ? new string[0] : shape.Where(line => line.Contains('#')).ToArray();
+                int left = lines.Length == 0 ? 0 : lines.Min(line => line.IndexOf('#')), columns = lines.Length == 0 ? 0 : lines.Max(line => line.LastIndexOf('#')) + 1 - left;
+                var row = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(false, Mathf.Max(EditorGUIUtility.singleLineHeight, lines.Length * CardGui.DotStep)), new GUIContent("棋盘规则"));
+                EditorGUIUtility.AddCursorRect(row, MouseCursor.Link);
+                if (GUI.Button(row, new GUIContent("", "去棋盘规则里改"), GUIStyle.none)) PieceWindow.OpenRules();
+                if (lines.Length > 0)
+                {
+                    GUI.Label(new Rect(row.x, row.y, 16f, row.height), "由", EditorStyles.linkLabel);
+                    row.xMin += 18f;
+                    for (int y = 0; y < lines.Length; y++)
+                        for (int x = 0; x < columns; x++)
+                            if (left + x < lines[y].Length && lines[y][left + x] == '#') EditorGUI.DrawRect(CardGui.DotAt(row, x, y), CardGui.DotColor);
+                    row.xMin += columns * CardGui.DotStep + 4f;
+                }
+                GUI.Label(row, text, EditorStyles.linkLabel);
+            }
+        }
+
         /// <summary>返回 true 表示点了移除。</summary>
         bool DrawCard(SerializedProperty property, ComponentCard card)
         {
             var component = card.Component;
-            bool remove;
-            using (new EditorGUILayout.VerticalScope(EditorStyles.helpBox))
+            bool folds = component.Fields.Count > 0;
+            using (var box = new CardScope(component.Name, Links(component), component.About, folds ? !property.isExpanded : (bool?)null, "移除「" + component.Name + "」"))
             {
-                using (new EditorGUILayout.HorizontalScope())
+                if (folds)
                 {
-                    if (component.Fields.Count == 0) EditorGUILayout.LabelField(component.Name, EditorStyles.boldLabel, GUILayout.MinWidth(80f));
-                    else property.isExpanded = !EditorGUILayout.Foldout(!property.isExpanded, component.Name, true, EditorStyles.foldoutHeader);   // 默认展开
-                    GUILayout.FlexibleSpace();
-                    GUILayout.Label(Links(component), EditorStyles.miniLabel);
-                    remove = GUILayout.Button(new GUIContent("×", "移除「" + component.Name + "」"), EditorStyles.miniButton, GUILayout.Width(22f));
+                    property.isExpanded = !box.Open;   // 默认展开
+                    if (box.Open) card.DrawInspector(new CardGui(property, component));
                 }
-                if (component.Fields.Count > 0 && !property.isExpanded)
-                    using (new EditorGUI.IndentLevelScope())
-                        card.DrawInspector(new CardGui(property, component));
+                return box.Removed;
             }
-            return remove;
         }
 
         string Links(ComponentType component)
@@ -83,26 +109,10 @@ namespace Match3.Authoring.Editor
 
         void DrawAddButton()
         {
-            var rect = GUILayoutUtility.GetRect(new GUIContent("添加组件"), GUI.skin.button, GUILayout.Height(26f));
-            rect = new Rect(rect.center.x - 90f, rect.y, 180f, rect.height);
-            if (!EditorGUI.DropdownButton(rect, new GUIContent("添加组件"), FocusType.Keyboard, new GUIStyle(GUI.skin.button))) return;
-
-            var menu = new GenericMenu();
-            foreach (var component in GameComponents.All.Types)
-            {
-                if (component.Type == typeof(Unit) || piece.Has(component)) continue;   // 基础信息每个棋子都有，由棋盘填
-                var along = Missing(component).ToList();
-                string label = component.Name + (along.Count == 0 ? "" : "（带上" + Names(along) + "）");
-                var chosen = component;
-                menu.AddItem(new GUIContent(label), false, () => Change("添加" + chosen.Name, () => piece.Add(chosen)));
-            }
-            if (menu.GetItemCount() == 0) menu.AddDisabledItem(new GUIContent("全部组件都加上了"));
-            menu.DropDown(rect);
+            if (!CardScope.AddButton("添加组件", out var rect)) return;
+            rect.yMax += 3f;   // 和按钮之间留一点空
+            PopupWindow.Show(rect, new AddComponentPopup(piece, rect.width, component => Change("添加" + component.Name, () => piece.Add(component))));
         }
-
-        /// <summary>加这个组件时要一起带上的，包括依赖的依赖。</summary>
-        IEnumerable<ComponentType> Missing(ComponentType component)
-            => component.Requires.Where(needed => !piece.Has(needed)).SelectMany(needed => Missing(needed).Append(needed)).Distinct();
 
         void Remove(ComponentType component)
         {
@@ -130,6 +140,6 @@ namespace Match3.Authoring.Editor
                 EditorGUILayout.HelpBox(problem, MessageType.Error);
         }
 
-        static string Names(IEnumerable<ComponentType> components) => string.Join("、", components.Select(c => c.Name));
+        internal static string Names(IEnumerable<ComponentType> components) => string.Join("、", components.Select(c => c.Name));
     }
 }

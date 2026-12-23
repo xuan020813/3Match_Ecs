@@ -24,52 +24,39 @@ namespace Match3.Content
             var sorted = files.Select(f => (Name: f.Key, Text: Clean(f.Value))).OrderBy(f => f.Name, StringComparer.Ordinal).ToList();
             var errors = new List<string>();
 
-            var shapes = ReadShapes(sorted, errors);
             var pieces = new List<PieceDef>();
             foreach (var (name, text) in sorted.Where(f => f.Name.StartsWith(Pieces, StringComparison.Ordinal)))
             {
                 var reader = Reader.Open(text, name, errors);
                 if (reader != null) pieces.Add(PieceReader.Read(reader, name.Substring(Pieces.Length)));
             }
-            if (errors.Count > 0) throw new ContentException(errors);   // 棋子没读全，关卡的问题就不准
+            if (errors.Count > 0) throw new ContentException(errors);   // 棋子没读全，规则和关卡的问题就不准
+            var rules = ReadRules(sorted, pieces, errors);
 
             foreach (var (name, text) in sorted.Where(f => f.Name.StartsWith(Levels, StringComparison.Ordinal)))
             {
                 var reader = Reader.Open(text, name, errors);
                 if (reader == null) continue;
                 string id = name.Substring(Levels.Length);
-                configs[id] = new GameConfig(pieces, shapes, LevelReader.Read(reader, id, pieces), VersionOf(sorted, name));
+                configs[id] = new GameConfig(pieces, rules, LevelReader.Read(reader, id, pieces), VersionOf(sorted, name));
             }
             if (errors.Count > 0) throw new ContentException(errors);
             PieceDefs = pieces;
-            Shapes = shapes;
+            BoardRules = rules;
         }
 
         public IReadOnlyList<PieceDef> PieceDefs { get; }
-        public IReadOnlyList<MatchShape> Shapes { get; }
+        public BoardRules BoardRules { get; }
         public IEnumerable<string> LevelIds => configs.Keys;
         public bool TryGetLevel(string id, out GameConfig config) => configs.TryGetValue(id, out config);
         public GameConfig Level(string id) => configs.TryGetValue(id, out var config) ? config : throw new KeyNotFoundException("没有关卡 " + id);
 
-        static List<MatchShape> ReadShapes(List<(string Name, string Text)> files, List<string> errors)
+        static BoardRules ReadRules(List<(string Name, string Text)> files, IReadOnlyList<PieceDef> pieces, List<string> errors)
         {
-            var shapes = new List<MatchShape>();
             int at = files.FindIndex(f => f.Name == Rules);
-            if (at < 0) { errors.Add("缺少文件 " + Rules); return shapes; }
-            var reader = Reader.Open(files[at].Text, Rules, errors);
-            if (reader == null) return shapes;
-            foreach (var shape in reader.Children("连线形状"))
-            {
-                string name = shape.Text("名字");
-                var rows = shape.Lines("形状");
-                bool rotate = shape.Flag("旋转", true), mirror = shape.Flag("镜像", false);
-                shape.Done();
-                if (rows == null) continue;
-                if (rows.Sum(row => row.Count(c => c == '#')) < 2) shape.Error("「形状」至少要有两个 #");
-                else shapes.Add(new MatchShape(name, rows, rotate, mirror));
-            }
-            reader.Done();
-            return shapes;
+            if (at < 0) errors.Add("缺少文件 " + Rules);
+            var reader = at < 0 ? null : Reader.Open(files[at].Text, Rules, errors);
+            return reader == null ? null : RulesReader.Read(reader, pieces);
         }
 
         /// <summary>这一关用到的内容的版本：规则、全部棋子和这一关自己。别的关卡改了不影响它。</summary>

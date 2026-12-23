@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: drone
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u65E0\u4EBA\u673A"
+  width: 1
+  height: 1
+  layer: 0
+  prefab: {fileID: 1005127000249515104, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+  cards:
+  - rid: 2936638855388594589
+  - rid: 2936638855388594590
+  - rid: 2936638855388594591
+  - rid: 2936638855388594592
+  - rid: 2936638855388594593
+  - rid: 2936638855388594594
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638855388594589
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 4
+    - rid: 2936638855388594590
+      type: {class: SwappableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638855388594591
+      type: {class: FallableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638855388594592
+      type: {class: TriggerCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          OnClick: 1
+          OnSwap: 1
+    - rid: 2936638855388594593
+      type: {class: ExplosionCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Area:
+            Shape: 2
+            Size: 3
+          Damage: 1
+    - rid: 2936638855388594594
+      type: {class: SeekCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Rule: 0
+          Count: 1
+          Kind: 4
+          Area:
+            Shape: 0
+            Size: 1
+          Damage: 1

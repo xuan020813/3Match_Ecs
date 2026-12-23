@@ -10,11 +10,13 @@ using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，还有 5x5 这样的范围。</summary>
+    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，还有「十字 3」这样的范围。</summary>
     static class FieldCodec
     {
         /// <summary>读不出来时返回 false，<paramref name="problem"/> 说明应该怎么写。</summary>
-        public static bool TryRead(JToken token, Type type, out object value, out string problem, int min = int.MinValue, int max = int.MaxValue)
+        /// <param name="one">可以多选的枚举，在这里只能选一个。</param>
+        /// <param name="except">枚举里不能选的那一项。</param>
+        public static bool TryRead(JToken token, Type type, out object value, out string problem, int min = int.MinValue, int max = int.MaxValue, bool one = false, int except = -1)
         {
             value = null;
             problem = null;
@@ -32,16 +34,17 @@ namespace Match3.Content
             }
             if (type == typeof(Area))
             {
-                if (token.Type == JTokenType.String && TryReadSize((string)token, out int width, out int height)) { value = new Area(width, height); return true; }
-                problem = "要写成 5x5 这样";
+                if (token.Type == JTokenType.String && TryReadArea((string)token, out var area)) { value = area; return true; }
+                problem = "要写成 " + string.Join("、", Labels.Of(typeof(AreaShape)).Select(l => new Area((AreaShape)l.Value, 3).ToString())) + " 这样";
                 return false;
             }
             if (type.IsEnum)
             {
-                bool many = type.GetCustomAttribute<FlagsAttribute>() != null;
+                var labels = Labels.Of(type, except);
+                bool many = !one && type.GetCustomAttribute<FlagsAttribute>() != null;
                 var names = !many ? new[] { token } : token is JArray array ? array.ToArray() : null;
-                if (names != null && names.Length > 0 && TryReadNames(names, type, out int bits)) { value = Enum.ToObject(type, bits); return true; }
-                problem = (!many ? "能选的有：" : names?.Length == 0 ? "至少要选一个：" : "要写成一串，能选的有：") + string.Join("、", Labels.Of(type).Select(l => l.Name));
+                if (names != null && names.Length > 0 && TryReadNames(names, labels, out int bits)) { value = Enum.ToObject(type, bits); return true; }
+                problem = (!many ? "能选的有：" : names?.Length == 0 ? "至少要选一个：" : "要写成一串，能选的有：") + string.Join("、", labels.Select(l => l.Name));
                 return false;
             }
             throw new NotSupportedException("还没有写 " + type.Name + " 类型的参数怎么读。");
@@ -64,13 +67,21 @@ namespace Match3.Content
             return parts.Length == 2 && TryReadPositive(parts[0], out width) && TryReadPositive(parts[1], out height);
         }
 
+        /// <summary>形状的名字，方形和十字后面再空一格写大小。</summary>
+        static bool TryReadArea(string text, out Area area)
+        {
+            var parts = text.Split(' ');
+            int at = Labels.Of(typeof(AreaShape)).FindIndex(l => l.Name == parts[0]);
+            area = new Area((AreaShape)Math.Max(at, 0));
+            return at >= 0 && (area.HasSize ? parts.Length == 2 && TryReadPositive(parts[1], out area.Size) : parts.Length == 1);
+        }
+
         static bool TryReadPositive(string text, out int value)
             => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;
 
-        static bool TryReadNames(JToken[] names, Type type, out int bits)
+        static bool TryReadNames(JToken[] names, List<(string Name, int Value)> labels, out int bits)
         {
             bits = 0;
-            var labels = Labels.Of(type);
             foreach (var name in names)
             {
                 int at = name.Type == JTokenType.String ? labels.FindIndex(l => l.Name == (string)name) : -1;
@@ -81,7 +92,7 @@ namespace Match3.Content
         }
 
         /// <summary>写成文件里的样子，和 <see cref="TryRead"/> 反过来。</summary>
-        public static string Write(object value, Type type)
+        public static string Write(object value, Type type, bool one = false)
         {
             if (type == typeof(int)) return ((int)value).ToString(CultureInfo.InvariantCulture);
             if (type == typeof(YesNo)) return (YesNo)value == YesNo.Yes ? "true" : "false";
@@ -89,7 +100,7 @@ namespace Match3.Content
             if (type.IsEnum)
             {
                 int bits = (int)value;
-                if (type.GetCustomAttribute<FlagsAttribute>() == null) return Quote(Labels.Of(type).Find(l => l.Value == bits).Name ?? "");
+                if (one || type.GetCustomAttribute<FlagsAttribute>() == null) return Quote(Labels.Of(type).Find(l => l.Value == bits).Name ?? "");
                 return "[" + string.Join(", ", Labels.Of(type).Where(l => (bits & l.Value) != 0).Select(l => Quote(l.Name))) + "]";
             }
             throw new NotSupportedException("还没有写 " + type.Name + " 类型的参数怎么存。");

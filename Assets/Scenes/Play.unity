@@ -234,6 +234,8 @@ MonoBehaviour:
   board: {fileID: 1985821405}
   camera: {fileID: 461050923}
   level: demo
+  source: 0
+  server: 
   fixedSeed: 0
 --- !u!4 &1946710783
 Transform:
@@ -282,10 +284,12 @@ MonoBehaviour:
   cellPrefab: {fileID: 1620474869484412667, guid: e43f598c58b32944f9fb28af4806da51, type: 3}
   cellColor: {r: 0.2, g: 0.27, b: 0.42, a: 1}
   cellColorAlternate: {r: 0.23, g: 0.31, b: 0.47, a: 1}
-  swapSeconds: 0.15
-  vanishSeconds: 0.15
-  chainSeconds: 0.06
-  fallSeconds: 0.13
+  timing:
+    swap: 0.15
+    merge: 0.15
+    shrink: 0.15
+    chain: 0.06
+    fall: 0.13
 --- !u!4 &1985821406
 Transform:
   m_ObjectHideFlags: 0

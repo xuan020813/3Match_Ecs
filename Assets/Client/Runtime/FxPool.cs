@@ -44,13 +44,17 @@ namespace Match3.Client
             while (kind.Spares.Count < count) kind.Spares.Push(Create(kind));
         }
 
-        public void Play(GameObject prefab, float speed, Vector3 localPosition)
+        /// <param name="seconds">放多久。不写就按特效上写的时长。</param>
+        public GameObject Play(GameObject prefab, float speed, Vector3 localPosition, float? seconds = null)
         {
             var kind = KindOf(prefab, speed);
             var instance = kind.Spares.Count > 0 ? kind.Spares.Pop() : Create(kind);
             instance.transform.localPosition = localPosition;
+            instance.transform.localRotation = prefab.transform.localRotation;   // 上次可能带着它飞过
+            instance.transform.localScale = prefab.transform.localScale;
             instance.SetActive(true);
-            playing.Add(new Playing { Kind = kind, Instance = instance, Left = kind.Seconds });
+            playing.Add(new Playing { Kind = kind, Instance = instance, Left = seconds ?? kind.Seconds });
+            return instance;
         }
 
         /// <summary>正在放的特效，和各自还剩多少秒。</summary>

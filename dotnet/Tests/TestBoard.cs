@@ -8,8 +8,8 @@ namespace Match3.Tests
 {
     /// <summary>
     /// 用文字摆盘面。大写字母是水果（R 红 Y 黄 G 绿 B 蓝 P 紫 K 粉），<c>.</c> 是空格，空格字符是没有格子。
-    /// <c>*</c> 是炸弹，<c>n</c> 是不吃爆炸的炸弹。其他棋子只在测试里有，都是用现成的组件拼的：<c>S</c> 石头，<c>o</c> 2×2 障碍，<c>c</c> 按格受伤的 2×2 障碍，<c>g</c> 不可匹配的绿色障碍，
-    /// <c>x</c> 吃邻格匹配的箱子，<c>q</c> 吃邻格匹配的绿箱子；覆盖层上 <c>i</c> 是冰，<c>w</c> 是 2×2 的冰，<c>b</c> 是吃邻格匹配的罩子。
+    /// <c>*</c> 是炸弹，<c>n</c> 是不吃爆炸的炸弹，<c>d</c> 是无人机，<c>D</c> 是双无人机，<c>m</c> 是寻路造成「匹配」伤害的。其他棋子只在测试里有，都是用现成的组件拼的：<c>S</c> 石头，<c>o</c> 2×2 障碍，<c>c</c> 按格受伤的 2×2 障碍，<c>g</c> 不可匹配的绿色障碍，
+    /// <c>x</c> 吃溅射的箱子（寻路优先级 300），<c>q</c> 吃溅射的绿箱子；覆盖层上 <c>i</c> 是冰，<c>w</c> 是 2×2 的冰，<c>b</c> 是吃溅射的罩子。
     /// </summary>
     static class TestBoard
     {
@@ -19,43 +19,63 @@ namespace Match3.Tests
 
         public static readonly PieceDef Fruit = new PieceDef("fruit", "水果", new Blueprint(
             C.Value(new PieceColor { Options = AllColors, Matchable = YesNo.Yes }),
-            C.Value(new Health { Max = 1, Takes = DamageKinds.Explosion }),
-            C.Value<Swappable>(), C.Value<Fallable>()));
+            C.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion }),
+            C.Value<Swappable>(), C.Value<Fallable>(), C.Value(new SeekPriority { Value = 0 })));
 
         static readonly ComponentValue Tough = C.Value(new Health { Max = 9, Takes = DamageKinds.Match | DamageKinds.Explosion });
         static readonly ComponentValue Thin = C.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion });
 
-        static readonly ComponentValue Beside = C.Value(new Health { Max = 9, Takes = DamageKinds.BesideMatch | DamageKinds.Explosion });
+        static readonly ComponentValue Beside = C.Value(new Health { Max = 9, Takes = DamageKinds.Splash | DamageKinds.Explosion });
+
+        static readonly ComponentValue Fragile = C.Value(new Health { Max = 1, Takes = DamageKinds.Explosion });
+        static readonly ComponentValue ClickOrSwap = C.Value(new Trigger { OnClick = YesNo.Yes, OnSwap = YesNo.Yes });
+
+        static ComponentValue Blast(AreaShape shape, int size) => C.Value(new Explosion { Area = new Area(shape, size), Damage = 1 });
+        static ComponentValue Fly(int count, DamageKinds kind = DamageKinds.Explosion)
+            => C.Value(new Seek { Count = count, Kind = kind, Area = new Area(AreaShape.Cell), Damage = 1 });
 
         static readonly (char Letter, PieceDef Piece)[] Extra =
         {
             ('*', new PieceDef("bomb", "炸弹", new Blueprint(
-                C.Value(new Health { Max = 1, Takes = DamageKinds.Explosion }),
-                C.Value<Swappable>(), C.Value<Fallable>(), C.Value<DetonateOnClick>(), C.Value<DetonateOnSwap>(),
-                C.Value(new AttackOnDeath { Area = new Area(5, 5), Damage = 1 })))),
+                Fragile, C.Value<Swappable>(), C.Value<Fallable>(), ClickOrSwap, Blast(AreaShape.Square, 5)))),
             ('n', new PieceDef("steady-bomb", "稳炸弹", new Blueprint(
-                C.Value(new Health { Max = 1, Takes = DamageKinds.BesideMatch }), C.Value<DetonateOnClick>(),
-                C.Value(new AttackOnDeath { Area = new Area(3, 3), Damage = 1 })))),
+                C.Value(new Health { Max = 1, Takes = DamageKinds.Splash }), C.Value(new Trigger { OnClick = YesNo.Yes }),
+                Blast(AreaShape.Square, 3)))),
+            ('d', new PieceDef("drone", "无人机", new Blueprint(
+                Fragile, C.Value<Swappable>(), C.Value<Fallable>(), ClickOrSwap, Blast(AreaShape.Cross, 3), Fly(1)))),
+            ('D', new PieceDef("drones", "双无人机", new Blueprint(Fragile, Blast(AreaShape.Cross, 3), Fly(3)))),
+            ('m', new PieceDef("match-seeker", "寻匹配", new Blueprint(Fragile, C.Value(new Trigger { OnClick = YesNo.Yes }), Fly(1, DamageKinds.Match)))),
             ('S', new PieceDef("stone", "石头", new Blueprint())),
             ('o', new PieceDef("block", "障碍", new Blueprint(Tough), width: 2, height: 2)),
             ('c', new PieceDef("block-per-cell", "按格障碍", new Blueprint(Tough, C.Value<HitPerCell>()), width: 2, height: 2)),
             ('g', new PieceDef("green-block", "绿障碍", new Blueprint(C.Value(new PieceColor { Options = Colors.Green }), Thin))),
-            ('x', new PieceDef("box", "箱子", new Blueprint(Beside))),
+            ('x', new PieceDef("box", "箱子", new Blueprint(Beside, C.Value(new SeekPriority { Value = 300 })))),
             ('q', new PieceDef("green-box", "绿箱子", new Blueprint(C.Value(new PieceColor { Options = Colors.Green }), Beside))),
-            ('b', new PieceDef("lid", "罩子", new Blueprint(C.Value(new Health { Max = 1, Takes = DamageKinds.BesideMatch })), Layer.Cover)),
-            ('i', new PieceDef("ice", "冰", new Blueprint(C.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Cover)),
+            ('b', new PieceDef("lid", "罩子", new Blueprint(C.Value(new Health { Max = 1, Takes = DamageKinds.Splash })), Layer.Cover)),
+            ('i', new PieceDef("ice", "冰", new Blueprint(
+                C.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Explosion }), C.Value(new SeekPriority { Value = 200 })), Layer.Cover)),
             ('w', new PieceDef("wide-ice", "大冰", new Blueprint(Thin), Layer.Cover, 2, 2)),
         };
 
         public static readonly IReadOnlyList<PieceDef> Pieces = new[] { Fruit }.Concat(Extra.Select(e => e.Piece)).ToArray();
 
-        public static readonly IReadOnlyList<MatchShape> Shapes = new[]
-        {
-            new MatchShape("一行", new[] { "###" }),
-            new MatchShape("田字", new[] { "##", "##" }),
-        };
+        public static int IndexOf(string id) => Pieces.Select((piece, i) => (piece, i)).First(p => p.piece.Id == id).i;
 
-        public static GameConfig Config(string[] main, string[] cover = null, bool refill = false, int moves = 10)
+        /// <summary>只消除，什么也不生成。</summary>
+        public static readonly BoardRules Rules = new BoardRules(new[]
+        {
+            new MatchRule(new MatchShape(new[] { "##", "##" })),
+            new MatchRule(new MatchShape(new[] { "###" })),
+        });
+
+        /// <summary>田字合成无人机，两个无人机组合成双无人机。</summary>
+        public static BoardRules DroneRules(bool trigger = false) => new BoardRules(new[]
+        {
+            new MatchRule(new MatchShape(new[] { "##", "##" }), IndexOf("drone"), trigger),
+            new MatchRule(new MatchShape(new[] { "###" })),
+        }, new[] { new CombineRule(IndexOf("drone"), IndexOf("drone"), IndexOf("drones")) });
+
+        public static GameConfig Config(string[] main, string[] cover = null, bool refill = false, int moves = 10, BoardRules rules = null)
         {
             int width = main[0].Length, height = main.Length;
             var placements = new List<Placement>();
@@ -70,7 +90,7 @@ namespace Match3.Tests
                             ? new Placement(0, y * width + x, (Colors)(1 << color))
                             : new Placement(1 + Array.FindIndex(Extra, e => e.Letter == letter), y * width + x));
                     }
-            return new GameConfig(Pieces, Shapes, new LevelDef
+            return new GameConfig(Pieces, rules ?? Rules, new LevelDef
             {
                 Id = "test",
                 Width = width,
@@ -84,7 +104,7 @@ namespace Match3.Tests
         }
 
         /// <summary>全是随机水果的盘面；<paramref name="bombs"/> 是百分之几换成炸弹。</summary>
-        public static GameConfig Random(int width, int height, int moves = 1000, Colors colors = AllColors, int bombs = 0) => new GameConfig(Pieces, Shapes, new LevelDef
+        public static GameConfig Random(int width, int height, int moves = 1000, Colors colors = AllColors, int bombs = 0, BoardRules rules = null) => new GameConfig(Pieces, rules ?? Rules, new LevelDef
         {
             Id = "random",
             Width = width,

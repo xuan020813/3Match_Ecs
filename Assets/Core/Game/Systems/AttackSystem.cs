@@ -15,10 +15,10 @@ namespace Match3.Game
 
         public AttackSystem(Lifecycle lifecycle) { this.lifecycle = lifecycle; }
 
-        /// <summary>结算到队列清空为止，包括途中新排进来的。</summary>
-        public void Run(GameState state)
+        /// <summary>结算到队列清空为止，包括途中新排进来的。给了 <paramref name="count"/> 就只结算这么多次。</summary>
+        public void Run(GameState state, int count = int.MaxValue)
         {
-            while (state.Attacks.TryDequeue(out var attack, out var cells))
+            while (count-- > 0 && state.Attacks.TryDequeue(out var attack, out var cells))
             {
                 state.Events.Add(GameEvent.Attacked(attack));
                 FindTargets(state, attack, cells);
@@ -42,10 +42,8 @@ namespace Match3.Game
                 int cell = cells[i];
                 var entity = state.Board.Top(cell);
                 if (entity.IsNone) continue;
-                var kind = i < cells.Length - attack.Beside ? attack.Kind : DamageKinds.BesideMatch;
-                // 自己触发的直接扣血，不问它吃哪类伤害：引爆，或者参与匹配又没有被盖住。
-                bool own = kind == DamageKinds.None || (kind == DamageKinds.Match && entity == state.Board.At(Layer.Main, cell));
-                if (!own && !Accepts(state, entity, kind, attack.Color)) continue;
+                var kind = i < cells.Length - attack.Splash ? attack.Kind : DamageKinds.Splash;
+                if (kind != DamageKinds.None && !Accepts(state, entity, kind, attack.Color)) continue;   // None 是自己触发的，不问吃哪类
                 // 占多格的棋子会被找到好几次：默认只算一次，带「按格受伤」的才每格都算。
                 if (!state.World.Get<Unit>(entity).IsSingleCell && AlreadyFound(entity) && !state.World.Has<HitPerCell>(entity)) continue;
                 targets.Add((entity, cell));

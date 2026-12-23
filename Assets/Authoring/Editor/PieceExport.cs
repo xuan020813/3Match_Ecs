@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Match3.Authoring.Editor
 {
     /// <summary>
-    /// 棋子资产存盘时，导出成内容文件；资产改名、删除时，内容文件跟着走。
+    /// 棋子资产存盘时，导出成内容文件；资产改名、删除时，内容文件跟着走。最后重新导出棋盘规则，因为它用到了棋子。
     /// 有问题的棋子不导出，保留上一份能用的，并在控制台说明。
     /// </summary>
     public sealed class PieceExport : AssetPostprocessor
@@ -37,6 +37,7 @@ namespace Match3.Authoring.Editor
             foreach (var path in imported.Concat(moved).Where(IsPiece)) Export(path);
             foreach (var path in deleted.Concat(movedFrom).Where(IsPiece))
                 if (!File.Exists(path) && File.Exists(OutputOf(path))) AssetDatabase.DeleteAsset(OutputOf(path));
+            if (imported.Concat(moved).Concat(deleted).Any(path => IsPiece(path) || path == BoardRulesAsset.Path)) RulesExport.Export();
         }
 
         static void Export(string path)
@@ -65,6 +66,7 @@ namespace Match3.Authoring.Editor
         {
             if (change != PlayModeStateChange.ExitingEditMode) return;
             foreach (var piece in PieceLibrary.All()) AssetDatabase.SaveAssetIfDirty(piece);
+            if (RulesExport.Asset != null) AssetDatabase.SaveAssetIfDirty(RulesExport.Asset);
         };
     }
 }

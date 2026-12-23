@@ -4,7 +4,7 @@ namespace Match3.Game
 {
     /// <summary>
     /// 全部反应系统，同一时刻按这里的先后执行。写了新系统就在末尾加一行。
-    /// 连线、攻击结算、下落、补充是棋盘的固定流程，不在这里，见 <see cref="BoardRunner"/>。
+    /// 匹配、攻击结算、合成、寻路的先后、下落、补充是棋盘的固定流程，不在这里，见 <see cref="BoardRunner"/>。
     /// </summary>
     static class GameSystems
     {
@@ -12,8 +12,9 @@ namespace Match3.Game
         {
             new ColorSystem(),
             new HealthSystem(),
-            new DetonationSystem(),
-            new AttackOnDeathSystem(),
+            new TriggerSystem(),
+            new ExplosionSystem(),
+            new SeekSystem(),
         };
     }
 }

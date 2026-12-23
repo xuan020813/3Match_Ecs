@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 770cd36f062556249914aad92b0b5481, type: 3}
+  m_Name: BoardRules
+  m_EditorClassIdentifier: Match3.Authoring.Editor::Match3.Authoring.Editor.BoardRulesAsset
+  matches:
+  - shape:
+    - '##...'
+    - '##...'
+    - .....
+    - .....
+    - .....
+    rotate: 0
+    mirror: 0
+    product: {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
+    trigger: 0
+  - shape:
+    - '###..'
+    - .....
+    - .....
+    - .....
+    - .....
+    rotate: 1
+    mirror: 0
+    product: {fileID: 0}
+    trigger: 0
+  combines:
+  - first: {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
+    second: {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
+    product: {fileID: 11400000, guid: 4f6632ffb1b108b478b3631e4477cf38, type: 2}

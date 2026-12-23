@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Match3.Client
 {
     /// <summary>
-    /// 玩一局：开局、收集操作、交给核心算、让画面播放，同时记下录像。拖动或先后点两格是交换，点一下可引爆的棋子是引爆。
+    /// 玩一局：开局、收集操作、交给核心算、让画面播放，同时记下录像。拖动或先后点两格是交换，点一下能触发的棋子是触发。
     /// </summary>
     public sealed class PlayController : MonoBehaviour
     {

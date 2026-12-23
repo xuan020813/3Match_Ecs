@@ -32,6 +32,8 @@ namespace Match3.Client
 
         /// <summary>上场。棋子物体会重复使用，每次上场都要把上一次的样子换掉。</summary>
         public virtual void OnShow(PieceDef piece, Colors color) { }
+        /// <summary>直接出现在格子里，例如合成出来的。在 <see cref="OnShow"/> 之后；开局摆好的和从上面掉下来的没有这一步。</summary>
+        public virtual void OnMade() { }
         public virtual void OnSwap(Vector3 direction) { }
         /// <summary>对面的棋子换不动。</summary>
         public virtual void OnBlocked(Vector3 direction) { }
