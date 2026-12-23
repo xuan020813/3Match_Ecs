@@ -13,7 +13,7 @@ namespace Match3.Game
         public override string ToString() => Width + "x" + Height;
     }
 
-    /// <summary>玩家点它就引爆：对自己发起一次伤害为 1 的技能攻击。</summary>
+    /// <summary>玩家点它就引爆：直接扣自己 1 点血，不用吃「爆炸」。</summary>
     [Serializable, Component("可点击引爆"), Requires(typeof(Health))]
     public struct DetonateOnClick { }
 
@@ -21,7 +21,7 @@ namespace Match3.Game
     [Serializable, Component("交换时引爆"), Requires(typeof(Health), typeof(Swappable))]
     public struct DetonateOnSwap { }
 
-    /// <summary>死亡时，对周围一片发起技能攻击。</summary>
+    /// <summary>死亡时，对周围一片发起爆炸攻击。</summary>
     [Serializable, Component("死亡时攻击"), Requires(typeof(Health))]
     public struct AttackOnDeath
     {

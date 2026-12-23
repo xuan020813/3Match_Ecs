@@ -7,12 +7,11 @@ namespace Match3.Game
     {
         public static readonly ComponentSet All = new ComponentSet()
             .Add<Unit>()
-            .Add<PieceColor>()
             .Add<Health>()
+            .Add<PieceColor>()
             .Add<HitPerCell>()
             .Add<Swappable>()
             .Add<Fallable>()
-            .Add<Matchable>()
             .Add<DetonateOnClick>()
             .Add<DetonateOnSwap>()
             .Add<AttackOnDeath>();

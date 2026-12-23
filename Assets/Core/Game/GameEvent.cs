@@ -8,7 +8,7 @@ namespace Match3.Game
         Swapped,
         /// <summary>玩家点了 To 格的 Entity。</summary>
         Clicked,
-        /// <summary>开始结算一次攻击：Entity 是来源（连线没有来源），To 是发起的格子，Damage 是伤害类型。</summary>
+        /// <summary>开始结算一次攻击：Entity 是来源（匹配没有来源），To 是发起的格子，Damage 是伤害类型。</summary>
         Attacked,
         /// <summary>To 格的 Entity 挨了一下，Value 是剩下的血量。</summary>
         Damaged,

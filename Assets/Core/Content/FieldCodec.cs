@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>参数在文件里怎么写、怎么读：整数、选项的名字、可以多选的一串名字，还有 5x5 这样的范围。</summary>
+    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，还有 5x5 这样的范围。</summary>
     static class FieldCodec
     {
         /// <summary>读不出来时返回 false，<paramref name="problem"/> 说明应该怎么写。</summary>
@@ -22,6 +22,12 @@ namespace Match3.Content
             {
                 if (TryReadInt(token, min, max, out int number)) { value = number; return true; }
                 problem = "要写整数" + (min > int.MinValue ? "，不小于 " + min : "") + (max < int.MaxValue ? "，不大于 " + max : "");
+                return false;
+            }
+            if (type == typeof(YesNo))
+            {
+                if (token.Type == JTokenType.Boolean) { value = (bool)token ? YesNo.Yes : YesNo.No; return true; }
+                problem = "要写 true 或 false";
                 return false;
             }
             if (type == typeof(Area))
@@ -78,6 +84,7 @@ namespace Match3.Content
         public static string Write(object value, Type type)
         {
             if (type == typeof(int)) return ((int)value).ToString(CultureInfo.InvariantCulture);
+            if (type == typeof(YesNo)) return (YesNo)value == YesNo.Yes ? "true" : "false";
             if (type == typeof(Area)) return Quote(value.ToString());
             if (type.IsEnum)
             {

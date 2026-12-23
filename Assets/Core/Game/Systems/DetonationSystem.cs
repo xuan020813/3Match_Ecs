@@ -3,7 +3,7 @@ using Match3.Ecs;
 namespace Match3.Game
 {
     /// <summary>
-    /// 引爆就是对自己发起一次伤害为 1 的技能攻击。死不死由攻击结算决定，死后做什么由别的组件决定。
+    /// 引爆就是直接扣自己 1 点血，不问它吃哪类伤害。死不死由攻击结算决定，死后做什么由别的组件决定。
     /// </summary>
     sealed class DetonationSystem : IOnClicked, IOnSwapped
     {
@@ -20,7 +20,7 @@ namespace Match3.Game
         static void Detonate(GameState state, Entity entity)
         {
             int cell = state.World.Get<Unit>(entity).Cell;
-            state.Attacks.Enqueue(new Attack(entity, DamageKinds.Skill, 1, cell), stackalloc int[] { cell });
+            state.Attacks.Enqueue(new Attack(entity, DamageKinds.None, 1, cell), stackalloc int[] { cell });
         }
     }
 }

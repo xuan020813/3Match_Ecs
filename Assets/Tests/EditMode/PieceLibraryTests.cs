@@ -38,15 +38,15 @@ namespace Match3.Tests.EditMode
         public void A_new_prefab_is_a_variant_of_the_base_with_a_view_for_every_component()
         {
             var piece = PieceLibrary.Create(Id, "测试用");
-            piece.Add(GameComponents.All.Get<PieceColor>());
+            piece.Add(GameComponents.All.Get<Health>());
             var prefab = PieceLibrary.CreatePrefab(piece);
             Assert.AreEqual(PieceLibrary.BasePrefab, AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(prefab)));
-            Assert.IsTrue(prefab.TryGetComponent<ColorView>(out _));
+            Assert.IsTrue(prefab.TryGetComponent<DeathView>(out _));
             Assert.AreSame(prefab, PieceLibrary.CreatePrefab(piece), "已经有了就用原来的");
 
-            piece.Add(GameComponents.All.Get<Health>());
-            CollectionAssert.AreEqual(new[] { typeof(DeathView) }, PieceLibrary.MissingParts(piece, prefab));
-            PieceLibrary.AddPart(prefab, typeof(DeathView));
+            piece.Add(GameComponents.All.Get<PieceColor>());
+            CollectionAssert.AreEqual(new[] { typeof(ColorView) }, PieceLibrary.MissingParts(piece, prefab));
+            PieceLibrary.AddPart(prefab, typeof(ColorView));
             CollectionAssert.IsEmpty(PieceLibrary.MissingParts(piece, AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(PieceLibrary.PrefabPathOf(Id))));
         }
 

@@ -1,23 +1,25 @@
 using System;
 using System.Collections.Generic;
+using Match3.Ecs;
 
 namespace Match3.Game
 {
     /// <summary>
-    /// 连线：找出摆成形状的同色棋子，对每一组发起一次伤害为 1 的攻击。
-    /// 只有落在形状里的格子才算；同色又相连的几个形状合成一组，这样拐角上的格子只挨一下。
+    /// 匹配：找出摆成形状的同色棋子，对每一组发起一次伤害为 1、带着这种颜色的攻击。
+    /// 参与匹配的棋子自己扣血；被盖住时换成盖着的东西挨「匹配」。它们上下左右的格子挨「邻格匹配」。同色又相连的几个形状合成一组，这样拐角上的格子只挨一下。
     /// </summary>
     sealed class MatchSystem
     {
         Colors[] colors = Array.Empty<Colors>();
         bool[] matched = Array.Empty<bool>();
+        bool[] taken = Array.Empty<bool>();
         readonly List<int> group = new List<int>();
         int[] cells = Array.Empty<int>();
 
         /// <summary>现在有没有能消的。</summary>
         public bool Any(GameState state) => Scan(state, stopAtFirst: true);
 
-        /// <summary>给每一组相连的同色连线排上一次攻击。</summary>
+        /// <summary>给每一组相连的同色匹配排上一次攻击。</summary>
         public void Run(GameState state)
         {
             if (!Scan(state, stopAtFirst: false)) return;
@@ -26,8 +28,9 @@ namespace Match3.Game
                 if (!matched[cell]) continue;
                 CollectGroup(state.Board, cell);
                 group.Sort();
-                for (int i = 0; i < group.Count; i++) cells[i] = group[i];
-                state.Attacks.Enqueue(new Attack(default, DamageKinds.Match, 1, group[0]), new ReadOnlySpan<int>(cells, 0, group.Count));
+                int count = AddNeighbours(state.Board);
+                var attack = new Attack(default, DamageKinds.Match, 1, group[0], colors[cell], beside: count - group.Count);
+                state.Attacks.Enqueue(attack, new ReadOnlySpan<int>(cells, 0, count));
             }
         }
 
@@ -51,12 +54,17 @@ namespace Match3.Game
             return true;
         }
 
-        /// <summary>这一格参与连线的颜色；不参与就是 None。上面盖着东西的也参与，挨打的是上面那层。</summary>
+        /// <summary>
+        /// 这一格能匹配的颜色；没有颜色或不可匹配就是 None。
+        /// 被盖住时，盖着的东西吃得下这次匹配才参与；不然打了也没有变化，会一直匹配下去。
+        /// </summary>
         static Colors ColorAt(GameState state, int cell)
         {
             var entity = state.Board.At(Layer.Main, cell);
-            if (entity.IsNone || !state.World.Has<Matchable>(entity)) return Colors.None;
-            return state.World.Get<PieceColor>(entity).Value;
+            if (entity.IsNone || !state.World.TryGet(entity, out PieceColor color)) return Colors.None;
+            if (color.Matchable == YesNo.No) return Colors.None;
+            var top = state.Board.Top(cell);
+            return top == entity || AttackSystem.Accepts(state, top, DamageKinds.Match, color.Value) ? color.Value : Colors.None;
         }
 
         bool Scan(GameState state, bool stopAtFirst)
@@ -66,6 +74,7 @@ namespace Match3.Game
             {
                 colors = new Colors[board.CellCount];
                 matched = new bool[board.CellCount];
+                taken = new bool[board.CellCount];
                 cells = new int[board.CellCount];
             }
             for (int cell = 0; cell < colors.Length; cell++) colors[cell] = ColorAt(state, cell);
@@ -116,6 +125,30 @@ namespace Match3.Game
                 Join(board, start, x + 1, y);
                 Join(board, start, x, y + 1);
             }
+        }
+
+        /// <summary>把这一组写进 <see cref="cells"/>，后面接上它的邻格，每格只写一次。返回一共几格。</summary>
+        int AddNeighbours(Board board)
+        {
+            int count = 0;
+            foreach (int cell in group) Take(cell, ref count);
+            for (int i = 0; i < group.Count; i++)
+            {
+                int x = board.X(group[i]), y = board.Y(group[i]);
+                if (board.Inside(x, y - 1)) Take(board.Cell(x, y - 1), ref count);
+                if (board.Inside(x - 1, y)) Take(board.Cell(x - 1, y), ref count);
+                if (board.Inside(x + 1, y)) Take(board.Cell(x + 1, y), ref count);
+                if (board.Inside(x, y + 1)) Take(board.Cell(x, y + 1), ref count);
+            }
+            for (int i = 0; i < count; i++) taken[cells[i]] = false;
+            return count;
+        }
+
+        void Take(int cell, ref int count)
+        {
+            if (taken[cell]) return;
+            taken[cell] = true;
+            cells[count++] = cell;
         }
 
         void Join(Board board, int start, int x, int y)

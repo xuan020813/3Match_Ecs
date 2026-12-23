@@ -24,11 +24,12 @@ namespace Match3.Authoring
             foreach (var field in component.Fields) Field(field.MemberName);
         }
 
-        /// <summary>按类型选控件：整数、多选、单选、范围。</summary>
+        /// <summary>按类型选控件：整数、开关、多选、单选、范围。</summary>
         public void Field(string member)
         {
             var type = Info(member).Type;
             if (type == typeof(int)) Number(member);
+            else if (type == typeof(YesNo)) Check(member);
             else if (type == typeof(Area)) AreaGrid(member);
             else if (type.IsDefined(typeof(System.FlagsAttribute), false)) Toggles(member);
             else if (type.IsEnum) Choice(member);
@@ -41,6 +42,15 @@ namespace Match3.Authoring
             Number(new GUIContent(field.Name), Property(member), field.Min, field.Max);
         }
 
+        /// <summary>一个勾选框。</summary>
+        public void Check(string member)
+        {
+            var property = Property(member);
+            bool on = property.intValue == (int)YesNo.Yes;
+            bool now = EditorGUILayout.Toggle(Info(member).Name, on);
+            if (now != on) property.intValue = (int)(now ? YesNo.Yes : YesNo.No);
+        }
+
         /// <summary>一排可以多选的按钮。<paramref name="tint"/> 给每个选项上色，例如颜色组件。</summary>
         public void Toggles(string member, System.Func<int, Color> tint = null)
         {
@@ -49,7 +59,7 @@ namespace Match3.Authoring
             var row = EditorGUILayout.GetControlRect();
             row = EditorGUI.PrefixLabel(row, new GUIContent(field.Name));
             var options = Labels.Of(field.Type);
-            float width = Mathf.Min(row.width / options.Count, 56f);
+            float width = Mathf.Min(row.width / options.Count, Mathf.Max(56f, options.Max(o => EditorStyles.miniButton.CalcSize(new GUIContent(o.Name)).x) + 6f));
             var background = GUI.backgroundColor;
             for (int i = 0; i < options.Count; i++)
             {

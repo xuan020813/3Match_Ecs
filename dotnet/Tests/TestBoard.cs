@@ -8,8 +8,8 @@ namespace Match3.Tests
 {
     /// <summary>
     /// 用文字摆盘面。大写字母是水果（R 红 Y 黄 G 绿 B 蓝 P 紫 K 粉），<c>.</c> 是空格，空格字符是没有格子。
-    /// <c>*</c> 是炸弹。其他棋子只在测试里有，都是用现成的组件拼的：<c>S</c> 石头，<c>o</c> 2×2 障碍，<c>c</c> 按格受伤的 2×2 障碍；
-    /// 覆盖层上 <c>i</c> 是冰，<c>w</c> 是 2×2 的冰。
+    /// <c>*</c> 是炸弹，<c>n</c> 是不吃爆炸的炸弹。其他棋子只在测试里有，都是用现成的组件拼的：<c>S</c> 石头，<c>o</c> 2×2 障碍，<c>c</c> 按格受伤的 2×2 障碍，<c>g</c> 不可匹配的绿色障碍，
+    /// <c>x</c> 吃邻格匹配的箱子，<c>q</c> 吃邻格匹配的绿箱子；覆盖层上 <c>i</c> 是冰，<c>w</c> 是 2×2 的冰，<c>b</c> 是吃邻格匹配的罩子。
     /// </summary>
     static class TestBoard
     {
@@ -18,23 +18,32 @@ namespace Match3.Tests
         static readonly ComponentSet C = GameComponents.All;
 
         public static readonly PieceDef Fruit = new PieceDef("fruit", "水果", new Blueprint(
-            C.Value(new PieceColor { Options = AllColors }),
-            C.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Skill }),
-            C.Value<Swappable>(), C.Value<Fallable>(), C.Value<Matchable>()));
+            C.Value(new PieceColor { Options = AllColors, Matchable = YesNo.Yes }),
+            C.Value(new Health { Max = 1, Takes = DamageKinds.Explosion }),
+            C.Value<Swappable>(), C.Value<Fallable>()));
 
-        static readonly ComponentValue Tough = C.Value(new Health { Max = 9, Takes = DamageKinds.Match | DamageKinds.Skill });
-        static readonly ComponentValue Thin = C.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Skill });
+        static readonly ComponentValue Tough = C.Value(new Health { Max = 9, Takes = DamageKinds.Match | DamageKinds.Explosion });
+        static readonly ComponentValue Thin = C.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion });
+
+        static readonly ComponentValue Beside = C.Value(new Health { Max = 9, Takes = DamageKinds.BesideMatch | DamageKinds.Explosion });
 
         static readonly (char Letter, PieceDef Piece)[] Extra =
         {
             ('*', new PieceDef("bomb", "炸弹", new Blueprint(
-                C.Value(new Health { Max = 1, Takes = DamageKinds.Skill }),
+                C.Value(new Health { Max = 1, Takes = DamageKinds.Explosion }),
                 C.Value<Swappable>(), C.Value<Fallable>(), C.Value<DetonateOnClick>(), C.Value<DetonateOnSwap>(),
                 C.Value(new AttackOnDeath { Area = new Area(5, 5), Damage = 1 })))),
+            ('n', new PieceDef("steady-bomb", "稳炸弹", new Blueprint(
+                C.Value(new Health { Max = 1, Takes = DamageKinds.BesideMatch }), C.Value<DetonateOnClick>(),
+                C.Value(new AttackOnDeath { Area = new Area(3, 3), Damage = 1 })))),
             ('S', new PieceDef("stone", "石头", new Blueprint())),
             ('o', new PieceDef("block", "障碍", new Blueprint(Tough), width: 2, height: 2)),
             ('c', new PieceDef("block-per-cell", "按格障碍", new Blueprint(Tough, C.Value<HitPerCell>()), width: 2, height: 2)),
-            ('i', new PieceDef("ice", "冰", new Blueprint(C.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Skill })), Layer.Cover)),
+            ('g', new PieceDef("green-block", "绿障碍", new Blueprint(C.Value(new PieceColor { Options = Colors.Green }), Thin))),
+            ('x', new PieceDef("box", "箱子", new Blueprint(Beside))),
+            ('q', new PieceDef("green-box", "绿箱子", new Blueprint(C.Value(new PieceColor { Options = Colors.Green }), Beside))),
+            ('b', new PieceDef("lid", "罩子", new Blueprint(C.Value(new Health { Max = 1, Takes = DamageKinds.BesideMatch })), Layer.Cover)),
+            ('i', new PieceDef("ice", "冰", new Blueprint(C.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Cover)),
             ('w', new PieceDef("wide-ice", "大冰", new Blueprint(Thin), Layer.Cover, 2, 2)),
         };
 

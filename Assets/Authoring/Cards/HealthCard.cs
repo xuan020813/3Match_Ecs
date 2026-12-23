@@ -3,7 +3,7 @@ using Match3.Game;
 
 namespace Match3.Authoring
 {
-    /// <summary>「血量」：初始值，和一排可以多选的伤害种类。</summary>
+    /// <summary>「血量」：最大值，和一排可以多选的伤害种类。</summary>
     [Serializable]
     public sealed class HealthCard : ComponentCard<Health>
     {

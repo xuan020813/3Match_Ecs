@@ -103,5 +103,18 @@ namespace Match3.Tests
             Assert.Equal(6, Count(result, EventKind.Died));
             Assert.Equal(new[] { 5, 4, 5, 4 }, result.Events.Where(e => e.Kind == EventKind.Attacked).Select(e => e.To));
         }
+
+        /// <summary>引爆是自己触发的，和吃不吃爆炸无关；不吃的只是不会被别的爆炸带着炸。</summary>
+        [Fact]
+        public void Setting_off_a_bomb_does_not_ask_what_it_takes()
+        {
+            var config = TestBoard.Config(new[] { "R*.n.Y" });
+            var state = runner.NewGame(config, 1);
+            runner.Step(state, PlayerInput.Click(1));
+            Assert.Equal(new[] { "...n.Y" }, TestBoard.Draw(state));
+
+            Assert.True(runner.Step(state, PlayerInput.Click(3)).Legal);
+            Assert.Equal(new[] { ".....Y" }, TestBoard.Draw(state));
+        }
     }
 }

@@ -19,6 +19,14 @@ namespace Match3.Tests
 
         static int Count(StepResult result, EventKind kind) => result.Events.Count(e => e.Kind == kind);
 
+        /// <summary>有颜色不等于可匹配：没有勾「可匹配」的，同色摆成一行也不消，也不帮别人凑成一行。</summary>
+        [Fact]
+        public void A_coloured_piece_that_cannot_match_stays()
+        {
+            Assert.Equal(new[] { "GGG" }, TestBoard.Draw(runner.NewGame(TestBoard.Config(new[] { "GGg" }), 1)));
+            Assert.Equal(new[] { "..." }, TestBoard.Draw(runner.NewGame(TestBoard.Config(new[] { "GGG" }), 1)));
+        }
+
         [Fact]
         public void A_row_of_three_is_removed()
         {
@@ -98,7 +106,7 @@ namespace Match3.Tests
         public void One_attack_on_a_wide_piece_counts_once_unless_it_says_per_cell(char letter, int left)
         {
             var state = runner.NewGame(TestBoard.Config(new[] { letter + ".", ".." }), 1);
-            state.Attacks.Enqueue(new Attack(default, DamageKinds.Skill, 1, 0), new[] { 0, 1, 2, 3 });
+            state.Attacks.Enqueue(new Attack(default, DamageKinds.Explosion, 1, 0), new[] { 0, 1, 2, 3 });
             new AttackSystem(new Lifecycle(new Reactions(GameSystems.Reactions))).Run(state);
             Assert.Equal(left, TestBoard.HealthAt(state, 1, 1));
         }

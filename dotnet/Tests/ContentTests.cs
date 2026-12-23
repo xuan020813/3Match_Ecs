@@ -12,7 +12,7 @@ namespace Match3.Tests
         static Dictionary<string, string> Files() => ContentFiles.FromDirectory(Repo.Path("Assets/HotUpdate/Content"));
 
         /// <summary>只在测试里有的棋子，用来试水果用不到的组件和参数。</summary>
-        const string Blaster = "{ \"名字\": \"爆破\", \"占格\": \"1x1\", \"层\": \"棋子层\", \"组件\": { \"血量\": { \"初始值\": 1, \"吃哪类伤害\": [\"技能\"] },"
+        const string Blaster = "{ \"名字\": \"爆破\", \"占格\": \"1x1\", \"层\": \"棋子层\", \"组件\": { \"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] },"
             + " \"可下落\": {}, \"可交换\": {}, \"可点击引爆\": {}, \"死亡时攻击\": { \"范围\": \"5x5\", \"伤害\": 1 } } }";
 
         static Dictionary<string, string> With(string file, string from, string to)
@@ -31,11 +31,11 @@ namespace Match3.Tests
         public void The_fruit_file_says_exactly_what_the_table_says()
         {
             var fruit = Assert.Single(new ContentPack(Files()).PieceDefs);
-            Assert.Equal(new[] { "颜色", "血量", "可交换", "可下落", "参与连线" }, fruit.Components.Values.Select(v => v.Type.Name));
+            Assert.Equal(new[] { "血量", "颜色", "可交换", "可下落" }, fruit.Components.Values.Select(v => v.Type.Name));
             Assert.True(fruit.Components.TryGet(out PieceColor color));
-            Assert.Equal(TestBoard.AllColors, color.Options);
+            Assert.Equal((TestBoard.AllColors, YesNo.Yes), (color.Options, color.Matchable));
             Assert.True(fruit.Components.TryGet(out Health health));
-            Assert.Equal((1, DamageKinds.Match | DamageKinds.Skill), (health.Max, health.Takes));
+            Assert.Equal((1, DamageKinds.Explosion), (health.Max, health.Takes));
         }
 
         /// <summary>内容文件都是从 Unity 的棋子资产导出的，所以读进来再写出去要一字不差。</summary>
@@ -58,7 +58,7 @@ namespace Match3.Tests
                 Assert.Equal(text, PieceFile.Write(Assert.Single(new ContentPack(files).PieceDefs)));
             }
             var odd = new PieceDef("odd", "引\"号", new Blueprint(GameComponents.All.Value(new Health { Max = 0 })));
-            Assert.Equal(2, PieceFile.Check(PieceFile.Write(odd), "odd").Count);   // 初始值太小、伤害一种都没选
+            Assert.Equal(2, PieceFile.Check(PieceFile.Write(odd), "odd").Count);   // 最大值太小、伤害一种都没选
         }
 
         [Fact]
@@ -75,7 +75,7 @@ namespace Match3.Tests
         {
             string Version(Dictionary<string, string> files) => new ContentPack(files).Level("demo").Version;
             string original = Version(Files());
-            Assert.NotEqual(original, Version(With("pieces/fruit", "\"初始值\": 1", "\"初始值\": 2")));
+            Assert.NotEqual(original, Version(With("pieces/fruit", "\"最大值\": 1", "\"最大值\": 2")));
             Assert.NotEqual(original, Version(With("levels/demo", "\"步数\": 30", "\"步数\": 31")));
 
             var files = Files();
@@ -91,10 +91,12 @@ namespace Match3.Tests
         [InlineData("pieces/test-blaster", "\"伤害\": 1", "\"伤害\": 99999999999999999999", "「伤害」要写整数")]
         [InlineData("pieces/test-blaster", "可点击引爆", "可点击引暴", "没有「可点击引暴」这个组件")]
         [InlineData("pieces/test-blaster", "\"可下落\": {}", "\"可下落\": { \"快\": 1 }", "不认识「快」")]
-        [InlineData("pieces/test-blaster", "[\"技能\"]", "[\"魔法\"]", "能选的有：连线、波及、技能")]
+        [InlineData("pieces/test-blaster", "[\"爆炸\"]", "[\"魔法\"]", "能选的有：匹配、邻格匹配、爆炸")]
         [InlineData("pieces/test-blaster", "棋子层", "覆盖层", "「可交换」现在只支持棋子层上占 1x1 的棋子")]
-        [InlineData("pieces/fruit", "    \"颜色\": { \"哪几种\": [\"红\", \"黄\", \"绿\", \"蓝\", \"紫\", \"粉\"] },\n", "", "「参与连线」需要「颜色」")]
-        [InlineData("pieces/fruit", "\"初始值\": 1", "\"初始值\": 0", "不小于 1")]
+        [InlineData("pieces/test-blaster", "\"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] },", "", "「可点击引爆」需要「血量」")]
+        [InlineData("pieces/fruit", "\"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] },", "", "「颜色」需要「血量」")]
+        [InlineData("pieces/fruit", "\"可匹配\": true", "\"可匹配\": \"是\"", "「可匹配」要写 true 或 false")]
+        [InlineData("pieces/fruit", "\"最大值\": 1", "\"最大值\": 0", "不小于 1")]
         [InlineData("levels/demo", "\"fruit\": 1", "\"apple\": 1", "没有「apple」这个棋子")]
         [InlineData("levels/demo", "\"棋盘\":", "\"图例\": { \"B\": { \"棋子\": \"test-blaster\", \"颜色\": \"红\" } }, \"棋盘\":", "爆破没有这种颜色")]
         [InlineData("rules", "[\"###\"]", "[\"#\"]", "至少要有两个 #")]
@@ -112,7 +114,7 @@ namespace Match3.Tests
         public void Pieces_can_be_layered_wide_and_coloured_in_a_level()
         {
             var files = Files();
-            files["pieces/test-ice"] = "{ \"名字\": \"冰\", \"占格\": \"1x1\", \"层\": \"覆盖层\", \"组件\": { \"血量\": { \"初始值\": 2, \"吃哪类伤害\": [\"连线\"] } } }";
+            files["pieces/test-ice"] = "{ \"名字\": \"冰\", \"占格\": \"1x1\", \"层\": \"覆盖层\", \"组件\": { \"血量\": { \"最大值\": 2, \"吃哪类伤害\": [\"匹配\"] } } }";
             files["pieces/test-block"] = "{ \"名字\": \"障碍\", \"占格\": \"2x2\", \"层\": \"棋子层\", \"组件\": {} }";
             files["levels/test"] = "{ \"名字\": \"测试\", \"步数\": 5, \"颜色\": [\"红\", \"黄\", \"绿\", \"蓝\"], \"补充\": { \"fruit\": 1 },"
                 + "\"图例\": { \"r\": { \"棋子\": \"fruit\", \"颜色\": \"红\" }, \"i\": \"test-ice\", \"X\": \"test-block\" },"

@@ -4,12 +4,16 @@ using UnityEngine;
 
 namespace Match3.Authoring
 {
-    /// <summary>「颜色」：每个选项用自己的颜色显示。</summary>
+    /// <summary>「颜色」：每个选项用自己的颜色显示，下面是能不能匹配。</summary>
     [Serializable]
     public sealed class PieceColorCard : ComponentCard<PieceColor>
     {
 #if UNITY_EDITOR
-        public override void DrawInspector(CardGui gui) => gui.Toggles(nameof(PieceColor.Options), Tint);
+        public override void DrawInspector(CardGui gui)
+        {
+            gui.Toggles(nameof(PieceColor.Options), Tint);
+            gui.Check(nameof(PieceColor.Matchable));
+        }
 
         static Color Tint(int option)
         {

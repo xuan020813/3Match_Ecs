@@ -22,7 +22,6 @@ MonoBehaviour:
   - rid: 1001
   - rid: 1002
   - rid: 1003
-  - rid: 1004
   references:
     version: 2
     RefIds:
@@ -31,18 +30,16 @@ MonoBehaviour:
       data:
         value:
           Options: 63
+          Matchable: 1
     - rid: 1001
       type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
       data:
         value:
           Max: 1
-          Takes: 5
+          Takes: 4
     - rid: 1002
       type: {class: SwappableCard, ns: Match3.Authoring, asm: Match3.Authoring}
       data: {}
     - rid: 1003
       type: {class: FallableCard, ns: Match3.Authoring, asm: Match3.Authoring}
-      data: {}
-    - rid: 1004
-      type: {class: MatchableCard, ns: Match3.Authoring, asm: Match3.Authoring}
       data: {}

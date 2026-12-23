@@ -47,10 +47,9 @@ namespace Match3.Game
             var result = runner.Step(State, click);
             if (result.Reject != Reject.NotClickable) return result;
             var entity = State.Board.Top(cell);
-            if (entity.IsNone || !State.World.TryGet(entity, out Health health) || health.Takes == DamageKinds.None) return result;
+            if (entity.IsNone || !State.World.TryGet(entity, out Health health)) return result;
             // 先排好一次足够打死它的攻击再点：点击引起了攻击，这一步就成立，后面照平常结算。
-            var kind = (health.Takes & DamageKinds.Match) != 0 ? DamageKinds.Match : health.Takes;
-            State.Attacks.Enqueue(new Attack(Entity.None, kind, health.Current, cell), stackalloc int[] { cell });
+            State.Attacks.Enqueue(new Attack(Entity.None, DamageKinds.None, health.Current, cell), stackalloc int[] { cell });
             return runner.Step(State, click);
         }
 

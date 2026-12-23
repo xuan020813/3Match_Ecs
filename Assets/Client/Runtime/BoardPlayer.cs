@@ -159,7 +159,7 @@ namespace Match3.Client
                         while (tweens.Busy) yield return null;
                         break;
                     case EventKind.Attacked:
-                        if (e.Damage != DamageKinds.Skill) break;
+                        if (e.Damage != DamageKinds.Explosion) break;
                         for (float until = now + timing.Chain; now < until;) yield return null;
                         break;
                     case EventKind.Died:

@@ -80,7 +80,7 @@ dotnet run -c Release --project dotnet/Tools -- bench Assets/HotUpdate/Content d
 
 ## 加一种新玩法
 
-1. 在 `Assets/Core/Game/Components` 写组件，只放数据，字段只能是 `int`、枚举或由它们组成的结构；标上 `[Serializable]`，在 `GameComponents` 末尾登记。
+1. 在 `Assets/Core/Game/Components` 写组件，只放数据，字段只能是 `int`、枚举、开关 `YesNo` 或由它们组成的结构；标上 `[Serializable]`，在 `GameComponents` 末尾登记。
 2. 在 `Assets/Authoring/Cards` 给它写一个卡片文件。面板默认按参数自动画，想要专门的控件就重写 `DrawInspector`。
 3. 在 `Assets/Core/Game/Systems` 写系统，实现关心的时刻（上场、点击、交换、死亡）；在 `GameSystems` 末尾登记。
 4. 要有自己的画面，就在 `Assets/Client/Runtime/Views` 写一个 `PieceViewPart`，标上 `[ViewOf(typeof(组件))]`，只重写用得到的时刻（上场、交换、下落、死亡……）。纯规则的组件不用写。
@@ -92,7 +92,6 @@ dotnet run -c Release --project dotnet/Tools -- bench Assets/HotUpdate/Content d
 - 炸弹：引爆和死亡时攻击的组件、系统和测试都在，棋子资产先拿掉了。连线合成炸弹、两颗炸弹交换的 9×9 还没有做。
 - 关卡目标、分数、胜负。现在步数用完就结束。
 - 斜着滑落。棋子只往正下方掉，会穿过没有格子的地方；被挡住的格子下面会空着。
-- 波及伤害：类型留好了，还没有系统发起它。
 - FMOD 音效。水果的收集特效和提示动画已经搬来，要等做了目标和提示才会用到。
 - 资源服务器的正式地址，和资源包加密。
 - 代码热更（HybridCLR）。
