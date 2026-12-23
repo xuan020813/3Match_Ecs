@@ -6,25 +6,28 @@ using UnityEngine;
 
 namespace Match3.Authoring.Editor
 {
-    /// <summary>浏览和编辑全部棋子：最左边是列表，选中的棋子分两栏，左边数据，右边预制体。</summary>
+    /// <summary>浏览和编辑全部棋子：最左边是列表，选中的棋子分两栏，左边数据，右边预制体。中间的分割线可以拖。</summary>
     public sealed class PieceWindow : EditorWindow
     {
-        const float ListWidth = 200f, RowHeight = 44f, PictureSize = 36f;
+        const float RowHeight = 44f, PictureSize = 36f;
+        const float DividerWidth = 7f, LeastList = 120f, LeastData = 260f, LeastPrefab = 480f;
 
         [SerializeField] PieceAsset selected;
         [SerializeField] string search = "";
         [SerializeField] Vector2 listScroll, dataScroll;
+        [SerializeField] float listWidth = 200f, dataWidth;   // 数据栏是 0 就还没有拖过，跟着窗口大小走
 
         readonly Dictionary<PieceAsset, (int Edits, bool Unready)> checks = new Dictionary<PieceAsset, (int, bool)>();
         List<PieceAsset> pieces = new List<PieceAsset>();
         readonly PrefabPane prefabPane = new PrefabPane();
         UnityEditor.Editor inspector;
+        Vector2 pressedAt;
 
         [MenuItem("Match3/棋子", priority = 0)]
         static void Open()
         {
             var window = GetWindow<PieceWindow>("棋子");
-            window.minSize = new Vector2(960f, 480f);
+            window.minSize = new Vector2(1100f, 520f);
         }
 
         public static void Open(PieceAsset piece)
@@ -57,11 +60,17 @@ namespace Match3.Authoring.Editor
         void OnGUI()
         {
             DrawToolbar();
+            var (list, data) = Columns();
             using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUILayout.VerticalScope(GUILayout.Width(ListWidth))) DrawList();
-                DrawDivider();
-                using (new EditorGUILayout.VerticalScope()) DrawSelected();
+                using (new EditorGUILayout.VerticalScope(GUILayout.Width(list))) DrawList();
+                if (DragDivider(out float x))
+                {
+                    // 只在列表和数据之间分，右边的预制体栏不动。
+                    listWidth = Mathf.Clamp(x, LeastList, list + data - LeastData);
+                    dataWidth = list + data - listWidth;
+                }
+                using (new EditorGUILayout.VerticalScope()) DrawSelected(list, data);
             }
             if (AssetPreview.IsLoadingAssetPreviews() || prefabPane.Playing) Repaint();
         }
@@ -108,7 +117,7 @@ namespace Match3.Authoring.Editor
         {
             var rect = GUILayoutUtility.GetRect(0f, RowHeight, GUILayout.ExpandWidth(true));
             if (piece == selected) EditorGUI.DrawRect(rect, EditorGUIUtility.isProSkin ? new Color(0.17f, 0.36f, 0.53f) : new Color(0.60f, 0.77f, 0.95f));
-            if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) Select(piece);
+            HandleRow(rect, piece);
 
             float y = rect.y + (RowHeight - PictureSize) / 2f;
             DrawPicture(new Rect(rect.x + 6f, y, PictureSize, PictureSize), piece);
@@ -118,7 +127,43 @@ namespace Match3.Authoring.Editor
             if (Unready(piece)) GUI.Label(new Rect(rect.xMax - 24f, rect.y + 13f, 18f, 18f), new GUIContent(EditorGUIUtility.IconContent("console.warnicon.sml").image, "还没配好，没有导出"));
         }
 
-        void DrawSelected()
+        /// <summary>点一下选中，拖出去可以放到预览的棋盘上。</summary>
+        void HandleRow(Rect rect, PieceAsset piece)
+        {
+            int id = GUIUtility.GetControlID(FocusType.Passive, rect);
+            var now = Event.current;
+            switch (now.GetTypeForControl(id))
+            {
+                case EventType.MouseDown when now.button == 0 && rect.Contains(now.mousePosition):
+                    GUIUtility.hotControl = id;
+                    pressedAt = now.mousePosition;
+                    now.Use();
+                    break;
+                case EventType.MouseDrag when GUIUtility.hotControl == id && (now.mousePosition - pressedAt).sqrMagnitude > 16f:
+                    GUIUtility.hotControl = 0;
+                    DragAndDrop.PrepareStartDrag();
+                    DragAndDrop.objectReferences = new UnityEngine.Object[] { piece };
+                    DragAndDrop.StartDrag(TitleOf(piece));
+                    now.Use();
+                    break;
+                case EventType.MouseUp when GUIUtility.hotControl == id:
+                    GUIUtility.hotControl = 0;
+                    now.Use();
+                    if (rect.Contains(now.mousePosition)) Select(piece);
+                    break;
+            }
+        }
+
+        /// <summary>列表和数据两栏现在多宽，剩下的都给预制体。窗口缩小时，哪一栏都不会窄到用不了。</summary>
+        (float List, float Data) Columns()
+        {
+            float room = position.width - 2f * DividerWidth - LeastPrefab;
+            float list = Mathf.Clamp(listWidth, LeastList, Mathf.Max(LeastList, room - LeastData));
+            float data = dataWidth > 0f ? dataWidth : Mathf.Clamp((position.width - list) * 0.45f, 290f, 440f);
+            return (list, Mathf.Clamp(data, LeastData, Mathf.Max(LeastData, room - list)));
+        }
+
+        void DrawSelected(float list, float data)
         {
             if (selected == null) { GUILayout.FlexibleSpace(); return; }
             EditorGUILayout.Space(6f);
@@ -140,11 +185,14 @@ namespace Match3.Authoring.Editor
             EditorGUILayout.Space(6f);
             float labelWidth = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = 84f;
-            float dataWidth = Mathf.Clamp((position.width - ListWidth) * 0.45f, 290f, 440f);
             using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUILayout.VerticalScope(GUILayout.Width(dataWidth))) DrawData();
-                DrawDivider();
+                using (new EditorGUILayout.VerticalScope(GUILayout.Width(data))) DrawData();
+                if (DragDivider(out float x))
+                {
+                    listWidth = list;
+                    dataWidth = Mathf.Clamp(x - list - DividerWidth, LeastData, Mathf.Max(LeastData, position.width - list - 2f * DividerWidth - LeastPrefab));
+                }
                 using (new EditorGUILayout.VerticalScope()) prefabPane.Draw(selected);
             }
             EditorGUIUtility.labelWidth = labelWidth;
@@ -161,7 +209,34 @@ namespace Match3.Authoring.Editor
             }
         }
 
-        static void DrawDivider() => EditorGUI.DrawRect(GUILayoutUtility.GetRect(1f, 1f, GUILayout.Width(1f), GUILayout.ExpandHeight(true)), new Color(0f, 0f, 0f, 0.35f));
+        /// <summary>一条能左右拖的分割线。正在拖就返回 true，<paramref name="x"/> 是它的左边应该到哪里。</summary>
+        static bool DragDivider(out float x)
+        {
+            var grip = GUILayoutUtility.GetRect(DividerWidth, 1f, GUIStyle.none, GUILayout.Width(DividerWidth), GUILayout.ExpandHeight(true));
+            int id = GUIUtility.GetControlID(FocusType.Passive);
+            var now = Event.current;
+            x = now.mousePosition.x - DividerWidth / 2f;
+            EditorGUIUtility.AddCursorRect(grip, MouseCursor.ResizeHorizontal, id);
+            switch (now.GetTypeForControl(id))
+            {
+                case EventType.Repaint:
+                    bool held = GUIUtility.hotControl == id;
+                    EditorGUI.DrawRect(new Rect(grip.x + 3f, grip.y, 1f, grip.height), held ? new Color(0.35f, 0.58f, 0.88f) : new Color(0f, 0f, 0f, 0.35f));
+                    break;
+                case EventType.MouseDown when now.button == 0 && grip.Contains(now.mousePosition):
+                    GUIUtility.hotControl = id;
+                    now.Use();
+                    break;
+                case EventType.MouseDrag when GUIUtility.hotControl == id:
+                    now.Use();
+                    return true;
+                case EventType.MouseUp when GUIUtility.hotControl == id:
+                    GUIUtility.hotControl = 0;
+                    now.Use();
+                    break;
+            }
+            return false;
+        }
 
         void Select(PieceAsset piece)
         {

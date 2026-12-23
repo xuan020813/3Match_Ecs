@@ -11,7 +11,9 @@ namespace Match3.Content
     /// </summary>
     public sealed class ContentPack
     {
-        const string Rules = "rules", Pieces = "pieces/", Levels = "levels/";
+        /// <summary>棋盘规则的文件名。</summary>
+        public const string Rules = "rules";
+        const string Pieces = "pieces/", Levels = "levels/";
 
         readonly Dictionary<string, GameConfig> configs = new Dictionary<string, GameConfig>();
 
@@ -40,9 +42,11 @@ namespace Match3.Content
             }
             if (errors.Count > 0) throw new ContentException(errors);
             PieceDefs = pieces;
+            Shapes = shapes;
         }
 
         public IReadOnlyList<PieceDef> PieceDefs { get; }
+        public IReadOnlyList<MatchShape> Shapes { get; }
         public IEnumerable<string> LevelIds => configs.Keys;
         public bool TryGetLevel(string id, out GameConfig config) => configs.TryGetValue(id, out config);
         public GameConfig Level(string id) => configs.TryGetValue(id, out var config) ? config : throw new KeyNotFoundException("没有关卡 " + id);

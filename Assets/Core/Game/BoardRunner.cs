@@ -15,6 +15,7 @@ namespace Match3.Game
         /// <summary>一步里最多消几轮。正常玩不会到，只防配置错误造成停不下来。</summary>
         const int MaxRounds = 1000;
 
+        readonly Lifecycle lifecycle;
         readonly OpeningSystem opening;
         readonly ActionSystem action;
         readonly MatchSystem match = new MatchSystem();
@@ -25,7 +26,7 @@ namespace Match3.Game
         public BoardRunner()
         {
             var reactions = new Reactions(GameSystems.Reactions);
-            var lifecycle = new Lifecycle(reactions);
+            lifecycle = new Lifecycle(reactions);
             opening = new OpeningSystem(lifecycle);
             action = new ActionSystem(reactions, match);
             attack = new AttackSystem(lifecycle);
@@ -55,6 +56,14 @@ namespace Match3.Game
                 if (state.MovesLeft == 0) state.Outcome = Outcome.OutOfMoves;
             }
             return new StepResult(reject, state.Events, state.Outcome, state.MovesLeft, state.Checksum());
+        }
+
+        /// <summary>凭空放一个棋子，算到盘面稳定。不算一步，只给 <see cref="Sandbox"/> 用。</summary>
+        internal void Place(GameState state, int piece, int cell, Colors color)
+        {
+            state.Events.Clear();
+            lifecycle.Spawn(state, piece, cell, color);
+            Settle(state);
         }
 
         /// <summary>连线 → 攻击结算 → 下落 → 补充，反复到没有新的连线。顺序就写死在这里。</summary>

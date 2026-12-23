@@ -15,7 +15,7 @@ namespace Match3.Client
     {
         const string ContentTag = "content", ContentFolder = "Content/";
         /// <summary>没有选预制体的棋子用它，只有边框和名字。</summary>
-        const string Fallback = "Art/Pieces/Common/Fallback/Fallback.prefab";
+        public const string Fallback = "Art/Pieces/Common/Fallback/Fallback.prefab";
 
         LevelAssets(GameConfig config, IReadOnlyList<PieceView> views) { Config = config; Views = views; }
 
