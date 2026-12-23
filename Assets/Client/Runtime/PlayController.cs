@@ -14,11 +14,16 @@ namespace Match3.Client
         [SerializeField] BoardView board;
         [SerializeField] new Camera camera;
         [SerializeField] string level = "demo";
+        [Tooltip("资源从哪里来")]
+        [SerializeField] AssetSource source;
+        [Tooltip("资源服务器地址，只有从服务器更新时用")]
+        [SerializeField] string server = "";
         [Tooltip("固定的种子，方便重现；0 是每局随机。接上后端以后由后端给")]
         [SerializeField] long fixedSeed;
 
         readonly BoardRunner runner = new BoardRunner();
-        ContentPack content;
+        GameAssets assets;
+        LevelAssets loaded;
         GameState state;
         Replay replay;
         bool saved;
@@ -26,6 +31,7 @@ namespace Match3.Client
         string status = "", message = "";
         GUIStyle label, button;
 
+        /// <summary>资源载入完、开局以后才有。</summary>
         public GameState State => state;
         public Replay Replay => replay;
         public bool Busy => board.Busy;
@@ -33,20 +39,38 @@ namespace Match3.Client
         void Awake()
         {
             useGUILayout = false;
-            content = ContentAssets.Load();
-            NewGame();
         }
+
+        async void Start()
+        {
+            status = "正在载入…";
+            try
+            {
+                assets = await GameAssets.OpenAsync(source, server, (done, total) => message = "下载 " + done * 100 / total + "%");
+                loaded = await LevelAssets.LoadAsync(assets, level);
+                if (this == null) assets.Dispose();   // 载入途中场景关了
+                else NewGame();
+            }
+            catch (Exception e)
+            {
+                status = "载入失败";
+                message = e.Message;
+                Debug.LogException(e);
+            }
+        }
+
+        void OnDestroy() => assets?.Dispose();
 
         public void NewGame()
         {
             ulong seed = fixedSeed != 0 ? unchecked((ulong)fixedSeed) : BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
-            var config = content.Level(level);
+            var config = loaded.Config;
             state = runner.NewGame(config, seed);
             replay = Replay.Start(config, seed);
             saved = false;
             pressed = selected = -1;
             message = "";
-            board.Show(state);
+            board.Show(state, loaded.Views);
             FitCamera();
             UpdateStatus();
         }
@@ -64,6 +88,7 @@ namespace Match3.Client
                 if (result.Outcome != Outcome.Playing) SaveReplay();
             }
             else if (result.Reject == Reject.NoEffect) board.PlaySwapBack(input.From, input.To);
+            else if (result.Reject == Reject.NotSwappable) board.PlayBlocked(input.From, input.To);
             return result;
         }
 
@@ -81,7 +106,7 @@ namespace Match3.Client
 
         void Update()
         {
-            if (board.Busy || state.Outcome != Outcome.Playing) return;
+            if (state == null || board.Busy || state.Outcome != Outcome.Playing) return;
             if (Input.GetMouseButtonDown(0)) pressed = CellUnderPointer();
             if (pressed < 0) return;
             int under = CellUnderPointer();
@@ -127,6 +152,7 @@ namespace Match3.Client
             }
             GUI.Label(new Rect(30, 20, 600, 60), status, label);
             GUI.Label(new Rect(30, 230, 900, 60), message, label);
+            if (state == null) return;
             if (GUI.Button(new Rect(30, 90, 200, 56), "重新开始", button) && !board.Busy) NewGame();
             if (GUI.Button(new Rect(30, 160, 200, 56), saved ? "再存一次" : "保存录像", button)) SaveReplay();
         }

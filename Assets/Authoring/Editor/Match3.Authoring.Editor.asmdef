@@ -1,0 +1,22 @@
+{
+  "name": "Match3.Authoring.Editor",
+  "rootNamespace": "Match3.Authoring.Editor",
+  "references": [
+    "Match3.Ecs",
+    "Match3.Game",
+    "Match3.Content",
+    "Match3.Authoring",
+    "Match3.Client"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

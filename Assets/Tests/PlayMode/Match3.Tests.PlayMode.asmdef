@@ -7,7 +7,8 @@
     "Match3.Content",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
-    "Match3.Client"
+    "Match3.Client",
+    "Match3.Authoring"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

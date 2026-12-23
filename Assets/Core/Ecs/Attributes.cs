@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Reflection;
 
 namespace Match3.Ecs
 {
@@ -33,11 +35,26 @@ namespace Match3.Ecs
         public int Max { get; set; } = int.MaxValue;
     }
 
-    /// <summary>枚举选项的名字，用在内容文件和编辑器里。</summary>
+    /// <summary>枚举选项的名字，用在内容文件和编辑器里；也可以标在画面组件的参数上，只给编辑器显示。</summary>
     [AttributeUsage(AttributeTargets.Field)]
     public sealed class LabelAttribute : Attribute
     {
         public LabelAttribute(string name) { Name = name; }
         public string Name { get; }
+    }
+
+    /// <summary>枚举里标了名字的选项，按代码里的先后。</summary>
+    public static class Labels
+    {
+        public static List<(string Name, int Value)> Of(Type type)
+        {
+            var result = new List<(string, int)>();
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                var label = field.GetCustomAttribute<LabelAttribute>();
+                if (label != null) result.Add((label.Name, (int)field.GetValue(null)));
+            }
+            return result;
+        }
     }
 }

@@ -17,6 +17,12 @@
 /*.slnx
 /*.csproj
 
+# 打出来的资源包，和编辑器里联网下载的缓存
+/Bundles/
+/Assets/StreamingAssets/
+/Assets/StreamingAssets.meta
+/yoo/
+
 # 本机生成、不入库
 /Packages/packages-lock.json
 /ProjectSettings/SceneTemplateSettings.json

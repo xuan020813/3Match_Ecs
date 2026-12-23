@@ -9,7 +9,7 @@ namespace Match3.Tests
 {
     public class ReplayTests
     {
-        static readonly ContentPack Content = new ContentPack(ContentFiles.FromDirectory(Repo.Path("Assets/Resources/Content")));
+        static readonly ContentPack Content = new ContentPack(ContentFiles.FromDirectory(Repo.Path("Assets/HotUpdate/Content")));
         static string Fixture() => File.ReadAllText(Repo.Path("Assets/Tests/EditMode/demo-replay.json"));
         static Verification Verify(string json) => new ReplayVerifier(Content).Verify(Replay.Parse(json));
 

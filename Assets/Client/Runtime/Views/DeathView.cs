@@ -1,0 +1,36 @@
+using Match3.Ecs;
+using Match3.Game;
+using UnityEngine;
+
+namespace Match3.Client
+{
+    /// <summary>死亡时放的特效，可以每种颜色不一样。</summary>
+    [DisallowMultipleComponent, ViewOf(typeof(Health))]
+    public sealed class DeathView : PieceViewPart
+    {
+        [SerializeField, Label("死亡特效")] GameObject fx;
+        [SerializeField, Label("按颜色（没配的用上面那个）")] ByColor<GameObject> fxByColor;
+        [SerializeField, Label("速度"), Min(0.01f)] float speed = 1f;
+
+        GameObject shown;
+
+        public override void OnShow(PieceDef piece, Colors color)
+        {
+            shown = fxByColor[color];
+            if (shown == null) shown = fx;
+        }
+
+        public override bool OnDied(FxPool pool)
+        {
+            if (shown == null) return false;
+            pool.Play(shown, speed, transform.localPosition);
+            return true;
+        }
+
+        public override void PrepareFx(FxPool pool, int each)
+        {
+            if (fx != null) pool.Prepare(fx, speed, each);
+            foreach (var one in fxByColor.All) if (one != null) pool.Prepare(one, speed, each);
+        }
+    }
+}

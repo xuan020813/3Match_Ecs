@@ -1,0 +1,71 @@
+using System;
+using System.Collections.Generic;
+using Match3.Game;
+using UnityEngine;
+
+namespace Match3.Client
+{
+    /// <summary>每种颜色一份。没有配的是空的。</summary>
+    [Serializable]
+    public struct ByColor<T> where T : UnityEngine.Object
+    {
+        [SerializeField] T[] items;   // 按 Colors 里的先后
+
+        public T this[Colors color]
+        {
+            get
+            {
+                int at = IndexOf(color);
+                return items != null && at >= 0 && at < items.Length ? items[at] : null;
+            }
+        }
+
+        public IReadOnlyList<T> All => items ?? Array.Empty<T>();
+
+        /// <param name="color">只能是一种颜色。</param>
+        public static int IndexOf(Colors color)
+        {
+            int at = -1;
+            for (int bits = (int)color; bits != 0; bits >>= 1) at++;
+            return at;
+        }
+    }
+
+    /// <summary>一个动画和它的播放速度。片段都是 1 秒长，速度 4 就是 0.25 秒播完。</summary>
+    [Serializable]
+    public sealed class ViewClip
+    {
+        [SerializeField] AnimationClip clip;
+        [SerializeField, Min(0.01f)] float speed = 1f;
+
+        string name;
+
+        public void AddTo(PieceView view) => name = view.AddClip(clip, speed);
+        public void Play(PieceView view) => view.Play(name);
+    }
+
+    /// <summary>上下左右各一个动画，速度一样。</summary>
+    [Serializable]
+    public sealed class ViewClips4
+    {
+        [SerializeField] AnimationClip up;
+        [SerializeField] AnimationClip down;
+        [SerializeField] AnimationClip left;
+        [SerializeField] AnimationClip right;
+        [SerializeField, Min(0.01f)] float speed = 1f;
+
+        string upName, downName, leftName, rightName;
+
+        public void AddTo(PieceView view)
+        {
+            upName = view.AddClip(up, speed);
+            downName = view.AddClip(down, speed);
+            leftName = view.AddClip(left, speed);
+            rightName = view.AddClip(right, speed);
+        }
+
+        /// <param name="direction">y 向上。</param>
+        public void Play(PieceView view, Vector3 direction)
+            => view.Play(Mathf.Abs(direction.x) > Mathf.Abs(direction.y) ? (direction.x > 0f ? rightName : leftName) : (direction.y > 0f ? upName : downName));
+    }
+}

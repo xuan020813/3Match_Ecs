@@ -3,7 +3,7 @@ using System.IO;
 
 namespace Match3.Content
 {
-    /// <summary>从硬盘上的目录读内容文件。Unity 里走 Resources，不用这个。</summary>
+    /// <summary>从硬盘上的目录读内容文件。游戏里由资源系统读，不用这个。</summary>
     public static class ContentFiles
     {
         /// <summary>名字是相对路径，不带扩展名，例如 <c>pieces/bomb</c>。</summary>

@@ -4,7 +4,9 @@
   "references": [
     "Match3.Ecs",
     "Match3.Game",
-    "Match3.Content"
+    "Match3.Content",
+    "Match3.Authoring",
+    "YooAsset"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

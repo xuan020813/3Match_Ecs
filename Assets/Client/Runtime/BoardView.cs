@@ -15,46 +15,57 @@ namespace Match3.Client
         [SerializeField] SpriteRenderer cellPrefab;
         [SerializeField] Color cellColor = new Color(0.20f, 0.27f, 0.42f);
         [SerializeField] Color cellColorAlternate = new Color(0.23f, 0.31f, 0.47f);
-        [SerializeField, Min(0.01f)] float swapSeconds = 0.15f;
-        [SerializeField, Min(0.01f)] float vanishSeconds = 0.15f;
-        [Tooltip("连环爆炸时，前后两次之间隔多久")]
-        [SerializeField, Min(0f)] float chainSeconds = 0.06f;
-        [Tooltip("掉一格用多久；掉得越远，平均越快")]
-        [SerializeField, Min(0.01f)] float fallSeconds = 0.13f;
+        [SerializeField] BoardTiming timing = new BoardTiming();
+
+        /// <summary>每种死亡特效先备几份：最小的连线是三个。</summary>
+        const int PreparedFx = 3;
+        static readonly System.Action<Transform> Land = piece => piece.GetComponent<PieceView>().PlayLand();
 
         readonly Tweens tweens = new Tweens();
+        FxPool fx;
+        CellHolds holds;
+        readonly List<(GameEvent Event, float Start)> falls = new List<(GameEvent, float)>();
         readonly Dictionary<int, PieceView> pieces = new Dictionary<int, PieceView>();   // 实体编号 → 画面
         readonly Dictionary<PieceView, int> kinds = new Dictionary<PieceView, int>();    // 画面 → 哪种棋子
-        PieceView[] prefabs;
+        IReadOnlyList<PieceView> prefabs;
         Stack<PieceView>[] spares;
         GameState state;
         Transform cells;
 
         public bool Busy { get; private set; }
 
-        void Update() => tweens.Advance(Time.deltaTime);
+        public BoardTiming Timing => timing;
+
+        void Awake() => fx = new FxPool(transform);
+
+        void Update()
+        {
+            tweens.Advance(Time.deltaTime);
+            fx.Advance(Time.deltaTime);
+        }
 
         /// <summary>换成新的一局。</summary>
-        public void Show(GameState newState)
+        /// <param name="views">每种棋子的预制体，和内容里的棋子一一对应。</param>
+        public void Show(GameState newState, IReadOnlyList<PieceView> views)
         {
             StopAllCoroutines();
             tweens.Clear();
+            fx.Stop();
             Busy = false;
-            foreach (var piece in pieces.Values) Destroy(piece.gameObject);
+            foreach (var piece in kinds.Keys) Destroy(piece.gameObject);   // 包括备用的和正在消失的
             pieces.Clear();
             kinds.Clear();
             if (cells != null) Destroy(cells.gameObject);
 
             state = newState;
-            var defs = state.Config.Pieces;
-            prefabs = new PieceView[defs.Count];
-            if (spares != null) foreach (var stack in spares) foreach (var piece in stack) Destroy(piece.gameObject);
-            spares = new Stack<PieceView>[defs.Count];
-            for (int i = 0; i < defs.Count; i++)
+            prefabs = views;
+            holds = new CellHolds(state.Board);
+            falls.Clear();
+            spares = new Stack<PieceView>[prefabs.Count];
+            for (int i = 0; i < prefabs.Count; i++)
             {
                 spares[i] = new Stack<PieceView>();
-                prefabs[i] = Resources.Load<PieceView>("Pieces/" + defs[i].Id);
-                if (prefabs[i] == null) Debug.LogError("棋子 " + defs[i].Id + " 没有预制体：Resources/Pieces/" + defs[i].Id);
+                prefabs[i].PrepareFx(fx, PreparedFx);
             }
 
             transform.position = new Vector3(-(state.Board.Width - 1) / 2f, (state.Board.Height - 1) / 2f, 0f);
@@ -82,6 +93,12 @@ namespace Match3.Client
         /// <summary>换了没有效果：换过去再换回来。</summary>
         public void PlaySwapBack(int from, int to) => StartCoroutine(Run(SwapBack(from, to)));
 
+        /// <summary>对面的棋子换不动：原地顶一下。</summary>
+        public void PlayBlocked(int from, int to)
+        {
+            if (pieces.TryGetValue(state.Board.Top(from).Id, out var piece)) piece.PlayBlocked(PositionOf(to) - PositionOf(from));
+        }
+
         IEnumerator Run(IEnumerator steps)
         {
             Busy = true;
@@ -97,48 +114,69 @@ namespace Match3.Client
                 switch (e.Kind)
                 {
                     case EventKind.Swapped:
-                        tweens.Move(pieces[e.Entity.Id].transform, PositionOf(e.To), swapSeconds);
-                        tweens.Move(pieces[e.Other.Id].transform, PositionOf(e.From), swapSeconds);
+                        Swap(pieces[e.Entity.Id], pieces[e.Other.Id], e.From, e.To);
                         while (tweens.Busy) yield return null;
                         break;
                     case EventKind.Attacked:
-                        if (e.Damage == DamageKinds.Skill && chainSeconds > 0f) yield return new WaitForSeconds(chainSeconds);
+                        if (e.Damage == DamageKinds.Skill && timing.Chain > 0f) yield return new WaitForSeconds(timing.Chain);
                         break;
                     case EventKind.Died:
                     case EventKind.Left:
-                        Vanish(e.Entity);
+                        Vanish(e);
                         break;
                     case EventKind.Fell:
                     case EventKind.Spawned:
-                        while (tweens.Busy) yield return null;   // 等前面的消失播完
-                        for (; i < events.Count && (events[i].Kind == EventKind.Fell || events[i].Kind == EventKind.Spawned); i++) StartFall(events[i]);
+                        holds.BeginFalls();
+                        for (; i < events.Count && (events[i].Kind == EventKind.Fell || events[i].Kind == EventKind.Spawned); i++) falls.Add((events[i], holds.StartOf(events[i])));
                         i--;
-                        while (tweens.Busy) yield return null;
+                        while (StartFalls() || tweens.Busy) yield return null;
                         break;
                 }
             }
-            while (tweens.Busy) yield return null;
+            while (tweens.Busy || Time.time < holds.Last) yield return null;
             CheckAgainstState();
         }
 
         IEnumerator SwapBack(int from, int to)
         {
-            var a = pieces[state.Board.Top(from).Id].transform;
-            var b = pieces[state.Board.Top(to).Id].transform;
-            for (int i = 0; i < 2; i++)
+            var a = pieces[state.Board.Top(from).Id];
+            var b = pieces[state.Board.Top(to).Id];
+            Swap(a, b, from, to);
+            while (tweens.Busy) yield return null;
+            Swap(a, b, to, from);
+            while (tweens.Busy) yield return null;
+        }
+
+        /// <summary><paramref name="a"/> 从 <paramref name="from"/> 到 <paramref name="to"/>，<paramref name="b"/> 反过来。</summary>
+        void Swap(PieceView a, PieceView b, int from, int to)
+        {
+            var direction = PositionOf(to) - PositionOf(from);
+            a.PlaySwap(direction);
+            b.PlaySwap(-direction);
+            tweens.Move(a.transform, PositionOf(to), timing.Swap);
+            tweens.Move(b.transform, PositionOf(from), timing.Swap);
+        }
+
+        /// <summary>格子空出来的开始掉；还有没开始的就返回 true。</summary>
+        bool StartFalls()
+        {
+            int waiting = 0;
+            for (int i = 0; i < falls.Count; i++)
             {
-                tweens.Move(a, PositionOf(i == 0 ? to : from), swapSeconds);
-                tweens.Move(b, PositionOf(i == 0 ? from : to), swapSeconds);
-                while (tweens.Busy) yield return null;
+                if (Time.time < falls[i].Start) falls[waiting++] = falls[i];
+                else StartFall(falls[i].Event);
             }
+            falls.RemoveRange(waiting, falls.Count - waiting);
+            return waiting > 0;
         }
 
         void StartFall(in GameEvent e)
         {
             var to = PositionOf(e.To);
             if (e.Kind == EventKind.Spawned) Appear(e.Entity, e.Piece, e.Color, new Vector3(to.x, -e.From, 0f));   // −1 是顶上一格，往上依次排
-            var target = pieces[e.Entity.Id].transform;
-            tweens.Move(target, to, fallSeconds * Mathf.Sqrt(Mathf.Max(1f, target.localPosition.y - to.y)), speedUp: true);
+            var piece = pieces[e.Entity.Id];
+            piece.PlayDrop();
+            tweens.Move(piece.transform, to, timing.Fall(piece.transform.localPosition.y - to.y), speedUp: true, Land);
         }
 
         void Appear(Entity entity, int kind, Colors color, Vector3 position)
@@ -146,21 +184,30 @@ namespace Match3.Client
             var piece = spares[kind].Count > 0 ? spares[kind].Pop() : Instantiate(prefabs[kind], transform);
             piece.transform.localPosition = position;
             piece.transform.localScale = prefabs[kind].transform.localScale;
-            piece.Show(color);
             piece.gameObject.SetActive(true);
+            piece.Show(state.Config.Pieces[kind], color);
             pieces.Add(entity.Id, piece);
             kinds[piece] = kind;
         }
 
-        void Vanish(Entity entity)
+        /// <summary>死亡时放特效，棋子立刻不见；没有配特效的，或只是离场的，缩小消失。</summary>
+        void Vanish(in GameEvent e)
         {
-            var piece = pieces[entity.Id];
-            pieces.Remove(entity.Id);
-            tweens.Shrink(piece.transform, vanishSeconds, _ =>
-            {
-                piece.gameObject.SetActive(false);
-                spares[kinds[piece]].Push(piece);
-            });
+            var piece = pieces[e.Entity.Id];
+            pieces.Remove(e.Entity.Id);
+            bool died = e.Kind == EventKind.Died;
+            float free = Time.time + (died ? piece.HoldSeconds : timing.Shrink);
+            var def = state.Config.Pieces[kinds[piece]];
+            for (int y = 0; y < def.Height; y++)
+                for (int x = 0; x < def.Width; x++) holds.Hold(e.To + state.Board.Cell(x, y), free);
+            if (died && piece.PlayRemove(fx)) Retire(piece);
+            else tweens.Shrink(piece.transform, timing.Shrink, _ => Retire(piece));
+        }
+
+        void Retire(PieceView piece)
+        {
+            piece.gameObject.SetActive(false);
+            spares[kinds[piece]].Push(piece);
         }
 
         void BuildCells()

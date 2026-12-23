@@ -10,9 +10,12 @@ Unity 三消游戏的新工程：玩法核心是纯 C#，Unity 和后端编译�
 |---|---|
 | `Assets/Core/Ecs` | 底层：实体、组件存取、事件队列、事件记录、随机数、校验码。不认识棋子和棋盘 |
 | `Assets/Core/Game` | 玩法：`Components` 组件、`Systems` 系统、`BoardRunner` 棋盘运行器 |
-| `Assets/Core/Content` | 读取和检查内容文件，录像的格式 |
-| `Assets/Client` | 画面：照事件记录播放，收集玩家操作 |
-| `Assets/Resources/Content` | 内容：`rules.json` 棋盘规则、`pieces/` 一个棋子一个文件、`levels/` 关卡 |
+| `Assets/Core/Content` | 读写和检查内容文件，录像的格式 |
+| `Assets/Authoring` | 棋子资产 `PieceAsset`；`Cards` 里一个组件一个卡片文件，Inspector 面板写在各自的 `#if UNITY_EDITOR` 里；`Editor` 负责导出 |
+| `Assets/Client` | 画面：照事件记录播放，收集玩家操作；`Views` 里是挂在棋子预制体上的画面组件，一个文件管一件事 |
+| `Assets/HotUpdate/Content` | 内容：`rules.json` 棋盘规则、`pieces/` 棋子（由棋子资产导出，不要手改）、`levels/` 关卡 |
+| `Assets/HotUpdate/Pieces` | 全部棋子资产，直接平铺，不放别的 |
+| `Assets/HotUpdate/Art` | `Pieces` 里每种棋子一个文件夹，放预制体、图、特效，`Common` 是共用的动画、特效、底板 `MovablePiece` 和占位用的 `Fallback`；`Shaders` 是着色器 |
 | `Assets/Tests` | 在 Unity 里跑的测试 |
 | `dotnet` | 后端校验 `Server`、开发工具 `Tools`、测试 `Tests`，以及编译 `Assets/Core` 的三个工程 |
 
@@ -20,12 +23,12 @@ Unity 三消游戏的新工程：玩法核心是纯 C#，Unity 和后端编译�
 
 ## 玩一局，再交给后端校验
 
-1. 用 Unity 打开这个目录，打开 `Assets/Scenes/Play.unity`，点播放。拖动或先后点两格是交换，点炸弹是引爆。
+1. 用 Unity 打开这个目录，打开 `Assets/Scenes/Play.unity`，点播放。拖动或先后点两格是交换。
 2. 一局结束会自动存下录像，中途也可以点「保存录像」。文件在 `Replays/`，不入库。
 3. 在 `dotnet` 目录下校验：
 
 ```powershell
-dotnet run --project Server -- ../Assets/Resources/Content ../Replays/<录像文件>
+dotnet run --project Server -- ../Assets/HotUpdate/Content ../Replays/<录像文件>
 ```
 
 返回值 0 是有效且每一步都一致，1 是无效，2 是有效但客户端的盘面和后端不同。
@@ -41,31 +44,53 @@ Unity 里用 Window → General → Test Runner：EditMode 用同一份固定录
 有意改了规则或内容，结果就会变，这时要重录固定录像；规则代码变了还要给 `BoardRunner.RulesVersion` 加一：
 
 ```powershell
-dotnet run --project dotnet/Tools -- record Assets/Resources/Content demo 20261222 Assets/Tests/EditMode/demo-replay.json
+dotnet run --project dotnet/Tools -- record Assets/HotUpdate/Content demo 20261222 Assets/Tests/EditMode/demo-replay.json
 ```
 
 测每一步的耗时和内存：
 
 ```powershell
-dotnet run -c Release --project dotnet/Tools -- bench Assets/Resources/Content demo 300
+dotnet run -c Release --project dotnet/Tools -- bench Assets/HotUpdate/Content demo 300
 ```
+
+## 资源加载和热更
+
+能热更的资源都放在 `Assets/HotUpdate`，用 YooAsset 打成资源包，不放 `Resources`。代码里只通过 `GameAssets` 加载，位置写相对 `Assets/HotUpdate` 的路径。
+
+场景 `Play` 里的 `PlayController` 上选「资源从哪里来」：
+
+| 选项 | 用途 |
+| --- | --- |
+| 编辑器里直接读，不打包 | 平时开发 |
+| 随安装包的资源包 | 用菜单「Match3 → 打资源包（出安装包前）」打好的那份，不联网 |
+| 从服务器更新 | 开局前先查版本、下载缺的文件，再载入；要填服务器地址 |
+
+发一次热更：菜单「Match3 → 打资源包（只更新服务器）」，再把 `Bundles/Upload` 里的内容传到服务器。在本机试的话，用 `python -m http.server 8090 --directory Bundles/Upload` 当服务器，地址填 `http://127.0.0.1:8090`。
 
 ## 加一个棋子
 
-在 `Assets/Resources/Content/pieces` 下新建一个文件，挑组件、填参数，再放一个同名的预制体到 `Assets/Client/Resources/Pieces`。写错的地方，载入时会一次列全。
+1. 菜单 Match3 → 棋子 打开棋子窗口，点「新建」，填编号和名字。资产放在 `Assets/HotUpdate/Pieces`，文件名就是编号；预制体、图、特效放在 `Assets/HotUpdate/Art/Pieces/<编号>`。
+2. 左边是数据：用「添加组件」挑组件、填参数。这时已经能玩了，没有选预制体的棋子显示成边框和名字（`Fallback`）。
+3. 右边是预制体：点「从底板新建」或选一个现成的，下面就能编辑它的画面组件。左边有、右边没有的会提示，点「加到预制体」补上。改底板 `MovablePiece` 会影响所有由它建出来的棋子。
+4. 预制体下面是预览，用的就是这个预制体的动画和特效：选交换、换不动、下落或死亡，点播放，或在时间轴上拖着看；速度只影响预览。最下面一行「占用该格」是死亡以后，上面的棋子隔多久才能掉过这一格，和特效多长无关；只有这一列要等，别的列照常掉。它只影响播放，不导出，后端也不知道。
+5. 存盘（Ctrl+S）时自动导出到 `Assets/HotUpdate/Content/pieces`，游戏和后端读的都是导出的那份。有问题的棋子不会导出，Inspector 和控制台里会说明原因。
 
 ## 加一种新玩法
 
-1. 在 `Assets/Core/Game/Components` 写组件，只放数据，字段只能是 `int`、枚举或由它们组成的结构；在 `GameComponents` 末尾登记。
-2. 在 `Assets/Core/Game/Systems` 写系统，实现关心的时刻（上场、点击、交换、死亡）；在 `GameSystems` 末尾登记。
-3. 不需要改已有的系统。需要改的话，先停下来想想是不是划分错了。
+1. 在 `Assets/Core/Game/Components` 写组件，只放数据，字段只能是 `int`、枚举或由它们组成的结构；标上 `[Serializable]`，在 `GameComponents` 末尾登记。
+2. 在 `Assets/Authoring/Cards` 给它写一个卡片文件。面板默认按参数自动画，想要专门的控件就重写 `DrawInspector`。
+3. 在 `Assets/Core/Game/Systems` 写系统，实现关心的时刻（上场、点击、交换、死亡）；在 `GameSystems` 末尾登记。
+4. 要有自己的画面，就在 `Assets/Client/Runtime/Views` 写一个 `PieceViewPart`，标上 `[ViewOf(typeof(组件))]`，只重写用得到的时刻（上场、交换、下落、死亡……）。纯规则的组件不用写。
+5. 不需要改已有的系统。需要改的话，先停下来想想是不是划分错了。
 
 ## 还没有做
 
-- 棋子编辑器、关卡编辑器。
-- 连线合成炸弹，两颗炸弹交换的 9×9。现在炸弹来自关卡的摆放和少量补充，交换两颗炸弹时各炸各的。
+- 关卡编辑器。连线规则和关卡现在还是手写的 JSON。
+- 炸弹：引爆和死亡时攻击的组件、系统和测试都在，棋子资产先拿掉了。连线合成炸弹、两颗炸弹交换的 9×9 还没有做。
 - 关卡目标、分数、胜负。现在步数用完就结束。
 - 斜着滑落。棋子只往正下方掉，会穿过没有格子的地方；被挡住的格子下面会空着。
 - 波及伤害：类型留好了，还没有系统发起它。
-- 水果的动画、特效和 FMOD 音效。画面目前只有移动和缩小。
+- FMOD 音效。水果的收集特效和提示动画已经搬来，要等做了目标和提示才会用到。
+- 资源服务器的正式地址，和资源包加密。
+- 代码热更（HybridCLR）。
 - 提示、无解时洗牌、多格棋子的移动。

@@ -17,6 +17,8 @@ namespace Match3.Ecs
         }
 
         public string Name { get; }
+        /// <summary>代码里的字段名，编辑器用它找到要改的数据。</summary>
+        public string MemberName => Info.Name;
         public Type Type => Info.FieldType;
         public int Min { get; }
         public int Max { get; }

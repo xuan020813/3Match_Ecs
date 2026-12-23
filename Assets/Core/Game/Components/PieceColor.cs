@@ -16,11 +16,11 @@ namespace Match3.Game
     }
 
     /// <summary>有颜色。上场时从「哪几种」里随机取一种（关卡没有开放的颜色除外）。</summary>
-    [Component("颜色")]
+    [Serializable, Component("颜色")]
     public struct PieceColor
     {
         [Field("哪几种")] public Colors Options;
         /// <summary>现在的颜色，只会是其中一种。</summary>
-        public Colors Value;
+        [NonSerialized] public Colors Value;
     }
 }

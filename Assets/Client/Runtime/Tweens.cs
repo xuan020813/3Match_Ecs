@@ -22,8 +22,9 @@ namespace Match3.Client
         public bool Busy => active.Count > 0;
 
         /// <param name="speedUp">越来越快，像掉下去；否则匀滑地起步和停下。</param>
-        public void Move(Transform target, Vector3 to, float duration, bool speedUp = false)
-            => active.Add(new Tween { Target = target, From = target.localPosition, To = to, Duration = duration, SpeedUp = speedUp });
+        /// <param name="done">到位时调用。</param>
+        public void Move(Transform target, Vector3 to, float duration, bool speedUp = false, Action<Transform> done = null)
+            => active.Add(new Tween { Target = target, From = target.localPosition, To = to, Duration = duration, SpeedUp = speedUp, Done = done });
 
         public void Shrink(Transform target, float duration, Action<Transform> done)
             => active.Add(new Tween { Target = target, From = target.localScale, To = Vector3.zero, Scale = true, Duration = duration, Done = done });

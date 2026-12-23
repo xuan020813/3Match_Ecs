@@ -6,6 +6,8 @@
     "Match3.Game",
     "Match3.Content",
     "Match3.Client",
+    "Match3.Authoring",
+    "Match3.Authoring.Editor",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],

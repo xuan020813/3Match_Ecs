@@ -9,11 +9,16 @@ namespace Match3.Tests
 {
     public class ContentTests
     {
-        static Dictionary<string, string> Files() => ContentFiles.FromDirectory(Repo.Path("Assets/Resources/Content"));
+        static Dictionary<string, string> Files() => ContentFiles.FromDirectory(Repo.Path("Assets/HotUpdate/Content"));
+
+        /// <summary>只在测试里有的棋子，用来试水果用不到的组件和参数。</summary>
+        const string Blaster = "{ \"名字\": \"爆破\", \"占格\": \"1x1\", \"层\": \"棋子层\", \"组件\": { \"血量\": { \"初始值\": 1, \"吃哪类伤害\": [\"技能\"] },"
+            + " \"可下落\": {}, \"可交换\": {}, \"可点击引爆\": {}, \"死亡时攻击\": { \"范围\": \"5x5\", \"伤害\": 1 } } }";
 
         static Dictionary<string, string> With(string file, string from, string to)
         {
             var files = Files();
+            files["pieces/test-blaster"] = Blaster;
             Assert.Contains(from, files[file]);
             files[file] = files[file].Replace(from, to);
             return files;
@@ -21,17 +26,39 @@ namespace Match3.Tests
 
         static string OnlyError(Dictionary<string, string> files) => Assert.Single(Assert.Throws<ContentException>(() => new ContentPack(files)).Errors);
 
-        /// <summary>说明第 5 节的表格：炸弹那一列就是这些，一个不多一个不少。</summary>
+        /// <summary>说明第 5 节的表格：水果那一列就是这些，一个不多一个不少。</summary>
         [Fact]
-        public void The_bomb_file_says_exactly_what_the_table_says()
+        public void The_fruit_file_says_exactly_what_the_table_says()
         {
-            var bomb = new ContentPack(Files()).PieceDefs.Single(p => p.Id == "bomb");
-            Assert.Equal(new[] { "可下落", "可交换", "可点击引爆", "交换时引爆", "死亡时攻击", "血量" }.OrderBy(n => n),
-                bomb.Components.Values.Select(v => v.Type.Name).OrderBy(n => n));
-            Assert.True(bomb.Components.TryGet(out Health health));
-            Assert.Equal((1, DamageKinds.Skill), (health.Max, health.Takes));
-            Assert.True(bomb.Components.TryGet(out AttackOnDeath attack));
-            Assert.Equal((5, 5, 1), (attack.Area.Width, attack.Area.Height, attack.Damage));
+            var fruit = Assert.Single(new ContentPack(Files()).PieceDefs);
+            Assert.Equal(new[] { "颜色", "血量", "可交换", "可下落", "参与连线" }, fruit.Components.Values.Select(v => v.Type.Name));
+            Assert.True(fruit.Components.TryGet(out PieceColor color));
+            Assert.Equal(TestBoard.AllColors, color.Options);
+            Assert.True(fruit.Components.TryGet(out Health health));
+            Assert.Equal((1, DamageKinds.Match | DamageKinds.Skill), (health.Max, health.Takes));
+        }
+
+        /// <summary>内容文件都是从 Unity 的棋子资产导出的，所以读进来再写出去要一字不差。</summary>
+        [Fact]
+        public void Exported_files_come_back_the_same()
+        {
+            var files = Files();
+            foreach (var piece in new ContentPack(files).PieceDefs)
+                Assert.Equal(files["pieces/" + piece.Id].Replace("\r\n", "\n"), PieceFile.Write(piece));
+        }
+
+        [Fact]
+        public void Every_component_can_be_written_and_read_back()
+        {
+            foreach (var piece in TestBoard.Pieces)
+            {
+                string text = PieceFile.Write(piece);
+                Assert.Empty(PieceFile.Check(text, piece.Id));
+                var files = new Dictionary<string, string> { ["rules"] = Files()["rules"], ["pieces/x"] = text };
+                Assert.Equal(text, PieceFile.Write(Assert.Single(new ContentPack(files).PieceDefs)));
+            }
+            var odd = new PieceDef("odd", "引\"号", new Blueprint(GameComponents.All.Value(new Health { Max = 0 })));
+            Assert.Equal(2, PieceFile.Check(PieceFile.Write(odd), "odd").Count);   // 初始值太小、伤害一种都没选
         }
 
         [Fact]
@@ -48,7 +75,7 @@ namespace Match3.Tests
         {
             string Version(Dictionary<string, string> files) => new ContentPack(files).Level("demo").Version;
             string original = Version(Files());
-            Assert.NotEqual(original, Version(With("pieces/bomb", "5x5", "7x7")));
+            Assert.NotEqual(original, Version(With("pieces/fruit", "\"初始值\": 1", "\"初始值\": 2")));
             Assert.NotEqual(original, Version(With("levels/demo", "\"步数\": 30", "\"步数\": 31")));
 
             var files = Files();
@@ -58,18 +85,18 @@ namespace Match3.Tests
         }
 
         [Theory]
-        [InlineData("pieces/bomb", "\"5x5\"", "\"4x5\"", "没法以占 1x1 的棋子为中心")]
-        [InlineData("pieces/bomb", "\"5x5\"", "5", "「范围」要写成 5x5 这样")]
-        [InlineData("pieces/bomb", "\"伤害\": 1", "\"伤害\": 1.5", "「伤害」要写整数，不小于 1")]
-        [InlineData("pieces/bomb", "\"伤害\": 1", "\"伤害\": 99999999999999999999", "「伤害」要写整数")]
-        [InlineData("pieces/bomb", "可点击引爆", "可点击引暴", "没有「可点击引暴」这个组件")]
-        [InlineData("pieces/bomb", "\"可下落\": {}", "\"可下落\": { \"快\": 1 }", "不认识「快」")]
-        [InlineData("pieces/bomb", "[\"技能\"]", "[\"魔法\"]", "能选的有：连线、波及、技能")]
-        [InlineData("pieces/bomb", "棋子层", "覆盖层", "「可交换」现在只支持棋子层上占 1x1 的棋子")]
+        [InlineData("pieces/test-blaster", "\"5x5\"", "\"4x5\"", "没法以占 1x1 的棋子为中心")]
+        [InlineData("pieces/test-blaster", "\"5x5\"", "5", "「范围」要写成 5x5 这样")]
+        [InlineData("pieces/test-blaster", "\"伤害\": 1", "\"伤害\": 1.5", "「伤害」要写整数，不小于 1")]
+        [InlineData("pieces/test-blaster", "\"伤害\": 1", "\"伤害\": 99999999999999999999", "「伤害」要写整数")]
+        [InlineData("pieces/test-blaster", "可点击引爆", "可点击引暴", "没有「可点击引暴」这个组件")]
+        [InlineData("pieces/test-blaster", "\"可下落\": {}", "\"可下落\": { \"快\": 1 }", "不认识「快」")]
+        [InlineData("pieces/test-blaster", "[\"技能\"]", "[\"魔法\"]", "能选的有：连线、波及、技能")]
+        [InlineData("pieces/test-blaster", "棋子层", "覆盖层", "「可交换」现在只支持棋子层上占 1x1 的棋子")]
         [InlineData("pieces/fruit", "    \"颜色\": { \"哪几种\": [\"红\", \"黄\", \"绿\", \"蓝\", \"紫\", \"粉\"] },\n", "", "「参与连线」需要「颜色」")]
         [InlineData("pieces/fruit", "\"初始值\": 1", "\"初始值\": 0", "不小于 1")]
-        [InlineData("levels/demo", "\"fruit\": 98", "\"apple\": 98", "没有「apple」这个棋子")]
-        [InlineData("levels/demo", "\"图例\": { \"B\": \"bomb\" }", "\"图例\": { \"B\": { \"棋子\": \"bomb\", \"颜色\": \"红\" } }", "炸弹没有这种颜色")]
+        [InlineData("levels/demo", "\"fruit\": 1", "\"apple\": 1", "没有「apple」这个棋子")]
+        [InlineData("levels/demo", "\"棋盘\":", "\"图例\": { \"B\": { \"棋子\": \"test-blaster\", \"颜色\": \"红\" } }, \"棋盘\":", "爆破没有这种颜色")]
         [InlineData("rules", "[\"###\"]", "[\"#\"]", "至少要有两个 #")]
         public void Mistakes_are_explained(string file, string from, string to, string message)
         {
@@ -79,7 +106,7 @@ namespace Match3.Tests
 
         [Fact]
         public void A_component_written_twice_is_an_error()
-            => Assert.StartsWith("pieces/bomb：读不了", OnlyError(With("pieces/bomb", "\"可下落\": {}", "\"可下落\": {}, \"可下落\": {}")));
+            => Assert.StartsWith("pieces/test-blaster：读不了", OnlyError(With("pieces/test-blaster", "\"可下落\": {}", "\"可下落\": {}, \"可下落\": {}")));
 
         [Fact]
         public void Pieces_can_be_layered_wide_and_coloured_in_a_level()

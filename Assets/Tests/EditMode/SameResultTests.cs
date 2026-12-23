@@ -1,6 +1,5 @@
 using System.IO;
 using System.Runtime.CompilerServices;
-using Match3.Client;
 using Match3.Content;
 using Match3.Game;
 using NUnit.Framework;
@@ -16,7 +15,7 @@ namespace Match3.Tests.EditMode
         public void The_shared_replay_gives_the_same_boards_in_unity()
         {
             var replay = Replay.Parse(File.ReadAllText(Path.Combine(Path.GetDirectoryName(ThisFile()), "demo-replay.json")));
-            var config = ContentAssets.Load().Level(replay.Level);
+            var config = new ContentPack(ContentFiles.FromDirectory("Assets/HotUpdate/Content")).Level(replay.Level);
             Assert.AreEqual(replay.ContentVersion, config.Version, "内容版本不同");
             Assert.AreEqual(replay.RulesVersion, BoardRunner.RulesVersion, "规则版本不同");
 

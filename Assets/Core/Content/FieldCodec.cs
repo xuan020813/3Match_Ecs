@@ -5,11 +5,12 @@ using System.Linq;
 using System.Reflection;
 using Match3.Ecs;
 using Match3.Game;
+using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>参数在文件里怎么写：整数、选项的名字、可以多选的一串名字，还有 5x5 这样的范围。</summary>
+    /// <summary>参数在文件里怎么写、怎么读：整数、选项的名字、可以多选的一串名字，还有 5x5 这样的范围。</summary>
     static class FieldCodec
     {
         /// <summary>读不出来时返回 false，<paramref name="problem"/> 说明应该怎么写。</summary>
@@ -34,7 +35,7 @@ namespace Match3.Content
                 bool many = type.GetCustomAttribute<FlagsAttribute>() != null;
                 var names = !many ? new[] { token } : token is JArray array ? array.ToArray() : null;
                 if (names != null && names.Length > 0 && TryReadNames(names, type, out int bits)) { value = Enum.ToObject(type, bits); return true; }
-                problem = (many ? "要写成一串，能选的有：" : "能选的有：") + string.Join("、", Labels(type).Select(l => l.Name));
+                problem = (!many ? "能选的有：" : names?.Length == 0 ? "至少要选一个：" : "要写成一串，能选的有：") + string.Join("、", Labels.Of(type).Select(l => l.Name));
                 return false;
             }
             throw new NotSupportedException("还没有写 " + type.Name + " 类型的参数怎么读。");
@@ -63,7 +64,7 @@ namespace Match3.Content
         static bool TryReadNames(JToken[] names, Type type, out int bits)
         {
             bits = 0;
-            var labels = Labels(type);
+            var labels = Labels.Of(type);
             foreach (var name in names)
             {
                 int at = name.Type == JTokenType.String ? labels.FindIndex(l => l.Name == (string)name) : -1;
@@ -73,16 +74,20 @@ namespace Match3.Content
             return true;
         }
 
-        /// <summary>枚举里标了名字的选项。</summary>
-        static List<(string Name, int Value)> Labels(Type type)
+        /// <summary>写成文件里的样子，和 <see cref="TryRead"/> 反过来。</summary>
+        public static string Write(object value, Type type)
         {
-            var result = new List<(string, int)>();
-            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            if (type == typeof(int)) return ((int)value).ToString(CultureInfo.InvariantCulture);
+            if (type == typeof(Area)) return Quote(value.ToString());
+            if (type.IsEnum)
             {
-                var label = field.GetCustomAttribute<LabelAttribute>();
-                if (label != null) result.Add((label.Name, Convert.ToInt32(field.GetValue(null), CultureInfo.InvariantCulture)));
+                int bits = (int)value;
+                if (type.GetCustomAttribute<FlagsAttribute>() == null) return Quote(Labels.Of(type).Find(l => l.Value == bits).Name ?? "");
+                return "[" + string.Join(", ", Labels.Of(type).Where(l => (bits & l.Value) != 0).Select(l => Quote(l.Name))) + "]";
             }
-            return result;
+            throw new NotSupportedException("还没有写 " + type.Name + " 类型的参数怎么存。");
         }
+
+        public static string Quote(string text) => JsonConvert.ToString(text ?? "");
     }
 }

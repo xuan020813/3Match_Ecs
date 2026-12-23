@@ -1,0 +1,17 @@
+{
+  "name": "Match3.Authoring",
+  "rootNamespace": "Match3.Authoring",
+  "references": [
+    "Match3.Ecs",
+    "Match3.Game"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
