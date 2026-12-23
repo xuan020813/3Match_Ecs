@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 源码在 Assets/Core/Ecs，Unity 和这里编译的是同一份。 -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(CoreSource)Ecs/**/*.cs" LinkBase="Source" />
+  </ItemGroup>
+</Project>

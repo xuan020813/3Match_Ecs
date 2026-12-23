@@ -1,0 +1,46 @@
+using Match3.Ecs;
+
+namespace Match3.Game
+{
+    /// <summary>一局的全部状态。只有 <see cref="BoardRunner"/> 和它的系统会改它。</summary>
+    public sealed class GameState
+    {
+        internal GameState(GameConfig config, ulong seed)
+        {
+            Config = config;
+            World = new World(GameComponents.All, config.Level.Width * config.Level.Height * Board.LayerCount);
+            Board = new Board(config.Level);
+            Rng = new Rng(seed);
+            MovesLeft = config.Level.Moves;
+        }
+
+        public GameConfig Config { get; }
+        public World World { get; }
+        public Board Board { get; }
+        /// <summary>随机数的状态。是字段，因为抽一次就要改它。</summary>
+        public Rng Rng;
+
+        public int MovesLeft { get; internal set; }
+        /// <summary>已经走了几步。</summary>
+        public int StepCount { get; internal set; }
+        public Outcome Outcome { get; internal set; }
+
+        /// <summary>等着结算的攻击。一步走完时总是空的。</summary>
+        public AttackQueue Attacks { get; } = new AttackQueue();
+        /// <summary>这一步里发生的事。</summary>
+        public EventLog<GameEvent> Events { get; } = new EventLog<GameEvent>();
+
+        /// <summary>盘面校验码：状态完全一样时才相同。</summary>
+        public ulong Checksum()
+        {
+            var checksum = new Checksum();
+            checksum.Add(Rng.State);
+            checksum.Add(MovesLeft);
+            checksum.Add(StepCount);
+            checksum.Add((int)Outcome);
+            Board.AddTo(ref checksum);
+            World.AddTo(ref checksum);
+            return checksum.Value;
+        }
+    }
+}

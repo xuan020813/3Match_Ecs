@@ -1,0 +1,27 @@
+# .NET
+**/bin/
+**/obj/
+.vs/
+.idea/
+*.user
+
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/*.sln
+/*.slnx
+/*.csproj
+
+# 本机生成、不入库
+/Packages/packages-lock.json
+/ProjectSettings/SceneTemplateSettings.json
+/ProjectSettings/PackageManager.policy
+# PlayMode 测试中途被停掉时留下的临时场景
+/Assets/InitTestScene*.unity*
+# 在 Unity 里玩过的对局录像
+/Replays/

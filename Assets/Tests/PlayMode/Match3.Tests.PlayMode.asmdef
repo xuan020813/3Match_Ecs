@@ -1,0 +1,25 @@
+{
+  "name": "Match3.Tests.PlayMode",
+  "rootNamespace": "Match3.Tests.PlayMode",
+  "references": [
+    "Match3.Ecs",
+    "Match3.Game",
+    "Match3.Content",
+    "UnityEngine.TestRunner",
+    "UnityEditor.TestRunner",
+    "Match3.Client"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "nunit.framework.dll"
+  ],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_INCLUDE_TESTS"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

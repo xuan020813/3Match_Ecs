@@ -1,0 +1,120 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!78 &1
+TagManager:
+  serializedVersion: 3
+  tags: []
+  layers:
+  - Default
+  - TransparentFX
+  - Ignore Raycast
+  - 
+  - Water
+  - UI
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  - 
+  m_SortingLayers:
+  - name: Background Image
+    uniqueID: 177311267
+    locked: 0
+  - name: Base Ground
+    uniqueID: 3434561287
+    locked: 0
+  - name: Object Highlight
+    uniqueID: 3039720753
+    locked: 0
+  - name: Object Highlight - Red
+    uniqueID: 4131441671
+    locked: 0
+  - name: Shadows
+    uniqueID: 2517207611
+    locked: 0
+  - name: Background
+    uniqueID: 2071464053
+    locked: 0
+  - name: Default
+    uniqueID: 0
+    locked: 0
+  - name: Flying Shadows
+    uniqueID: 669216699
+    locked: 0
+  - name: Flying Objects
+    uniqueID: 4153931629
+    locked: 0
+  - name: Floating Text
+    uniqueID: 3849303871
+    locked: 0
+  - name: Over World UI
+    uniqueID: 2611584771
+    locked: 0
+  - name: Screen UI
+    uniqueID: 1454574829
+    locked: 0
+  - name: Field
+    uniqueID: 439012275
+    locked: 0
+  - name: HiddenItem
+    uniqueID: 3601466521
+    locked: 0
+  - name: HiddenItemCover
+    uniqueID: 514021543
+    locked: 0
+  - name: Tile
+    uniqueID: 3990403031
+    locked: 0
+  - name: Highlight
+    uniqueID: 3090334927
+    locked: 0
+  - name: Gems
+    uniqueID: 2565769733
+    locked: 0
+  - name: SuperGem
+    uniqueID: 1859004469
+    locked: 0
+  - name: Stone
+    uniqueID: 58180843
+    locked: 0
+  - name: Chain
+    uniqueID: 2593012957
+    locked: 0
+  - name: Dirtborder
+    uniqueID: 427208231
+    locked: 0
+  - name: Window
+    uniqueID: 2711274461
+    locked: 0
+  - name: VFX
+    uniqueID: 1668689073
+    locked: 0
+  - name: FieldsOverlay
+    uniqueID: 2307801243
+    locked: 0
+  - name: UIMask
+    uniqueID: 1413539731
+    locked: 0
+  m_RenderingLayers:
+  - Default

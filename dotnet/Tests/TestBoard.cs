@@ -1,0 +1,112 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Match3.Ecs;
+using Match3.Game;
+
+namespace Match3.Tests
+{
+    /// <summary>
+    /// 用文字摆盘面。大写字母是水果（R 红 Y 黄 G 绿 B 蓝 P 紫 K 粉），<c>.</c> 是空格，空格字符是没有格子。
+    /// <c>*</c> 是炸弹。其他棋子只在测试里有，都是用现成的组件拼的：<c>S</c> 石头，<c>o</c> 2×2 障碍，<c>c</c> 按格受伤的 2×2 障碍；
+    /// 覆盖层上 <c>i</c> 是冰，<c>w</c> 是 2×2 的冰。
+    /// </summary>
+    static class TestBoard
+    {
+        const string ColorLetters = "RYGBPK";
+        public const Colors AllColors = (Colors)63;
+        static readonly ComponentSet C = GameComponents.All;
+
+        public static readonly PieceDef Fruit = new PieceDef("fruit", "水果", new Blueprint(
+            C.Value(new PieceColor { Options = AllColors }),
+            C.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Skill }),
+            C.Value<Swappable>(), C.Value<Fallable>(), C.Value<Matchable>()));
+
+        static readonly ComponentValue Tough = C.Value(new Health { Max = 9, Takes = DamageKinds.Match | DamageKinds.Skill });
+        static readonly ComponentValue Thin = C.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Skill });
+
+        static readonly (char Letter, PieceDef Piece)[] Extra =
+        {
+            ('*', new PieceDef("bomb", "炸弹", new Blueprint(
+                C.Value(new Health { Max = 1, Takes = DamageKinds.Skill }),
+                C.Value<Swappable>(), C.Value<Fallable>(), C.Value<DetonateOnClick>(), C.Value<DetonateOnSwap>(),
+                C.Value(new AttackOnDeath { Area = new Area(5, 5), Damage = 1 })))),
+            ('S', new PieceDef("stone", "石头", new Blueprint())),
+            ('o', new PieceDef("block", "障碍", new Blueprint(Tough), width: 2, height: 2)),
+            ('c', new PieceDef("block-per-cell", "按格障碍", new Blueprint(Tough, C.Value<HitPerCell>()), width: 2, height: 2)),
+            ('i', new PieceDef("ice", "冰", new Blueprint(C.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Skill })), Layer.Cover)),
+            ('w', new PieceDef("wide-ice", "大冰", new Blueprint(Thin), Layer.Cover, 2, 2)),
+        };
+
+        public static readonly IReadOnlyList<PieceDef> Pieces = new[] { Fruit }.Concat(Extra.Select(e => e.Piece)).ToArray();
+
+        public static readonly IReadOnlyList<MatchShape> Shapes = new[]
+        {
+            new MatchShape("一行", new[] { "###" }),
+            new MatchShape("田字", new[] { "##", "##" }),
+        };
+
+        public static GameConfig Config(string[] main, string[] cover = null, bool refill = false, int moves = 10)
+        {
+            int width = main[0].Length, height = main.Length;
+            var placements = new List<Placement>();
+            foreach (var grid in cover == null ? new[] { main } : new[] { main, cover })
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width; x++)
+                    {
+                        char letter = grid[y][x];
+                        if (letter == '.' || letter == ' ') continue;
+                        int color = ColorLetters.IndexOf(letter);
+                        placements.Add(color >= 0
+                            ? new Placement(0, y * width + x, (Colors)(1 << color))
+                            : new Placement(1 + Array.FindIndex(Extra, e => e.Letter == letter), y * width + x));
+                    }
+            return new GameConfig(Pieces, Shapes, new LevelDef
+            {
+                Id = "test",
+                Width = width,
+                Height = height,
+                Moves = moves,
+                Colors = AllColors,
+                Exists = main.SelectMany(row => row).Select(c => c != ' ').ToArray(),
+                Placements = placements,
+                Spawns = refill ? new[] { new SpawnWeight(0, 1) } : new SpawnWeight[0],
+            });
+        }
+
+        /// <summary>全是随机水果的盘面；<paramref name="bombs"/> 是百分之几换成炸弹。</summary>
+        public static GameConfig Random(int width, int height, int moves = 1000, Colors colors = AllColors, int bombs = 0) => new GameConfig(Pieces, Shapes, new LevelDef
+        {
+            Id = "random",
+            Width = width,
+            Height = height,
+            Moves = moves,
+            Colors = colors,
+            Exists = Enumerable.Repeat(true, width * height).ToArray(),
+            RandomCells = Enumerable.Range(0, width * height).ToArray(),
+            Spawns = bombs == 0 ? new[] { new SpawnWeight(0, 1) } : new[] { new SpawnWeight(0, 100 - bombs), new SpawnWeight(1, bombs) },
+        });
+
+        /// <summary>把棋子层画回文字。</summary>
+        public static string[] Draw(GameState state)
+        {
+            var board = state.Board;
+            var rows = new string[board.Height];
+            for (int y = 0; y < board.Height; y++)
+                for (int x = 0; x < board.Width; x++)
+                {
+                    int cell = board.Cell(x, y);
+                    var e = board.At(Layer.Main, cell);
+                    rows[y] += !board.Exists(cell) ? ' '
+                        : e.IsNone ? '.'
+                        : state.World.TryGet(e, out PieceColor color) ? ColorLetters[ColorIndex(color.Value)]
+                        : Extra[state.World.Get<Unit>(e).Piece - 1].Letter;
+                }
+            return rows;
+        }
+
+        static int ColorIndex(Colors color) => System.Numerics.BitOperations.TrailingZeroCount((int)color);
+
+        public static int HealthAt(GameState state, int x, int y) => state.World.Get<Health>(state.Board.Top(state.Board.Cell(x, y))).Current;
+    }
+}

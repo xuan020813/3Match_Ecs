@@ -1,0 +1,19 @@
+{
+  "name": "Match3.Content",
+  "rootNamespace": "Match3.Content",
+  "references": [
+    "Match3.Ecs",
+    "Match3.Game"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": true,
+  "precompiledReferences": [
+    "Newtonsoft.Json.dll"
+  ],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

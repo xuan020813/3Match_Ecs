@@ -1,0 +1,71 @@
+using Match3.Content;
+using Match3.Game;
+
+namespace Match3.Server
+{
+    public enum Verdict
+    {
+        /// <summary>每一步都合法，结果以这里算出来的为准。</summary>
+        Valid,
+        UnknownLevel,
+        /// <summary>规则或内容的版本和后端不同，没法校验。</summary>
+        WrongVersion,
+        IllegalStep,
+    }
+
+    public sealed class Verification
+    {
+        public Verdict Verdict { get; init; }
+        /// <summary>出问题的是第几步，从 1 数起；0 是还没开始走。</summary>
+        public int Step { get; init; }
+        public string Detail { get; init; } = "";
+        /// <summary>从第几步开始，客户端的盘面校验码和这里不同；没有不同就是 null。</summary>
+        public int? DifferentFrom { get; init; }
+        public Outcome Outcome { get; init; }
+        public int MovesLeft { get; init; }
+        public ulong Checksum { get; init; }
+    }
+
+    /// <summary>用同一份核心把一局重算一遍。</summary>
+    public sealed class ReplayVerifier
+    {
+        readonly ContentPack content;
+        public ReplayVerifier(ContentPack content) { this.content = content; }
+
+        /// <summary>
+        /// 正式接入时，关卡和种子要用后端开局时记下的，不能信客户端传来的；录像里的只适合离线核对。
+        /// </summary>
+        public Verification Verify(Replay replay)
+        {
+            if (!content.TryGetLevel(replay.Level, out var config))
+                return new Verification { Verdict = Verdict.UnknownLevel, Detail = "没有关卡 " + replay.Level };
+            if (replay.RulesVersion != BoardRunner.RulesVersion)
+                return new Verification { Verdict = Verdict.WrongVersion, Detail = "规则版本是 " + replay.RulesVersion + "，后端是 " + BoardRunner.RulesVersion };
+            if (replay.ContentVersion != config.Version)
+                return new Verification { Verdict = Verdict.WrongVersion, Detail = "内容版本是 " + replay.ContentVersion + "，后端是 " + config.Version };
+
+            var runner = new BoardRunner();
+            var state = runner.NewGame(config, replay.Seed);
+            int? differentFrom = null;
+            for (int i = 0; i < replay.Steps.Count; i++)
+            {
+                var result = runner.Step(state, replay.Steps[i].Input);
+                if (!result.Legal)
+                    return Finish(state, Verdict.IllegalStep, i + 1, differentFrom, replay.Steps[i].Input + "：" + result.Reject);
+                if (differentFrom == null && result.Checksum != replay.Steps[i].Checksum) differentFrom = i + 1;
+            }
+            return Finish(state, Verdict.Valid, replay.Steps.Count, differentFrom);
+        }
+
+        static Verification Finish(GameState state, Verdict verdict, int step, int? differentFrom, string detail = "") => new Verification
+        {
+            Verdict = verdict,
+            Step = step,
+            Detail = detail,
+            DifferentFrom = differentFrom,
+            Outcome = state.Outcome,
+            MovesLeft = state.MovesLeft,
+            Checksum = state.Checksum(),
+        };
+    }
+}

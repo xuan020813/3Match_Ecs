@@ -1,0 +1,43 @@
+using System;
+
+namespace Match3.Ecs
+{
+    /// <summary>
+    /// 标出一个组件，并给出它的名字。内容文件和编辑器里用的都是这个名字，所以改名要连内容文件一起改。
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Struct)]
+    public sealed class ComponentAttribute : Attribute
+    {
+        public ComponentAttribute(string name) { Name = name; }
+        public string Name { get; }
+    }
+
+    /// <summary>这个组件依赖的其他组件，缺了就不成立。</summary>
+    [AttributeUsage(AttributeTargets.Struct)]
+    public sealed class RequiresAttribute : Attribute
+    {
+        public RequiresAttribute(params Type[] components) { Components = components; }
+        public Type[] Components { get; }
+    }
+
+    /// <summary>
+    /// 组件上由人来填的参数。没有标这个的字段是运行时状态（例如当前血量），不出现在内容文件和编辑器里。
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class FieldAttribute : Attribute
+    {
+        public FieldAttribute(string name) { Name = name; }
+        public string Name { get; }
+        /// <summary>整数参数的取值范围，两端都包含。</summary>
+        public int Min { get; set; } = int.MinValue;
+        public int Max { get; set; } = int.MaxValue;
+    }
+
+    /// <summary>枚举选项的名字，用在内容文件和编辑器里。</summary>
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class LabelAttribute : Attribute
+    {
+        public LabelAttribute(string name) { Name = name; }
+        public string Name { get; }
+    }
+}

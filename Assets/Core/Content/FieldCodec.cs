@@ -1,0 +1,88 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using Match3.Ecs;
+using Match3.Game;
+using Newtonsoft.Json.Linq;
+
+namespace Match3.Content
+{
+    /// <summary>参数在文件里怎么写：整数、选项的名字、可以多选的一串名字，还有 5x5 这样的范围。</summary>
+    static class FieldCodec
+    {
+        /// <summary>读不出来时返回 false，<paramref name="problem"/> 说明应该怎么写。</summary>
+        public static bool TryRead(JToken token, Type type, out object value, out string problem, int min = int.MinValue, int max = int.MaxValue)
+        {
+            value = null;
+            problem = null;
+            if (type == typeof(int))
+            {
+                if (TryReadInt(token, min, max, out int number)) { value = number; return true; }
+                problem = "要写整数" + (min > int.MinValue ? "，不小于 " + min : "") + (max < int.MaxValue ? "，不大于 " + max : "");
+                return false;
+            }
+            if (type == typeof(Area))
+            {
+                if (token.Type == JTokenType.String && TryReadSize((string)token, out int width, out int height)) { value = new Area(width, height); return true; }
+                problem = "要写成 5x5 这样";
+                return false;
+            }
+            if (type.IsEnum)
+            {
+                bool many = type.GetCustomAttribute<FlagsAttribute>() != null;
+                var names = !many ? new[] { token } : token is JArray array ? array.ToArray() : null;
+                if (names != null && names.Length > 0 && TryReadNames(names, type, out int bits)) { value = Enum.ToObject(type, bits); return true; }
+                problem = (many ? "要写成一串，能选的有：" : "能选的有：") + string.Join("、", Labels(type).Select(l => l.Name));
+                return false;
+            }
+            throw new NotSupportedException("还没有写 " + type.Name + " 类型的参数怎么读。");
+        }
+
+        /// <summary>只认整数：带小数点的、超出范围的都不算。</summary>
+        public static bool TryReadInt(JToken token, int min, int max, out int value)
+        {
+            value = min;
+            if (!(token is JValue json && json.Value is long number) || number < min || number > max) return false;
+            value = (int)number;
+            return true;
+        }
+
+        /// <summary>宽 x 高，两个都是正整数。</summary>
+        public static bool TryReadSize(string text, out int width, out int height)
+        {
+            width = height = 0;
+            var parts = (text ?? "").Split('x');
+            return parts.Length == 2 && TryReadPositive(parts[0], out width) && TryReadPositive(parts[1], out height);
+        }
+
+        static bool TryReadPositive(string text, out int value)
+            => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;
+
+        static bool TryReadNames(JToken[] names, Type type, out int bits)
+        {
+            bits = 0;
+            var labels = Labels(type);
+            foreach (var name in names)
+            {
+                int at = name.Type == JTokenType.String ? labels.FindIndex(l => l.Name == (string)name) : -1;
+                if (at < 0) return false;
+                bits |= labels[at].Value;
+            }
+            return true;
+        }
+
+        /// <summary>枚举里标了名字的选项。</summary>
+        static List<(string Name, int Value)> Labels(Type type)
+        {
+            var result = new List<(string, int)>();
+            foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                var label = field.GetCustomAttribute<LabelAttribute>();
+                if (label != null) result.Add((label.Name, Convert.ToInt32(field.GetValue(null), CultureInfo.InvariantCulture)));
+            }
+            return result;
+        }
+    }
+}

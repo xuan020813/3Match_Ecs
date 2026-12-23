@@ -1,0 +1,16 @@
+{
+  "name": "Match3.Game",
+  "rootNamespace": "Match3.Game",
+  "references": [
+    "Match3.Ecs"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": true
+}

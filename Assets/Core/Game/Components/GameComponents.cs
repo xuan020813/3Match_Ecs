@@ -1,0 +1,20 @@
+using Match3.Ecs;
+
+namespace Match3.Game
+{
+    /// <summary>全部玩法组件。写了新组件就在末尾加一行，被依赖的排在前面。</summary>
+    public static class GameComponents
+    {
+        public static readonly ComponentSet All = new ComponentSet()
+            .Add<Unit>()
+            .Add<PieceColor>()
+            .Add<Health>()
+            .Add<HitPerCell>()
+            .Add<Swappable>()
+            .Add<Fallable>()
+            .Add<Matchable>()
+            .Add<DetonateOnClick>()
+            .Add<DetonateOnSwap>()
+            .Add<AttackOnDeath>();
+    }
+}

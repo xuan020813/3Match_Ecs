@@ -1,0 +1,107 @@
+using System.Linq;
+using Match3.Ecs;
+using Match3.Game;
+using Xunit;
+
+namespace Match3.Tests
+{
+    public class BombTests
+    {
+        readonly BoardRunner runner = new BoardRunner();
+
+        static int Count(StepResult result, EventKind kind) => result.Events.Count(e => e.Kind == kind);
+
+        // 7×7，中间一颗炸弹，任何一次爆炸之后都不会再连成线（没有补充）。
+        static readonly string[] OneBomb =
+        {
+            "RYGBPKR",
+            "GBPKRYG",
+            "PKRYGBP",
+            "RYG*PKR",
+            "GBPKRYG",
+            "PKRYGBP",
+            "RYGBPKR",
+        };
+
+        [Fact]
+        public void Clicking_a_bomb_clears_five_by_five()
+        {
+            var state = runner.NewGame(TestBoard.Config(OneBomb), 1);
+            var result = runner.Step(state, PlayerInput.Click(state.Board.Cell(3, 3)));
+            Assert.True(result.Legal);
+            Assert.Equal(25, Count(result, EventKind.Died));
+            Assert.Equal(49 - 25, state.World.Count);
+            Assert.Equal(9, result.MovesLeft);
+        }
+
+        [Fact]
+        public void Swapping_a_bomb_with_a_fruit_blows_up_where_it_lands()
+        {
+            var state = runner.NewGame(TestBoard.Config(OneBomb), 1);
+            var result = runner.Step(state, PlayerInput.Swap(state.Board.Cell(3, 3), state.Board.Cell(4, 3)));
+            Assert.True(result.Legal);
+            var blast = result.Events.Last(e => e.Kind == EventKind.Attacked);
+            Assert.Equal(state.Board.Cell(4, 3), blast.To);
+            Assert.Equal(new[] { 'R', 'P' }, new[] { TestBoard.Draw(state)[6][0], TestBoard.Draw(state)[5][0] });   // 左边两列没碰到
+            Assert.Equal(25, Count(result, EventKind.Died));
+        }
+
+        [Fact]
+        public void The_blast_stops_at_the_edge()
+        {
+            var state = runner.NewGame(TestBoard.Config(new[] { "*RYG", "GBPK", "PKRY", "RYGB" }), 1);
+            var result = runner.Step(state, PlayerInput.Click(0));
+            Assert.Equal(9, Count(result, EventKind.Died));
+        }
+
+        [Fact]
+        public void A_chain_of_bombs_goes_off_once_each_in_order()
+        {
+            var state = runner.NewGame(TestBoard.Config(new[] { "*R*G*Y*" }), 1);
+            var first = state.Board.Top(0);
+            var result = runner.Step(state, PlayerInput.Click(0));
+            Assert.Equal(7, Count(result, EventKind.Died));
+            Assert.Equal(7, result.Events.Where(e => e.Kind == EventKind.Died).Select(e => e.Entity).Distinct().Count());
+            // 点击引爆一次，之后四颗各炸一次，从近到远。
+            Assert.Equal(new[] { 0, 0, 2, 4, 6 }, result.Events.Where(e => e.Kind == EventKind.Attacked).Select(e => e.To));
+            Assert.False(state.World.IsAlive(first));
+        }
+
+        [Fact]
+        public void A_line_next_to_a_bomb_does_not_set_it_off()
+        {
+            var state = runner.NewGame(TestBoard.Config(new[] { "*YG", "RRG", "YGR" }), 1);
+            var result = runner.Step(state, PlayerInput.Swap(state.Board.Cell(2, 1), state.Board.Cell(2, 2)));
+            Assert.Equal(3, Count(result, EventKind.Died));
+            Assert.Equal(new[] { "...", "*YG", "YGG" }, TestBoard.Draw(state));
+        }
+
+        [Fact]
+        public void A_covered_bomb_cannot_be_clicked()
+        {
+            var state = runner.NewGame(TestBoard.Config(new[] { "*R" }, new[] { "i." }), 1);
+            Assert.Equal(Reject.NotClickable, runner.Step(state, PlayerInput.Click(0)).Reject);
+        }
+
+        /// <summary>死亡和离场是两回事：被消耗、被替换的炸弹不会爆。</summary>
+        [Fact]
+        public void A_bomb_that_leaves_does_not_blow_up()
+        {
+            var state = runner.NewGame(TestBoard.Config(OneBomb), 1);
+            new Lifecycle(new Reactions(GameSystems.Reactions)).Leave(state, state.Board.Top(state.Board.Cell(3, 3)));
+            Assert.Equal(0, state.Attacks.Count);
+            Assert.Equal(EventKind.Left, Assert.Single(state.Events).Kind);
+            Assert.Equal('.', TestBoard.Draw(state)[3][3]);
+        }
+
+        /// <summary>两颗炸弹交换的 9×9 是组合，还没有做：现在是各炸各的 5×5。</summary>
+        [Fact]
+        public void Swapping_two_bombs_sets_both_off()
+        {
+            var state = runner.NewGame(TestBoard.Config(new[] { "RYGB**PKRY" }), 1);
+            var result = runner.Step(state, PlayerInput.Swap(4, 5));
+            Assert.Equal(6, Count(result, EventKind.Died));
+            Assert.Equal(new[] { 5, 4, 5, 4 }, result.Events.Where(e => e.Kind == EventKind.Attacked).Select(e => e.To));
+        }
+    }
+}

@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using System.Runtime.InteropServices;
+
+namespace Match3.Ecs
+{
+    /// <summary>组件上的一个参数。</summary>
+    public sealed class ComponentField
+    {
+        internal ComponentField(FieldInfo info, FieldAttribute attribute)
+        {
+            Info = info;
+            Name = attribute.Name;
+            Min = attribute.Min;
+            Max = attribute.Max;
+        }
+
+        public string Name { get; }
+        public Type Type => Info.FieldType;
+        public int Min { get; }
+        public int Max { get; }
+        FieldInfo Info { get; }
+
+        /// <summary><paramref name="component"/> 是装箱的组件，直接改它。</summary>
+        public void Set(object component, object value) => Info.SetValue(component, value);
+        public object Get(object component) => Info.GetValue(component);
+    }
+
+    /// <summary>一种组件的说明：名字、参数、依赖。读内容文件和编辑器画卡片都靠它。</summary>
+    public abstract class ComponentType
+    {
+        protected ComponentType(Type type, string name, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<ComponentType> requires)
+        {
+            Type = type;
+            Name = name;
+            Index = index;
+            Bit = 1UL << index;
+            Fields = fields;
+            Requires = requires;
+        }
+
+        public Type Type { get; }
+        public string Name { get; }
+        /// <summary>登记的先后。遍历和校验码都按它排。</summary>
+        public int Index { get; }
+        internal ulong Bit { get; }
+        public IReadOnlyList<ComponentField> Fields { get; }
+        public IReadOnlyList<ComponentType> Requires { get; }
+
+        /// <summary>一份全空的组件，装箱后可以用 <see cref="ComponentField.Set"/> 逐个填参数。</summary>
+        public abstract object NewBoxed();
+        /// <summary>把填好的组件变成可以放进 <see cref="Blueprint"/> 的值。</summary>
+        public abstract ComponentValue ToValue(object boxed);
+
+        internal abstract int TypeId { get; }
+        internal abstract Pool NewPool(int capacity);
+        public override string ToString() => Name;
+    }
+
+    sealed class ComponentType<T> : ComponentType where T : unmanaged
+    {
+        internal ComponentType(string name, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<ComponentType> requires)
+            : base(typeof(T), name, index, fields, requires) { }
+
+        public override object NewBoxed() => default(T);
+        public override ComponentValue ToValue(object boxed) => new ComponentValue<T>(this, (T)boxed);
+        internal override int TypeId => TypeId<T>.Value;
+        internal override Pool NewPool(int capacity) => new Pool<T>(this, capacity);
+    }
+
+    /// <summary>每种组件类型一个进程内的编号，只用来快速找到存放它的地方；先后不定，不能参与任何结果。</summary>
+    static class TypeId<T>
+    {
+        public static readonly int Value = TypeIds.Next();
+    }
+
+    static class TypeIds
+    {
+        static int count;
+        public static int Next() => System.Threading.Interlocked.Increment(ref count) - 1;
+    }
+
+    /// <summary>
+    /// 一套登记好的组件。登记的顺序是固定的，被依赖的先登记。
+    /// <para>组件的字段只能是 int、int 枚举，或由它们组成的结构：这样没有浮点数，内存里也没有空隙，
+    /// 校验码可以直接按内容算，不用每个组件自己写。</para>
+    /// </summary>
+    public sealed class ComponentSet
+    {
+        const int MaxTypes = 64;
+        readonly List<ComponentType> types = new List<ComponentType>();
+
+        public IReadOnlyList<ComponentType> Types => types;
+
+        public ComponentSet Add<T>() where T : unmanaged
+        {
+            var type = typeof(T);
+            var attribute = type.GetCustomAttribute<ComponentAttribute>()
+                ?? throw new ArgumentException(type.Name + " 没有标 [Component]。");
+            if (types.Count == MaxTypes) throw new InvalidOperationException("组件最多 " + MaxTypes + " 种。");
+            if (Find(attribute.Name) != null || Find(type) != null) throw new ArgumentException("组件重复登记：" + attribute.Name);
+            CheckLayout<T>();
+
+            var fields = new List<ComponentField>();
+            foreach (var info in InstanceFields(type))
+            {
+                var field = info.GetCustomAttribute<FieldAttribute>();
+                if (field != null) fields.Add(new ComponentField(info, field));
+            }
+
+            var requires = new List<ComponentType>();
+            var needed = type.GetCustomAttribute<RequiresAttribute>();
+            if (needed != null)
+                foreach (var other in needed.Components)
+                    requires.Add(Find(other) ?? throw new ArgumentException(attribute.Name + " 依赖的 " + other.Name + " 要先登记。"));
+
+            types.Add(new ComponentType<T>(attribute.Name, types.Count, fields, requires));
+            return this;
+        }
+
+        public ComponentType Find(string name)
+        {
+            foreach (var type in types) if (type.Name == name) return type;
+            return null;
+        }
+
+        public ComponentType Find(Type type)
+        {
+            foreach (var known in types) if (known.Type == type) return known;
+            return null;
+        }
+
+        public ComponentType Get<T>() where T : unmanaged
+            => Find(typeof(T)) ?? throw new ArgumentException("组件没有登记：" + typeof(T).Name);
+
+        /// <summary>一个组件连同它的参数，用来拼 <see cref="Blueprint"/>。</summary>
+        public ComponentValue Value<T>(T value = default) where T : unmanaged => new ComponentValue<T>(Get<T>(), value);
+
+        static void CheckLayout<T>() where T : unmanaged
+        {
+            int ints = CountInts(typeof(T), typeof(T).Name);
+            if (ints == 0) return;   // 没有字段的组件只看有没有
+            var one = new T[1];
+            if (MemoryMarshal.AsBytes<T>(one).Length != ints * sizeof(int))
+                throw new ArgumentException(typeof(T).Name + " 的内存布局有空隙，不能用来算校验码。");
+        }
+
+        static int CountInts(Type type, string path)
+        {
+            if (type == typeof(int)) return 1;
+            if (type.IsEnum && Enum.GetUnderlyingType(type) == typeof(int)) return 1;
+            if (type.IsPrimitive || type.IsEnum || type.IsPointer || !type.IsValueType)
+                throw new ArgumentException(path + " 的类型是 " + type.Name + "；组件里只能用 int、int 枚举，或由它们组成的结构。");
+            int count = 0;
+            foreach (var field in InstanceFields(type)) count += CountInts(field.FieldType, path + "." + field.Name);
+            return count;
+        }
+
+        static FieldInfo[] InstanceFields(Type type)
+            => type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+    }
+}

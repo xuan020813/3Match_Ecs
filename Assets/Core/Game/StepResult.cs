@@ -1,0 +1,51 @@
+using System.Collections.Generic;
+
+namespace Match3.Game
+{
+    /// <summary>操作为什么不成立。</summary>
+    public enum Reject
+    {
+        None,
+        /// <summary>这一局已经结束。</summary>
+        GameOver,
+        /// <summary>格子不在棋盘里。</summary>
+        NoCell,
+        /// <summary>两格不相邻。</summary>
+        NotAdjacent,
+        /// <summary>有一格没有棋子，或最上层的棋子不能交换。</summary>
+        NotSwappable,
+        /// <summary>换了以后什么也不会发生，棋子回到原处。</summary>
+        NoEffect,
+        /// <summary>这个棋子点了没有反应。</summary>
+        NotClickable,
+    }
+
+    public enum Outcome
+    {
+        /// <summary>还在玩。</summary>
+        Playing,
+        /// <summary>步数用完了。关卡目标还没有做，做了以后在这里分出胜和负。</summary>
+        OutOfMoves,
+    }
+
+    /// <summary>一步的结果。<see cref="Events"/> 在下一次 Step 之前有效，要留着就自己复制。</summary>
+    public readonly struct StepResult
+    {
+        internal StepResult(Reject reject, IReadOnlyList<GameEvent> events, Outcome outcome, int movesLeft, ulong checksum)
+        {
+            Reject = reject;
+            Events = events;
+            Outcome = outcome;
+            MovesLeft = movesLeft;
+            Checksum = checksum;
+        }
+
+        public bool Legal => Reject == Reject.None;
+        public Reject Reject { get; }
+        public IReadOnlyList<GameEvent> Events { get; }
+        public Outcome Outcome { get; }
+        public int MovesLeft { get; }
+        /// <summary>这一步之后的盘面校验码。操作不成立时盘面不变，校验码也不变。</summary>
+        public ulong Checksum { get; }
+    }
+}

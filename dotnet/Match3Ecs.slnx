@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Core/">
+    <Project Path="Ecs/Match3.Ecs.csproj" />
+    <Project Path="Game/Match3.Game.csproj" />
+    <Project Path="Content/Match3.Content.csproj" />
+  </Folder>
+  <Project Path="Server/Match3.Server.csproj" />
+  <Project Path="Tools/Match3.Tools.csproj" />
+  <Project Path="Tests/Match3.Tests.csproj" />
+</Solution>
