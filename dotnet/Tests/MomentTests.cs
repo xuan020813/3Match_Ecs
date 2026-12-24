@@ -11,10 +11,11 @@ namespace Match3.Tests
     public class MomentTests
     {
         /// <summary>每个时刻都能接的系统，没有接的就当没有这回事。</summary>
-        sealed class Probe : IGuard, IOnHurt, IOnEmptied, IOnDied, IOnAttacksDone, IOnFirstFall, IOnTurnEnd
+        sealed class Probe : IGuard, IOnHurt, IOnEmptied, IOnDied, IOnAttacksDone, IOnFallen, IOnFirstFall, IOnTurnEnd
         {
             public Func<GameState, Entity, DamageKinds, Colors, bool> Guard = (state, entity, kind, color) => true;
             public Func<GameState, Entity, bool> Emptied = (state, entity) => false;
+            public Func<GameState, bool> Fallen = state => false;
             public Action<GameState, Entity, int> Hurt = (state, entity, cell) => { };
             public Action<GameState> AttacksDone = state => { }, FirstFall = state => { }, TurnEnd = state => { };
             public Action<GameState, Entity> Died = (state, entity) => { };
@@ -24,6 +25,7 @@ namespace Match3.Tests
             bool IOnEmptied.OnEmptied(GameState state, Entity entity) => Emptied(state, entity);
             void IOnDied.OnDied(GameState state, Entity entity) => Died(state, entity);
             void IOnAttacksDone.OnAttacksDone(GameState state) => AttacksDone(state);
+            bool IOnFallen.OnFallen(GameState state) => Fallen(state);
             void IOnFirstFall.OnFirstFall(GameState state) => FirstFall(state);
             void IOnTurnEnd.OnTurnEnd(GameState state) => TurnEnd(state);
         }
@@ -171,6 +173,88 @@ namespace Match3.Tests
             runner.Step(state, PlayerInput.Click(3));
             Assert.Equal(2, times);   // 又打了一次，所以又来一次
             Assert.Equal(new[] { ".SS", ".SS", "SSS", "SSS", ".S." }, TestBoard.Draw(state));
+        }
+
+        // ---- 每次下落结束 ----
+
+        /// <summary>每落一次来一次，什么都没掉也来；第一次下落时，排在「第一次下落结束」前面。</summary>
+        [Fact]
+        public void Every_fall_ends_before_the_first_fall_and_the_turn_end_are_told()
+        {
+            var log = new List<string>();
+            probe.Fallen = s => { log.Add("落"); return false; };
+            probe.FirstFall = s => log.Add("第一次");
+            probe.TurnEnd = s => log.Add("完");
+            var state = Open(new[] { "RRR", "SSS", "RRx", "SSG", "SS*" });
+            Assert.Empty(log);   // 开局不算
+
+            Assert.Equal(Reject.NoEffect, runner.Step(state, PlayerInput.Swap(6, 7)).Reject);
+            Assert.Empty(log);   // 不成立的操作也没有
+
+            runner.Step(state, PlayerInput.Click(14));
+            // 「第一次下落结束」「回合结束」有人听着，后面就各再落一次，看看它动过没有。
+            Assert.Equal(new[] { "落", "第一次", "落", "完", "落" }, log);
+        }
+
+        /// <summary>动了棋盘就接着落，落完再来，直到没有要动的，都在同一次操作里。</summary>
+        [Fact]
+        public void What_it_changes_falls_and_it_is_asked_again()
+        {
+            int ends = 0;
+            var state = Open(new[] { "RSS", "GSS", "BSS", "YSS", "SS*" });
+            probe.Guard = (s, entity, kind, color) => false;   // 炸弹什么也炸不到，只是用来走一步
+            probe.Fallen = s =>
+            {
+                var bottom = s.Board.Top(9);
+                if (bottom.IsNone) return false;
+                Lifecycle.Leave(s, bottom);
+                return true;
+            };
+            probe.TurnEnd = s => { ends++; Assert.Equal(new[] { ".SS", ".SS", ".SS", ".SS", "SS." }, TestBoard.Draw(s)); };
+            runner.Step(state, PlayerInput.Click(14));
+            Assert.Equal(1, ends);   // 全拿走以后才是回合结束
+            Assert.Equal(4, state.Events.Count(e => e.Kind == EventKind.Left));
+        }
+
+        /// <summary>落稳以后先看匹配，再打、再落：拿走一颗不会弄散刚连成的。</summary>
+        [Fact]
+        public void A_match_made_by_the_fall_is_seen_before_the_next_one()
+        {
+            // 箱子拿走以后右边那颗红的落下来，和左边两颗连成一行。这时拿走左边那颗下面的石头，那一行照样消掉。
+            var state = Open(new[] { "SSR", "RRx", "SSS", "SS*" });
+            probe.Guard = (s, entity, kind, color) => kind == DamageKinds.Match;
+            bool taken = false;
+            probe.FirstFall = s => Lifecycle.Leave(s, s.Board.Top(5));
+            probe.Fallen = s =>
+            {
+                if (taken || s.Board.Top(5).IsNone || !Is(s, s.Board.Top(5), "fruit")) return false;
+                Lifecycle.Leave(s, s.Board.Top(6));
+                return taken = true;
+            };
+            runner.Step(state, PlayerInput.Click(11));
+            Assert.True(taken);
+            Assert.Equal(new[] { "SS.", "...", ".SS", "SS." }, TestBoard.Draw(state));
+        }
+
+        /// <summary>回合结束引起的下落也来，那以后动了的照样算完。</summary>
+        [Fact]
+        public void A_fall_caused_by_the_turn_end_ends_like_any_other()
+        {
+            bool ended = false;
+            int after = 0;
+            var state = Open(new[] { "RSS", "GSS", "xSS", "SS*" });
+            probe.Guard = (s, entity, kind, color) => false;
+            probe.TurnEnd = s => { ended = true; Lifecycle.Leave(s, s.Board.Top(6)); };
+            probe.Fallen = s =>
+            {
+                if (!ended || s.Board.Top(6).IsNone) return false;
+                after++;
+                Lifecycle.Leave(s, s.Board.Top(6));
+                return true;
+            };
+            runner.Step(state, PlayerInput.Click(11));
+            Assert.Equal(2, after);
+            Assert.Equal(new[] { ".SS", ".SS", ".SS", "SS." }, TestBoard.Draw(state));
         }
 
         // ---- 第一次下落结束、回合结束 ----

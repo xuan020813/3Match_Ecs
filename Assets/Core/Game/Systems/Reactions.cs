@@ -41,13 +41,20 @@ namespace Match3.Game
     /// 报数：有棋子被消除、扣了血、挨了打、到了出口、拿出了藏着的东西、被吃掉，每次报一笔。关卡目标、收集都听它，不各数各的。开局里发生的不报。
     /// <para>这时多半正结算到一半：同一次攻击还要接着打别的棋子，这一颗后面也还有挨打后、打空时、死亡要通知。
     /// 所以只能看，把数记到自己的数据里，或者发起攻击，它排在队尾。不能放出、变成、搬动、回血、换色，也不能让谁死亡或离场。</para>
-    /// <para>数够了要改棋盘，就先记下来，等「一轮打完」再做。「一轮打完」「第一次下落结束」「回合结束」里又报了数，都会再来一次「一轮打完」，不会漏掉。</para>
+    /// <para>数够了要改棋盘，就先记下来，等「一轮打完」再做。「一轮打完」「每次下落结束」「第一次下落结束」「回合结束」里又报了数，都会再来一次「一轮打完」，不会漏掉。</para>
     /// <para>先报数，再通知挨打后、死亡，所以在那些时刻看到的数已经算上了这一下。同一次玩家操作里报的，<see cref="GameState.StepCount"/> 都一样，下一次操作就不同。</para>
     /// </summary>
     public interface IOnCounted : IReaction { void OnCounted(GameState state, in Counted counted); }
 
     /// <summary>一轮打完：匹配、爆炸、寻路都结算完了，还没有下落。又发起了攻击，或者又报了数，就再来一次。</summary>
     public interface IOnAttacksDone : IReaction { void OnAttacksDone(GameState state); }
+
+    /// <summary>
+    /// 每次下落结束：已经补充完，还没有看有没有新的匹配。什么都没掉也来，所以一次操作里会来好几次，开局没有。
+    /// 动了棋盘就返回 true，会接着算，落完再来一次；没动一定要返回 false，不然停不下来。
+    /// <para>第一次下落时先来这里，全都做完才轮到「第一次下落结束」；那里动过棋盘又落了一次，就再来这里。最后一次在「回合结束」前面，回合结束引起的下落也来。</para>
+    /// </summary>
+    public interface IOnFallen : IReaction { bool OnFallen(GameState state); }
 
     /// <summary>玩家这次操作的第一次下落结束：已经补充完，还没有看有没有新的匹配。每次操作只有一次，开局没有。</summary>
     public interface IOnFirstFall : IReaction { void OnFirstFall(GameState state); }
@@ -82,6 +89,7 @@ namespace Match3.Game
         readonly IOnEmptied[] emptied;
         readonly IOnCounted[] counted;
         readonly IOnAttacksDone[] attacksDone;
+        readonly IOnFallen[] fallen;
         readonly IOnFirstFall[] firstFall;
         readonly IOnTurnEnd[] turnEnd;
         readonly IOnGoalDone[] goalDone;
@@ -98,6 +106,7 @@ namespace Match3.Game
             emptied = systems.OfType<IOnEmptied>().ToArray();
             counted = systems.OfType<IOnCounted>().ToArray();
             attacksDone = systems.OfType<IOnAttacksDone>().ToArray();
+            fallen = systems.OfType<IOnFallen>().ToArray();
             firstFall = systems.OfType<IOnFirstFall>().ToArray();
             turnEnd = systems.OfType<IOnTurnEnd>().ToArray();
             goalDone = systems.OfType<IOnGoalDone>().ToArray();
@@ -124,6 +133,14 @@ namespace Match3.Game
             bool stays = false;
             foreach (var system in emptied) stays |= system.OnEmptied(state, entity);
             return stays;
+        }
+
+        /// <summary>有没有系统动了棋盘。每个都通知到。</summary>
+        public bool Fallen(GameState state)
+        {
+            bool changed = false;
+            foreach (var system in fallen) changed |= system.OnFallen(state);
+            return changed;
         }
 
         /// <summary>没有系统关心就返回 false，局面一定没有变。</summary>
