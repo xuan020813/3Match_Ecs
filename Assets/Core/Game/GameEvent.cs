@@ -18,7 +18,7 @@ namespace Match3.Game
         Damaged,
         /// <summary>To 格的 Entity 死亡，随即从棋盘上拿走。Value 平常是 0；被放出来的棋子顶替时是那一批的批号，后面有同一批的 <see cref="Released"/> 落在它占的格上。</summary>
         Died,
-        /// <summary>To 格的 Entity 离场，但不是死亡。紧接着就是同一格的 <see cref="Spawned"/>，又没有 <see cref="Merged"/> 的，是原地变成了那一种。</summary>
+        /// <summary>To 格的 Entity 离场，但不是死亡。紧接着就是同一格的 <see cref="Spawned"/>，又没有 <see cref="Merged"/> 的，是原地变成了那一种；紧接着是别的 <see cref="Moved"/> 到这一格的，是被它吃掉了。</summary>
         Left,
         /// <summary>From 格的 Entity 合成到了 To 格，它自己已经死亡或马上离场。同一批都记完以后，To 格出现新棋子。</summary>
         Merged,
@@ -52,6 +52,11 @@ namespace Match3.Game
         /// 重新清点出来的没有 Entity，From 是 −1，数可能变多，见 <see cref="GoalSystem"/>。
         /// </summary>
         GoalChanged,
+        /// <summary>
+        /// From 格的 Other 被消除，算进了一组的收集要求：Piece 和 Traits 的颜色是那一条写的（没有颜色就是什么颜色都算），Value 是那一条还差几个。
+        /// Entity 是那一组里编号最小的一颗，在 To 格；同组的都一样变了，见 <see cref="PieceGoal"/>。
+        /// </summary>
+        Collected,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -98,6 +103,8 @@ namespace Match3.Game
         internal static GameEvent Healed(Entity entity, int cell, int health) => new GameEvent(EventKind.Healed, entity, cell, value: health);
         internal static GameEvent Recolored(Entity entity, int cell, Traits traits) => new GameEvent(EventKind.Recolored, entity, cell, traits: traits);
         internal static GameEvent GoalChanged(int goal, int left, Entity entity, int cell) => new GameEvent(EventKind.GoalChanged, entity, goal, cell, value: left);
+        internal static GameEvent Collected(Entity member, int cell, Entity cleared, int from, int left, in Collect collect)
+            => new GameEvent(EventKind.Collected, member, cell, from, cleared, left, piece: collect.Piece, traits: new Traits(collect.Color));
 
         /// <summary>同一件事，只是接着落到了更下面。</summary>
         internal GameEvent Onto(int to) => new GameEvent(Kind, Entity, to, From, Other, Value, Damage, Piece, Traits);
@@ -118,6 +125,7 @@ namespace Match3.Game
                 case EventKind.Healed: return "回血 " + Entity + " @" + To + " 到 " + Value;
                 case EventKind.Recolored: return "换色 " + Entity + " @" + To + " " + Traits;
                 case EventKind.GoalChanged: return "目标 第 " + To + " 条还差 " + Value + "，因为 " + Entity + " @" + From;
+                case EventKind.Collected: return "收集 " + Other + " @" + From + " 给 " + Entity + " @" + To + " 棋子 " + Piece + " " + Traits + " 还差 " + Value;
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

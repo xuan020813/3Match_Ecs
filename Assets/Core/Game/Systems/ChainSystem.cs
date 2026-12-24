@@ -1,0 +1,53 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Match3.Ecs;
+
+namespace Match3.Game
+{
+    /// <summary>
+    /// 链条挨打就变短一节。被收掉的一节是死亡；被吃掉的一节报「被吃掉」，然后离场。所以只要短了，就一定报过一笔「消除」或者「被吃掉」，
+    /// 别的系统靠报数就看得出这一下有没有变化。
+    /// 同一次攻击整条只算一下，「两端都是头」的每头一下，由 <see cref="AttackSystem"/> 保证。
+    /// </summary>
+    sealed class ChainSystem : IOnHurt
+    {
+        public void OnHurt(GameState state, Entity entity, in Attack attack, DamageKinds kind, int cell)
+        {
+            if (!state.World.TryGet(entity, out Chain chain)) return;
+            var order = Order(state, chain.Kind, Groups.Of(state, entity));
+            if (order == null) return;   // 读关卡时查过，只有中途少了一节才会这样，那以后就打不动了
+            if (chain.Kind == ChainKind.TailRetracts) { End(state, order.Last(), entity); return; }
+
+            if (order[0] != entity) order.Reverse();   // 打到的是另一头
+            var eaten = order[1];
+            int to = state.World.Get<Unit>(eaten).Cell;
+            Counts.Report(state, CountKind.Eaten, eaten);
+            Lifecycle.Leave(state, eaten);
+            BoardActions.Move(state, stackalloc[] { (entity, to) });
+            bool both = chain.Kind == ChainKind.BothEnds;
+            if (order.Count > (both ? 3 : 2)) return;
+            if (both) End(state, order.Last(), entity);
+            End(state, entity, entity);
+        }
+
+        /// <summary>正在挨打的 <paramref name="hit"/> 不能当场拿走，别的系统还要接着通知到它；扣光它的血，通知完就死亡。</summary>
+        static void End(GameState state, Entity entity, Entity hit)
+        {
+            if (entity == hit) state.World.Get<Health>(entity).Current = 0;
+            else Lifecycle.Die(state, entity);
+        }
+
+        /// <summary>从头到尾，连不成一条就是 null。</summary>
+        static List<Entity> Order(GameState state, ChainKind kind, int group)
+        {
+            var members = Groups.In(state, group);
+            var nodes = members.Select(member =>
+            {
+                state.World.TryGet(member, out PieceDirection direction);
+                return new ChainOrder.Node(state.World.Get<Unit>(member).Cell, state.World.Has<Chain>(member), direction.Value);
+            }).ToList();
+            return ChainOrder.Of(kind, nodes, state.Board.Width, out _, out _)?.Select(i => members[i]).ToList();
+        }
+    }
+}
