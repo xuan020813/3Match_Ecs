@@ -118,6 +118,8 @@ namespace Match3.Client
             if (e.Kind == EventKind.Spawned) Appear(e, to + Vector3.up * (leg.To - leg.From), made: false);
             var piece = pieces[e.Entity.Id];
             if (leg.First) piece.PlayDrop();
+            if (e.Kind == EventKind.Fell) Quiver(e.From);
+            Quiver(e.To);
             tweens.Fall(piece.transform, to, start, end, timing.Fall(leg.From), leg.Last ? land : null);
             Acted?.Invoke(piece, PieceAct.Drop, end - start);
         }

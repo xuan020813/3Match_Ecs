@@ -562,6 +562,7 @@ namespace Match3.Client
                 return;
             }
             Unsettle(e.Entity);
+            QuiverAround(kinds[piece], e.To);
             if (needed.Contains(e.Entity.Id)) gone.Add(e.Entity.Id, piece);
             bool died = e.Kind == EventKind.Died;
             if (merges.TryGetValue(e.Entity.Id, out int target))

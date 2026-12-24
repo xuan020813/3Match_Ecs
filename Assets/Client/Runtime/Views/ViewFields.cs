@@ -81,6 +81,7 @@ namespace Match3.Client
 
         public void AddTo(PieceView view) => name = view.AddClip(clip, speed);
         public void Play(PieceView view) => view.Play(name);
+        internal bool IsPlaying(PieceView view) => view.IsPlaying(name);
     }
 
     /// <summary>上下左右各一个动画，速度一样。</summary>

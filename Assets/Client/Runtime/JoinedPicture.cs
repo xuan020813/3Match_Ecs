@@ -25,10 +25,11 @@ namespace Match3.Client
     /// <summary>一颗棋子和旁边的怎么连着。</summary>
     public readonly struct Joined
     {
-        public Joined(Links all, Links alike = default, ChainPart part = 0, int count = 1, Vector3? center = null, bool bare = false)
+        public Joined(Links all, Links alike = default, Vector2Int at = default, ChainPart part = 0, int count = 1, Vector3? center = null, bool bare = false)
         {
             All = all;
             Alike = alike;
+            At = at;
             Part = part;
             Count = count;
             Center = center;
@@ -39,6 +40,8 @@ namespace Match3.Client
         public readonly Links All;
         /// <summary>同一片里，外观也一样的那些。例如雪面上还有雪的。</summary>
         public readonly Links Alike;
+        /// <summary>在第几列、第几行，从 0 数。</summary>
+        public readonly Vector2Int At;
         /// <summary>链条、传送带里的哪一节，别的是 0。</summary>
         public readonly ChainPart Part;
         /// <summary>这一片有几格。</summary>
@@ -62,6 +65,10 @@ namespace Match3.Client
         [SerializeField, Label("换哪张图"), CanBeEmpty] SpriteRenderer picture;
         [Tooltip("16 张。第几张 = 上面连着加 1，下面加 2，左边加 4，右边加 8。空着的那几张就不显示")]
         [SerializeField, Label("每种连法")] Sprite[] pictures = new Sprite[0];
+        [Tooltip("不看旁边，每一格随便挑一张，同一格每次都一样。想少出现的少放几张")]
+        [SerializeField, Label("随便挑一张")] Sprite[] any = new Sprite[0];
+        [Tooltip("单数行的左右翻过来，免得一片全一样")]
+        [SerializeField, Label("隔行翻面")] bool mirrors;
         [Tooltip("4 个，从右上起顺时针。两边都连着、斜着的那一格没有连时才显示")]
         [SerializeField, Label("内角")] GameObject[] corners = new GameObject[0];
         [Tooltip("4 个，从右上起顺时针。两边和斜着的那一格都连着时才显示")]
@@ -85,6 +92,8 @@ namespace Match3.Client
                 picture.sprite = sprite;
                 picture.enabled = sprite != null;
             }
+            else if (picture != null && any.Length > 0) picture.sprite = any[(joined.At.x * 7 + joined.At.y * 13 + joined.At.x * joined.At.y) % any.Length];
+            if (mirrors) transform.localScale = new Vector3(joined.At.y % 2 == 0 ? 1f : -1f, 1f, 1f);
             for (int i = 0; i < 4; i++)
             {
                 bool turns = (now.Sides & Beside[i]) == Beside[i], filled = (now.Corners & 1 << i) != 0, linked = (now.Sides & Sides[i]) != 0;

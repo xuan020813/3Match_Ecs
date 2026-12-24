@@ -304,7 +304,7 @@ namespace Match3.Client
             {
                 if (e.Kind == EventKind.Died) continue;
                 bool released = e.Kind == EventKind.Released;
-                var source = released && !IsReveal(e) ? EmitterOf(e) : null;
+                var source = released && !IsReveal(e) ? EmitterOf(e.Other) : null;
                 float leave = start + (source != null ? source.Wait : 0f);
                 var arrival = !released || (e.From != e.To && !IsStretch(e)) ? source != null && source.SpreadSeconds > 0f ? Arrival.Spreads : Arrival.Flies : e.From == e.To ? Arrival.Grows : Arrival.Stretches;
                 float seconds = !released ? MoveSecondsOf(e.Entity) : arrival == Arrival.Spreads ? source.SpreadSeconds : arrival == Arrival.Flies ? timing.Release : IsReveal(e) && IsSeenInside(e.Other) ? 0f : timing.Grow, landing = leave + seconds;
@@ -352,12 +352,28 @@ namespace Match3.Client
                 start = Mathf.Max(start, ReadyOf(events[i]));
             }
             float seen = start + ground.LaidDelay;
-            agenda.Add(start, _ =>
+            var emit = EmitterOf(events[first].Entity);
+            agenda.Add(start, time =>
             {
-                foreach (int cell in laid) Fx.Play(ground.Laid, 1f, PositionOf(cell));
+                foreach (int cell in laid) LayGrass(cell, laid, emit, time);
             });
             agenda.Add(seen, _ => laid.ForEach(ground.Grow));
             last = Mathf.Max(last, seen);
+        }
+
+        /// <summary>铺草的特效。放出它的那一颗写了「铺开多久」的，外面一圈从正中铺出来：先在一半远的地方，等一下再放大着过去，正好赶上草长出来。</summary>
+        void LayGrass(int cell, List<int> laid, EmitView emit, float time)
+        {
+            var to = PositionOf(cell);
+            var fx = Fx.Play(ground.Laid, 1f, to).transform;
+            if (emit == null || emit.SpreadSeconds <= 0f) return;
+            var middle = Vector3.zero;
+            foreach (int one in laid) middle += PositionOf(one) / laid.Count;
+            if ((to - middle).magnitude < 1f) return;
+            float moves = Mathf.Min(emit.SpreadSeconds, ground.LaidDelay), start = time + ground.LaidDelay - moves;
+            fx.localPosition = (to + middle) / 2f;
+            tweens.Move(fx, to, start, moves);
+            tweens.Grow(fx, start, moves, from: 0.5f);
         }
 
         /// <summary>
@@ -513,8 +529,8 @@ namespace Match3.Client
         }
 
         /// <summary>放出它的那一颗怎么演；没有配，或者不知道是谁放的，就是 null。</summary>
-        EmitView EmitterOf(in GameEvent released)
-            => !released.Other.IsNone && (pieces.ContainsKey(released.Other.Id) || newcomers.ContainsKey(released.Other.Id)) && LookOf(released.Other).TryGetComponent(out EmitView emit) ? emit : null;
+        EmitView EmitterOf(Entity source)
+            => !source.IsNone && (pieces.ContainsKey(source.Id) || newcomers.ContainsKey(source.Id)) && LookOf(source).TryGetComponent(out EmitView emit) ? emit : null;
 
         SeekView SeekOf(in GameEvent flight) => prefabs[flight.Piece].TryGetComponent(out SeekView seek) ? seek : null;
 

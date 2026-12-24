@@ -146,6 +146,31 @@ namespace Match3.Tests.EditMode
 
         // ---- 放出来 ----
 
+        /// <summary>配了「铺开多久」的，铺草的特效从正中铺出来：先在一半远的地方，草长出来时正好到格子上。</summary>
+        [Test]
+        public void Grass_effects_spread_from_the_middle()
+        {
+            Dress("flowerbed", view => Configure<EmitView>(view, ("spreadSeconds", 0.2f)));
+            Say('f', "flowerbed");
+            var sandbox = Set(Laid(new[] { "???", "?f?", "???" }));
+            Assert.IsTrue(sandbox.Hit(4, DamageKinds.Splash));
+            Assert.IsTrue(sandbox.Hit(4, DamageKinds.Splash));
+            var laid = sandbox.State.Events.Where(e => e.Kind == EventKind.Watered).Select(e => e.To).ToList();
+            CollectionAssert.AreEquivalent(Enumerable.Range(0, 9), laid);
+            var middle = new Vector3(1f, -1f);
+            float[] Away() => Effects().Where(one => one.Name == Grass.Laid.name).Select(one => (one.At - middle).magnitude).ToArray();
+            float first = 0f, seen = -1f;
+            player.Play(sandbox.State.Events);
+            for (float time = Frame; player.Busy; time += Frame)
+            {
+                player.Advance(Frame);
+                if (first == 0f) first = Away().DefaultIfEmpty(0f).Max();
+                if (seen < 0f && Grass.IsGrown(0)) seen = Away().Max();
+            }
+            Assert.That(first, Is.EqualTo(Mathf.Sqrt(2f) / 2f).Within(0.01f));
+            Assert.That(seen, Is.EqualTo(Mathf.Sqrt(2f)).Within(0.01f));
+        }
+
         /// <summary>放的那一颗先等一会儿；飞出来的一路拖着尾巴，落下来放落地的。</summary>
         [Test]
         public void A_released_piece_trails_and_lands([Values] bool spreads)
@@ -228,6 +253,31 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual("l2", At(1), "右边那一颗不是同一组");
             Assert.AreEqual("l0", At(3));
             Assert.AreEqual("l0l1", At(5));
+        }
+
+        /// <summary>同一种的没了一颗，周围 8 格的跟着抖；有棋子掉进来，那一格的抖。</summary>
+        [Test]
+        public void Tiles_quiver_with_their_neighbours_and_with_what_falls_past()
+        {
+            var clip = new AnimationClip { legacy = true };
+            clip.SetCurve("Gem", typeof(Transform), "localScale.y", AnimationCurve.Linear(0f, 1f, 0.2f, 1.2f));
+            Dress("leaves", view =>
+            {
+                var data = new SerializedObject(Configure<QuiverView>(view));
+                foreach (var field in new[] { "beside", "passed" }) data.FindProperty(field).FindPropertyRelative("clip").objectReferenceValue = clip;
+                data.ApplyModifiedPropertiesWithoutUndo();
+            });
+            var tiles = new List<PieceView>();
+            string Quivering() => string.Concat(tiles.Select(tile => tile.GetComponent<Animation>().isPlaying ? "抖" : "停"));
+            var sandbox = Set(Laid(new[] { "####", "####", "####" }, new[] { "l..l", ".l..", "...." }));
+            tiles = new[] { 0, 3 }.Select(cell => ViewOf(falling.Board.At(Layer.Cover, cell))).ToList();
+            Step(sandbox, 5);
+            Assert.AreEqual("抖停", Quivering());
+
+            sandbox = Set(Laid(new[] { "R###", "x###", "####" }, new[] { "ll..", "....", "...." }));
+            tiles = new[] { 0, 1 }.Select(cell => ViewOf(falling.Board.At(Layer.Cover, cell))).ToList();
+            Step(sandbox, 4);
+            Assert.AreEqual("抖停", Quivering());
         }
 
         /// <summary>传送按朝向连，挨着但不是一条的不连；开头那格没有来的，最后一格没有去的。</summary>

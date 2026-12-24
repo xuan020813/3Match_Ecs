@@ -20,12 +20,14 @@ namespace Match3.Client
         [SerializeField, Label("射中后动作")] ViewClip charge;
         [SerializeField, Label("收尾特效"), CanBeEmpty] GameObject finish;
         [SerializeField, Label("每根间隔"), Min(0.01f)] float interval = 0.13f;
+        [Tooltip("每根最多早或晚这么久，不那么整齐。同一根每次都一样")]
+        [SerializeField, Label("间隔的出入"), Min(0f)] float jitter;
         [SerializeField, Label("飞多久"), Min(0.01f)] float fly = 0.2f;
         [Tooltip("最后一根射出去以后，再过多久一起消除")]
         [SerializeField, Label("射完再等"), Min(0f)] float wait = 0.7f;
 
         /// <summary>第几根什么时候射出去，从 0 数。</summary>
-        internal float StartOf(int shot) => shot * interval;
+        internal float StartOf(int shot) => shot * interval + (shot == 0 ? 0f : Mathf.Min(jitter, interval * 0.45f) * Mathf.Sin(shot * 12.9f));
         internal float LandingOf(int shot) => StartOf(shot) + fly;
         /// <summary>射这么多根，一共演多久。</summary>
         internal float SecondsFor(int shots) => shots == 0 ? 0f : Mathf.Max(StartOf(shots) + wait, LandingOf(shots - 1));

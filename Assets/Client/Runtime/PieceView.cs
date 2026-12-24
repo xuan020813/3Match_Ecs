@@ -199,6 +199,8 @@ namespace Match3.Client
             if (name != null) anim.Play(name);
         }
 
+        internal bool IsPlaying(string name) => name != null && anim.IsPlaying(name);
+
         void Rest()
         {
             if (look != null) look.Highlight(false);

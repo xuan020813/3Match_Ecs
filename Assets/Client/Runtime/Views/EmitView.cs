@@ -12,7 +12,7 @@ namespace Match3.Client
         [SerializeField, Label("先等多久"), Min(0f)] float wait;
         [Tooltip("动身时在自己正中放一次")]
         [SerializeField, Label("特效"), CanBeEmpty] GameObject fx;
-        [Tooltip("放出来的不飞，从自己和落点的中间放大着铺过去，用这么久；0 就照平常飞过去")]
+        [Tooltip("放出来的不飞，从自己和落点的中间放大着铺过去，用这么久；0 就照平常飞过去。铺草地的，是铺草的特效这样过去")]
         [SerializeField, Label("铺开多久"), Min(0f)] float spreadSeconds;
 
         public float Wait => wait;

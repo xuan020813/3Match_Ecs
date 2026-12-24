@@ -27,7 +27,7 @@ namespace Match3.Client
 
         readonly Dictionary<int, Line> lines = new Dictionary<int, Line>();       // 实体 → 它在哪一条里
         readonly Dictionary<int, Spot> spots = new Dictionary<int, Spot>();       // 要看旁边的，和有组号的
-        readonly Dictionary<int, bool> joining = new Dictionary<int, bool>();     // 哪种棋子的外观要看旁边
+        readonly Dictionary<int, bool> joining = new Dictionary<int, bool>();     // 哪种棋子要看旁边
         readonly Dictionary<(int Cell, int Kind, int Group), (PieceLook Look, Directions Carries)> spotted = new Dictionary<(int, int, int), (PieceLook, Directions)>();
         readonly Dictionary<(int Cell, int Group), int> stacks = new Dictionary<(int, int), int>();
         readonly Dictionary<(int Cell, int Kind, int Group), (int First, int Count, Vector3 Center)> patches = new Dictionary<(int, int, int), (int, int, Vector3)>();
@@ -56,9 +56,31 @@ namespace Match3.Client
 
         bool Joins(int kind)
         {
-            if (!joining.TryGetValue(kind, out bool joins)) joining.Add(kind, joins = prefabs[kind].TryGetComponent(out LookView look) && look.Joins);
+            if (!joining.TryGetValue(kind, out bool joins)) joining.Add(kind, joins = (prefabs[kind].TryGetComponent(out LookView look) && look.Joins) || prefabs[kind].TryGetComponent<QuiverView>(out _));
             return joins;
         }
+
+        // ---- 跟着抖 ----
+
+        /// <summary>有棋子从这一格掉走，或者掉进来。</summary>
+        void Quiver(int cell)
+        {
+            foreach (var spot in spots.Values)
+                if (spot.Cell == cell && pieces.TryGetValue(spot.Entity.Id, out var piece) && piece.TryGetComponent(out QuiverView quiver)) quiver.Quiver(fallen: true);
+        }
+
+        /// <summary>它没了，周围 8 格里同一种的抖一下。</summary>
+        void QuiverAround(int kind, int cell)
+        {
+            if (!prefabs[kind].TryGetComponent<QuiverView>(out _)) return;
+            foreach (var spot in spots.Values)
+            {
+                if (spot.Cell == cell || Mathf.Abs(state.Board.X(spot.Cell) - state.Board.X(cell)) > 1 || Mathf.Abs(state.Board.Y(spot.Cell) - state.Board.Y(cell)) > 1) continue;
+                if (pieces.TryGetValue(spot.Entity.Id, out var piece) && kinds[piece] == kind) piece.GetComponent<QuiverView>().Quiver(fallen: false);
+            }
+        }
+
+        // ---- 连起来 ----
 
         /// <summary>来了，或者搬到了 <paramref name="cell"/>。</summary>
         void Settle(Entity entity, int kind, int cell)
@@ -110,7 +132,7 @@ namespace Match3.Client
             var sides = Directions.None;
             if (at > 0) sides |= Toward(line.Members[at], line.Members[at - 1]);
             if (at < last) sides |= Toward(line.Members[at], line.Members[at + 1]);
-            return new Joined(new Links(sides, 0), part: at == 0 || (at == last && line.Kind == ChainKind.BothEnds) ? ChainPart.Head : at == last ? ChainPart.Tail : ChainPart.Middle, count: last + 1);
+            return new Joined(new Links(sides, 0), at: AtOf(spots[id].Cell), part: at == 0 || (at == last && line.Kind == ChainKind.BothEnds) ? ChainPart.Head : at == last ? ChainPart.Tail : ChainPart.Middle, count: last + 1);
         }
 
         static readonly (Directions Side, int Right, int Down)[] Around = { (Directions.Up, 0, -1), (Directions.Down, 0, 1), (Directions.Left, -1, 0), (Directions.Right, 1, 0) };
@@ -133,7 +155,7 @@ namespace Match3.Client
             var all = LinksOf(false);
             var part = spot.Carries == Directions.None ? 0 : (all.Sides & ~spot.Carries) == 0 ? ChainPart.Head : (all.Sides & spot.Carries) == 0 ? ChainPart.Tail : ChainPart.Middle;
             if (!patches.TryGetValue(key, out var patch)) patch = Survey(spot, kind);
-            return new Joined(all, LinksOf(true), part, patch.Count, patch.First == spot.Cell ? patch.Center - PositionOf(spot.Cell) : (Vector3?)null, spot.Group != 0 && stacks[(spot.Cell, spot.Group)] == 1);
+            return new Joined(all, LinksOf(true), AtOf(spot.Cell), part, patch.Count, patch.First == spot.Cell ? patch.Center - PositionOf(spot.Cell) : (Vector3?)null, spot.Group != 0 && stacks[(spot.Cell, spot.Group)] == 1);
         }
 
         /// <summary>挨着的都算连着；传送的，要一格送到另一格才算。</summary>
@@ -143,6 +165,8 @@ namespace Match3.Client
             Beside(from.Cell, right, down, out int cell);
             return spotted[(cell, kind, from.Group)].Carries == Opposite(side);
         }
+
+        Vector2Int AtOf(int cell) => new Vector2Int(state.Board.X(cell), state.Board.Y(cell));
 
         static Directions Opposite(Directions side) => side == Directions.Up ? Directions.Down : side == Directions.Down ? Directions.Up : side == Directions.Left ? Directions.Right : Directions.Left;
 
