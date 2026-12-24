@@ -162,5 +162,26 @@ namespace Match3.Tests
             Assert.Equal(Colors.Blue, listener.Counts[0].Count.Color);
             Assert.Empty(state.Events);
         }
+
+        /// <summary>「一轮打完」和「回合结束」里又报了数，没有新的攻击也会再来一次「一轮打完」，听的人不会漏掉。</summary>
+        [Fact]
+        public void A_count_reported_late_still_gets_one_more_round_end()
+        {
+            var state = Open(new[] { "RRGR", "SSRx" });
+            var log = new List<string>();
+            listener.AttacksDone = s =>
+            {
+                log.Add("打完");
+                if (log.Count == 1) Counts.Report(s, CountKind.Found, s.Board.Top(7));
+            };
+            listener.TurnEnd = s =>
+            {
+                log.Add("回合结束");
+                Counts.Report(s, CountKind.Found, s.Board.Top(7), 2);
+            };
+            runner.Step(state, PlayerInput.Swap(2, 6));
+            Assert.Equal(new[] { "打完", "打完", "回合结束", "打完" }, log);
+            Assert.Equal(new[] { 1, 2 }, Of(CountKind.Found).Select(count => count.Amount));
+        }
     }
 }

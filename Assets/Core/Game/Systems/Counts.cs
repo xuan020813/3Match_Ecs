@@ -13,6 +13,7 @@ namespace Match3.Game
         public static void Report(GameState state, CountKind kind, Entity entity, int amount = 1, int cell = -1, bool replaced = false)
         {
             if (!state.Opened) return;
+            state.Reports++;
             var unit = state.World.Get<Unit>(entity);
             state.Reactions.Counted(state, new Counted(kind, entity, unit.Piece, Traits.Of(state.World, entity).Color, amount, cell < 0 ? unit.Cell : cell, replaced));
         }

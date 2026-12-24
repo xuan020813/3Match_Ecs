@@ -39,6 +39,8 @@ namespace Match3.Game
         internal bool Opened { get; set; }
         /// <summary>已经开始过几批动作，见 <see cref="BoardActions.NewBatch"/>。只给画面认哪些是同时的，不算局面。</summary>
         internal int Batches { get; set; }
+        /// <summary>已经报过几笔数，见 <see cref="Counts"/>。只用来看某个时刻里有没有又报数，不算局面。</summary>
+        internal int Reports { get; set; }
         /// <summary>这一步里发生的事。</summary>
         public EventLog<GameEvent> Events { get; } = new EventLog<GameEvent>();
 
