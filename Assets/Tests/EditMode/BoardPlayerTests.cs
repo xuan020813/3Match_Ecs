@@ -229,6 +229,46 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(1, acts.Count(one => one.Act == PieceAct.Hurt));
         }
 
+        /// <summary>特效只备这一关用得到的：补充的水果，匹配生成的，和它们组合、转换出来的；关卡里摆了别的，再加上那几种。</summary>
+        [Test]
+        public void Effects_are_prepared_only_for_what_the_level_can_use()
+        {
+            var special = pieces.Where(piece => piece.Components.Has(GameComponents.All.Get<Explosion>()) || piece.Components.Has(GameComponents.All.Get<Seek>()) || piece.Components.Has(GameComponents.All.Get<ColorBall>())).Select(piece => piece.Id);
+            var usual = special.Where(id => !id.StartsWith("super-")).Append("fruit").ToList();
+            Check(new string[0], new string[0], usual);
+            Check(new[] { "vase" }, new string[0], usual.Append("vase"));
+            Check(new[] { "super-rainbow" }, new string[0], usual.Concat(special.Where(id => id.StartsWith("super-"))));
+            Check(new string[0], new[] { "super_ball" }, special.Where(id => !id.StartsWith("rainbow")).Append("fruit"));   // 彩球全换成了超级彩球
+
+            void Check(string[] placed, string[] keys, IEnumerable<string> expected)
+            {
+                var level = new LevelDef
+                {
+                    Id = "test", Width = 5, Height = 5, Moves = 9, Colors = Colors.Red | Colors.Green | Colors.Blue | Colors.Yellow, Exists = Enumerable.Repeat(true, 25).ToArray(),
+                    Placements = placed.Select((id, i) => new Placement(KindOf(id), i)).ToArray(), RandomCells = Enumerable.Range(5, 20).ToArray(), Spawns = new[] { new SpawnWeight(KindOf("fruit"), 1) },
+                };
+                var board = new GameObject("Prepared").transform;
+                var other = new GameObject("Expected").transform;
+                try
+                {
+                    var one = new BoardPlayer(board, AssetDatabase.LoadAssetAtPath<SpriteRenderer>("Assets/Client/Cell.prefab"), Color.white, Color.white, new BoardTiming(), views, preparedFx: 2);
+                    var state = new BoardRunner().NewGame(new GameConfig(pieces, content.Rules, level), 1, keys);
+                    one.Show(state);
+                    one.Show(state);
+                    var pool = new FxPool(other);
+                    foreach (string id in expected) views[KindOf(id)].PrepareFx(pool, 2);
+                    CollectionAssert.AreEquivalent(Names(other), Names(board), string.Join("、", placed.Concat(keys)));
+                }
+                finally
+                {
+                    Object.DestroyImmediate(board.gameObject);
+                    Object.DestroyImmediate(other.gameObject);
+                }
+            }
+
+            List<string> Names(Transform parent) => parent.Find("Fx").Cast<Transform>().Select(child => child.name).ToList();
+        }
+
         // ---- 放出、搬动、回血、换色，和关卡目标 ----
 
         /// <summary>

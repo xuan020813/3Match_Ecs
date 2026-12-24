@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
@@ -58,6 +59,8 @@ namespace Match3.Client
         readonly Color cellColor, cellColorAlternate;
         readonly BoardTiming timing;
         readonly IReadOnlyList<PieceView> prefabs;
+        readonly int preparedFx;
+        readonly HashSet<int> prepared = new HashSet<int>();   // 哪几种棋子的特效已经备过
         readonly Stack<PieceView>[] spares;
         readonly Action<Transform> land;
         readonly Tweens tweens = new Tweens();
@@ -73,7 +76,7 @@ namespace Match3.Client
 
         /// <param name="root">棋子、格子、特效都放在它下面。</param>
         /// <param name="prefabs">每种棋子的预制体，和内容里的棋子一一对应。</param>
-        /// <param name="preparedFx">每种死亡特效先备几份。</param>
+        /// <param name="preparedFx">这一关用得到的棋子，每种特效先备几份。别的第一次用到时再建。</param>
         public BoardPlayer(Transform root, SpriteRenderer cellPrefab, Color cellColor, Color cellColorAlternate, BoardTiming timing, IReadOnlyList<PieceView> prefabs, int preparedFx)
         {
             this.root = root;
@@ -82,14 +85,11 @@ namespace Match3.Client
             this.cellColorAlternate = cellColorAlternate;
             this.timing = timing;
             this.prefabs = prefabs;
+            this.preparedFx = preparedFx;
             land = Land;
             Fx = new FxPool(root);
             spares = new Stack<PieceView>[prefabs.Count];
-            for (int i = 0; i < prefabs.Count; i++)
-            {
-                spares[i] = new Stack<PieceView>();
-                if (preparedFx > 0) prefabs[i].PrepareFx(Fx, preparedFx);
-            }
+            for (int i = 0; i < prefabs.Count; i++) spares[i] = new Stack<PieceView>();
         }
 
         /// <summary>有棋子开始做一件事。最后一个参数是移动或缩小要多久，没有就是 0；它自己的动画和特效这时已经开始。</summary>
@@ -122,12 +122,46 @@ namespace Match3.Client
             now = 0f;
             root.position = new Vector3(-(state.Board.Width - 1) / 2f, (state.Board.Height - 1) / 2f, 0f);
             if (!sameCells) BuildCells();
+            if (preparedFx > 0)
+                foreach (int piece in UsedIn(state.Config))
+                    if (prepared.Add(piece)) prefabs[piece].PrepareFx(Fx, preparedFx);
             for (int i = 0; i < state.World.Count; i++)
             {
                 var entity = state.World.At(i);
                 var unit = state.World.Get<Unit>(entity);
                 state.World.TryGet(entity, out Health health);
                 Appear(entity, unit.Piece, Traits.Of(state.World, entity), health.Current, CenterOf(unit.Piece, unit.Cell), made: false);
+            }
+        }
+
+        /// <summary>这一关会出现哪几种棋子：摆的、装在里面的、补充的、匹配生成的，和由它们组合、转换出来的。</summary>
+        static HashSet<int> UsedIn(GameConfig config)
+        {
+            var used = new HashSet<int>(config.Level.Spawns.Select(spawn => spawn.Piece));
+            foreach (var placement in config.Level.Placements)
+            {
+                used.Add(placement.Piece);
+                AddInside(placement.Openings, used);
+            }
+            foreach (var rule in config.Rules.Matches) if (rule.Product != MatchRule.Nothing) used.Add(rule.Product);
+            for (int before = 0; before != used.Count;)   // 组合、转换出来的还能再组合、转换，找到不再变多为止
+            {
+                before = used.Count;
+                foreach (var rule in config.Rules.Combines) if (used.Contains(rule.A) && used.Contains(rule.B)) used.Add(rule.Product);
+                foreach (int piece in used.ToList())
+                    foreach (var component in config.Pieces[piece].Components.Values)
+                        foreach (var field in component.Type.Fields)
+                            if (field.Type == typeof(PieceRef) && field.Get(component.Boxed) is PieceRef into && !into.IsNone) used.Add(into.Index);
+            }
+            return used;
+        }
+
+        static void AddInside(IReadOnlyList<Opening> openings, HashSet<int> used)
+        {
+            foreach (var opening in openings)
+            {
+                if (opening.Value is PieceRef inside && !inside.IsNone) used.Add(inside.Index);
+                AddInside(opening.Inner, used);
             }
         }
 
