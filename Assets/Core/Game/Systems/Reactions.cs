@@ -37,6 +37,15 @@ namespace Match3.Game
     /// </summary>
     public interface IOnDied : IReaction { void OnDied(GameState state, Entity entity); }
 
+    /// <summary>
+    /// 报数：有棋子被消除、扣了血、挨了打、到了出口、拿出了藏着的东西、被吃掉，每次报一笔。关卡目标、收集都听它，不各数各的。开局里发生的不报。
+    /// <para>这时多半正结算到一半：同一次攻击还要接着打别的棋子，这一颗后面也还有挨打后、打空时、死亡要通知。
+    /// 所以只能看，把数记到自己的数据里，或者发起攻击，它排在队尾。不能放出、变成、搬动、回血、换色，也不能让谁死亡或离场。</para>
+    /// <para>数够了要改棋盘，就先记下来，等「一轮打完」再做。第一次下落结束、回合结束时，系统自己做的事也会报数，那以后不一定还有「一轮打完」，这两个时刻也要看一下。</para>
+    /// <para>先报数，再通知挨打后、死亡，所以在那些时刻看到的数已经算上了这一下。同一次玩家操作里报的，<see cref="GameState.StepCount"/> 都一样，下一次操作就不同。</para>
+    /// </summary>
+    public interface IOnCounted : IReaction { void OnCounted(GameState state, in Counted counted); }
+
     /// <summary>一轮打完：匹配、爆炸、寻路都结算完了，还没有下落。又发起了攻击，就打完再来一次。</summary>
     public interface IOnAttacksDone : IReaction { void OnAttacksDone(GameState state); }
 
@@ -56,6 +65,7 @@ namespace Match3.Game
         readonly IGuard[] guards;
         readonly IOnHurt[] hurt;
         readonly IOnEmptied[] emptied;
+        readonly IOnCounted[] counted;
         readonly IOnAttacksDone[] attacksDone;
         readonly IOnFirstFall[] firstFall;
         readonly IOnTurnEnd[] turnEnd;
@@ -69,6 +79,7 @@ namespace Match3.Game
             guards = systems.OfType<IGuard>().ToArray();
             hurt = systems.OfType<IOnHurt>().ToArray();
             emptied = systems.OfType<IOnEmptied>().ToArray();
+            counted = systems.OfType<IOnCounted>().ToArray();
             attacksDone = systems.OfType<IOnAttacksDone>().ToArray();
             firstFall = systems.OfType<IOnFirstFall>().ToArray();
             turnEnd = systems.OfType<IOnTurnEnd>().ToArray();
@@ -79,6 +90,7 @@ namespace Match3.Game
         public void Swapped(GameState state, Entity entity, Entity other) { foreach (var system in swapped) system.OnSwapped(state, entity, other); }
         public void Died(GameState state, Entity entity) { foreach (var system in died) system.OnDied(state, entity); }
         public void Hurt(GameState state, Entity entity, in Attack attack, DamageKinds kind, int cell) { foreach (var system in hurt) system.OnHurt(state, entity, attack, kind, cell); }
+        public void Counted(GameState state, in Counted count) { foreach (var system in counted) system.OnCounted(state, count); }
         public void AttacksDone(GameState state) { foreach (var system in attacksDone) system.OnAttacksDone(state); }
 
         public bool CanHurt(GameState state, Entity entity, DamageKinds kind, Colors color)

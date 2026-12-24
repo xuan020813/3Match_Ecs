@@ -44,6 +44,7 @@ namespace Match3.Game
             if (state.Board.At(unit.Layer, unit.Cell) != entity) return;
             state.Events.Add(GameEvent.Died(entity, unit.Cell, batch));
             state.Board.Take(unit);   // 先拿走再通知，这时就能在原地放出别的
+            Counts.Report(state, CountKind.Cleared, entity, replaced: batch != 0);
             state.Reactions.Died(state, entity);
             state.World.Destroy(entity);
         }

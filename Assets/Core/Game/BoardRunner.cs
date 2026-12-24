@@ -45,6 +45,7 @@ namespace Match3.Game
             opening.Run(state);
             Settle(state);
             state.Events.Clear();
+            state.Opened = true;
             return state;
         }
 

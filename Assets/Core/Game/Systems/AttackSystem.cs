@@ -95,9 +95,13 @@ namespace Match3.Game
         void Hit(GameState state, in Attack attack, Entity entity, int cell, DamageKinds kind)
         {
             ref var health = ref state.World.Get<Health>(entity);
+            int before = health.Current;
             if (health.Current == 0) return;   // 打空了还留着的
             health.Current = Math.Max(0, health.Current - attack.Damage);
             state.Events.Add(GameEvent.Damaged(entity, cell, health.Current, kind));
+            int lost = before - health.Current;
+            Counts.Report(state, CountKind.Struck, entity, cell: cell);
+            if (lost > 0) Counts.Report(state, CountKind.HealthLost, entity, lost, cell);
             state.Reactions.Hurt(state, entity, attack, kind, cell);
             // 上面这一句可能已经给它回了血，或者让它离开了。下面问「要不要留下」时也一样。
             if (!state.World.IsAlive(entity) || state.World.Get<Health>(entity).Current > 0) return;
