@@ -93,6 +93,19 @@ namespace Match3.Tests
             Assert.True(kinds.LastIndexOf(EventKind.Left) < kinds.IndexOf(EventKind.Fell));
         }
 
+        /// <summary>炸弹送完最后一封信，连锁的无人机不再选还没走的信箱；目标没完成就照样选它。</summary>
+        [Theory]
+        [InlineData(1, ".*")]
+        [InlineData(3, "m*")]
+        public void A_drone_passes_over_what_is_about_to_leave(int goal, string expected)
+        {
+            var board = new GroupBoard().Add('m', Mailbox);
+            var state = Start(board.Config(new[] { "m*dSSSSSm", "SSSSSSSSR" }), new Goal(First, CountKind.Struck, goal), Endless);
+            var flew = Assert.Single(runner.Step(state, PlayerInput.Click(1)).Events, e => e.Kind == EventKind.Flew);
+            Assert.Equal(goal == 1, flew.To == 17);
+            Assert.Equal(expected[0], board.Draw(state)[0][8]);
+        }
+
         /// <summary>完成以后才露出来的，那一轮打完也走。</summary>
         [Fact]
         public void One_that_shows_up_later_leaves_too()

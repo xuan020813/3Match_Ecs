@@ -68,14 +68,14 @@ namespace Match3.Game
         }
 
         /// <summary>
-        /// 最上层的打得动，又不是自己能触发的棋子（特殊棋子留给玩家用）。
+        /// 最上层的打得动，又不是自己能触发的棋子（特殊棋子留给玩家用），也不是这一轮打完就要离场的。
         /// 空格只有一种能选：终点规则里有「关卡目标」，草地还没有铺满，那里又有水。
         /// </summary>
         static bool CanChoose(GameState state, in Seek seek, int cell)
         {
             var entity = state.Board.Top(cell);
             if (entity.IsNone) return WaterAdvances(state, cell) && Asks(seek.Order, SeekRule.Goal);
-            return !state.World.Has<Trigger>(entity) && AttackSystem.Accepts(state, entity, seek.Kind, Colors.None);
+            return !state.World.Has<Trigger>(entity) && AttackSystem.Accepts(state, entity, seek.Kind, Colors.None) && !BecomesSystem.IsLeaving(state, entity);
         }
 
         static bool Asks(SeekOrder order, SeekRule rule)

@@ -37,18 +37,23 @@ namespace Match3.Game
         }
 
         /// <summary>它看的那种棋子，写了目标，而且每条都完成了。照上一次清点的算，打到一半时「清除全部」的还说不准。</summary>
-        static bool IsGoalDone(GameState state, in Becomes becomes, int own)
+        /// <param name="counting">写了数量的，还没有清点、只是数够了的也算。</param>
+        static bool IsGoalDone(GameState state, in Becomes becomes, int own, bool counting = false)
         {
             int piece = Watched(state, becomes, own);
             bool any = false;
             foreach (var progress in state.GoalList)
             {
                 if (progress.Goal.Piece != piece) continue;
-                if (!progress.Told) return false;
+                if (!progress.Told && !(counting && progress.Done && !progress.Goal.IsAll)) return false;
                 any = true;
             }
             return any;
         }
+
+        /// <summary>它的目标刚刚够了，这一轮打完就离场，再打也没有用。</summary>
+        public static bool IsLeaving(GameState state, Entity entity)
+            => state.World.TryGet(entity, out Becomes becomes) && becomes.GoalDone.IsLeave && becomes.Waits == YesNo.No && IsGoalDone(state, becomes, state.World.Get<Unit>(entity).Piece, counting: true);
 
         /// <summary>现在打不掉的，以后会不会离场，或者变成打得掉的。等目标完成的，关卡里要写了那条目标。</summary>
         public static bool MayGo(GameState state, Entity entity)
