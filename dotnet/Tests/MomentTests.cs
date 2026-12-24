@@ -213,11 +213,11 @@ namespace Match3.Tests
         [Fact]
         public void What_the_first_fall_moves_falls_and_matches_in_the_same_action()
         {
-            var state = Open(new[] { "SSRS", "RRxS", "SSS*" });
+            var state = Open(new[] { "SSR.", "RRx.", "SSS*" });
             probe.Guard = (s, entity, kind, color) => kind == DamageKinds.Match;   // 炸弹炸不到它们，只是用来走一步
             probe.FirstFall = s => Lifecycle.Leave(s, s.Board.Top(6));
             runner.Step(state, PlayerInput.Click(11));
-            Assert.Equal(new[] { "SS.S", "...S", "SSS." }, TestBoard.Draw(state));
+            Assert.Equal(new[] { "SS..", "....", "SSS." }, TestBoard.Draw(state));
         }
 
         /// <summary>回合结束时改了棋盘，后面的下落、匹配照样算到停，但不会再有第二次回合结束。</summary>

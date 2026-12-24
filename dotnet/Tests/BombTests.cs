@@ -16,12 +16,12 @@ namespace Match3.Tests
             GameState After(int times)
             {
                 var runner = new BoardRunner();
-                var state = runner.NewGame(TestBoard.Config(new[] { "RYSS", "GB?S", "SSSS" }, new[] { "w...", "....", "...." }, custom: TestBoard.Blaster(times)), 1);
+                var state = runner.NewGame(TestBoard.Config(new[] { "RY.S", "GB?S", "SSSS" }, new[] { "w...", "....", "...." }, custom: TestBoard.Blaster(times)), 1);
                 runner.Step(state, PlayerInput.Click(6));
                 return state;
             }
-            Assert.Equal(new[] { "RYSS", "GB.S", "SSSS" }, TestBoard.Draw(After(1)));
-            Assert.Equal(new[] { "R.SS", "G..S", "SSSS" }, TestBoard.Draw(After(2)));
+            Assert.Equal(new[] { "RY.S", "GB.S", "SSSS" }, TestBoard.Draw(After(1)));
+            Assert.Equal(new[] { "R..S", "G..S", "SSSS" }, TestBoard.Draw(After(2)));
         }
 
         /// <summary>两遍之间不下落：上面的等两遍都炸完才掉下来，不会被第二遍打到。</summary>
