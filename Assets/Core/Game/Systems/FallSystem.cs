@@ -8,14 +8,14 @@ namespace Match3.Game
     /// <para>1. 先直后斜：正上方那一列还有能来的就等它，旁边的不许抢；上面被挡住了，才从左上、再从右上滑进来一颗。</para>
     /// <para>2. 要斜着滑的那颗，自己下面还空着就先直落。</para>
     /// <para>3. 每一列最上面那一格空了就补一颗，补进来的接着照上面两条走。</para>
-    /// 直落时中间没有格子的地方直接穿过去，斜着滑不行。掉不了的棋子、被盖住的棋子会挡住上面的；
+    /// 直落时中间没有格子的地方、有「下落通道」的地方直接穿过去，斜着滑不行。掉不了的棋子、被盖住的棋子会挡住上面的；
     /// 覆盖物带「盖着也能落」的不算盖住，跟着走的那种，一格只容得下一个，所以带着它的落不进已经有覆盖物的格子。
     /// </summary>
     sealed class FallSystem
     {
         enum Spot : byte
         {
-            /// <summary>没有格子，直落时穿过去。</summary>
+            /// <summary>没有格子，或者是下落通道：直落时穿过去，不停在这里。</summary>
             Gap,
             /// <summary>空着，等着落进来。可能还盖着东西。</summary>
             Free,
@@ -115,7 +115,7 @@ namespace Match3.Game
         /// <summary>补充从这里进来：一列里最上面的那一格。</summary>
         bool IsEntrance(int cell) => refills && above[cell] < 0;
 
-        /// <summary>左上（−1）或右上（1）那一格，没有格子就是 −1。</summary>
+        /// <summary>左上（−1）或右上（1）那一格，停不住棋子的就是 −1。</summary>
         int Beside(Board board, int cell, int side)
         {
             int x = board.X(cell) + side, y = board.Y(cell) - 1;
@@ -124,7 +124,7 @@ namespace Match3.Game
 
         void Move(GameState state, int from, int to, int step)
         {
-            // 一步走一行，穿过没有格子的地方时一次走好几行。原来在那里的先走开一行，它才能到，所以算好了再动身。
+            // 一步走一行，中间有穿过去的就一次走好几行。原来在那里的先走开一行，它才能到，所以算好了再动身。
             int rows = state.Board.Y(to) - state.Board.Y(from);
             int start = Math.Max(Math.Max(since[from], step - 1), since[to] + 1 - rows);
             segments[to] = Shift(state, Layer.Main, from, to, start, segments[from]);
@@ -165,6 +165,9 @@ namespace Match3.Game
             since[cell] = arrival;
             segments[cell] = state.Events.Count - 1;
             Look(state, cell);
+            if (spots[cell] != Spot.Gap || below[cell] < 0) return;
+            above[below[cell]] = -1;   // 补进来的就是通道：改从它下面那一格补，等它停好了再穿过去
+            since[below[cell]] = Math.Max(since[below[cell]], arrival + 1);
         }
 
         void LookAround(GameState state)
@@ -208,6 +211,7 @@ namespace Match3.Game
             spots[cell] = !state.Board.Exists(cell) ? Spot.Gap
                 : pressed ? Spot.Stuck
                 : piece.IsNone ? Spot.Free
+                : state.World.Has<Passage>(piece) ? Spot.Gap
                 : state.World.Has<Fallable>(piece) && state.World.Get<Unit>(piece).IsSingleCell ? Spot.Loose : Spot.Stuck;
         }
 

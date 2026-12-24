@@ -21,4 +21,7 @@ namespace Match3.Game
     {
         [Field("自己怎么办")] public CoverMove Itself;
     }
+
+    [Serializable, Component("下落通道", "该组件允许别的棋子穿过它所在的格往下落。别的棋子不能停在这一格。")]
+    public struct Passage { }
 }

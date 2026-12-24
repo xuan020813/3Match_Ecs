@@ -227,7 +227,7 @@ namespace Match3.Tests
             return rows;
         }
 
-        static char LetterOf(GameState state, Entity e) => Extra[state.World.Get<Unit>(e).Piece - 1].Letter;
+        static char LetterOf(GameState state, Entity e) => state.World.Get<Unit>(e).Piece <= Extra.Length ? Extra[state.World.Get<Unit>(e).Piece - 1].Letter : '?';
 
         static int ColorIndex(Colors color) => System.Numerics.BitOperations.TrailingZeroCount((int)color);
 
