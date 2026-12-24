@@ -95,7 +95,7 @@ namespace Match3.Game
         static bool CanHit(GameState state, DamageKinds kind, int cell)
         {
             var entity = state.Board.Top(cell);
-            return !entity.IsNone && !state.World.Has<Trigger>(entity) && AttackSystem.Accepts(state, entity, kind, Colors.None);
+            return !entity.IsNone && !state.World.Has<Trigger>(entity) && IsWorthHitting(state, entity, kind);
         }
 
         static bool Asks(SeekOrder order, SeekRule rule)
@@ -123,8 +123,13 @@ namespace Match3.Game
         static bool CanHitGround(GameState state, DamageKinds kind, int cell)
         {
             var ground = state.Board.At(Layer.Ground, cell);
-            return !ground.IsNone && AttackSystem.ReachesGround(state, cell) && AttackSystem.Accepts(state, ground, kind, Colors.None);
+            return !ground.IsNone && AttackSystem.ReachesGround(state, cell) && IsWorthHitting(state, ground, kind);
         }
+
+        /// <summary>打得动，打了又有用。不扣血、要等收集够了或者等同组才离场的，挨多少下都一样，不去打它。</summary>
+        static bool IsWorthHitting(GameState state, Entity entity, DamageKinds kind)
+            => AttackSystem.Accepts(state, entity, kind, Colors.None)
+                && (state.World.Get<Health>(entity).KeepsHealth == YesNo.No || !(state.World.Has<PieceGoal>(entity) || state.World.Has<ClearTogether>(entity)));
 
         /// <summary>草地还没有铺满，这一格有水又打得到底：从这里能把水带到旁边去。</summary>
         static bool WaterAdvances(GameState state, int cell)
