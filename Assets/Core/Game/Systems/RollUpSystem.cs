@@ -9,7 +9,11 @@ namespace Match3.Game
     {
         public void OnHurt(GameState state, Entity entity, in Attack attack, DamageKinds kind, int cell)
         {
-            if (!state.World.Has<RollUp>(entity)) return;
+            if (state.World.Has<RollUp>(entity)) LiftLowest(state, entity);   // 分开写：下面的写法一进去就要分配，没有这个组件的不该跟着付
+        }
+
+        static void LiftLowest(GameState state, Entity entity)
+        {
             var sheet = Sheet(state, entity);
             int lowest = sheet.Max(one => RowOf(state, one));
             foreach (var one in sheet.Where(one => RowOf(state, one) == lowest).ToList())
