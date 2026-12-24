@@ -41,6 +41,7 @@ MonoBehaviour:
             Size: 3
           Damage: 1
           Count: 1
+          UntilEmpty: 0
     - rid: 2936638855388594735
       type: {class: SeekCard, ns: Match3.Authoring, asm: Match3.Authoring}
       data:
@@ -49,11 +50,14 @@ MonoBehaviour:
             First: 1
             Second: 5
             Third: 2
-            Fourth: 3
-            Fifth: 4
+            Fourth: 6
+            Fifth: 3
+            Sixth: 4
           Count: 1
           Kind: 4
           Area:
             Shape: 1
             Size: 5
           Damage: 1
+          Destroys: 0
+        pieces: []

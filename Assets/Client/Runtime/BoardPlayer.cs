@@ -350,10 +350,12 @@ namespace Match3.Client
             Acted?.Invoke(gone[e.Entity.Id], PieceAct.Fly, 0f);
         }
 
-        void LandHit(in GameEvent e, SeekView seek)
+        /// <summary>返回落地的特效，没有就是 null。</summary>
+        GameObject LandHit(in GameEvent e, SeekView seek)
         {
-            if (seek != null) seek.PlayHit(Fx, e.Traits.Axis, PositionOf(e.To));
+            var shown = seek == null ? null : seek.PlayHit(Fx, e.Traits.Axis, PositionOf(e.To));
             Acted?.Invoke(gone[e.Entity.Id], PieceAct.Hit, 0f);
+            return shown;
         }
 
         /// <summary><paramref name="a"/> 从 <paramref name="from"/> 到 <paramref name="to"/>，<paramref name="b"/> 反过来。</summary>

@@ -54,11 +54,14 @@ MonoBehaviour:
             First: 1
             Second: 5
             Third: 2
-            Fourth: 3
-            Fifth: 4
+            Fourth: 6
+            Fifth: 3
+            Sixth: 4
           Count: 1
           Kind: 4
           Area:
             Shape: 0
             Size: 1
           Damage: 1
+          Destroys: 0
+        pieces: []
