@@ -33,7 +33,7 @@ namespace Match3.LevelEditor
                 var group = Draft.Groups[i];
                 collectRows.Add(CollectHead(group, i));
                 for (int at = 0; at < group.Collects.Count; at++) collectRows.Add(CollectEntry(group.Group, at, group.Collects[at]));
-                if (group.Collects.Count == 0) collectRows.Add(Small("还没有写要收集什么，不能玩", "collect-missing"));
+                if (group.Collects.Count == 0) collectRows.Add(Small("还没有写要收集什么，不能玩", "small-name", "collect-missing"));
             }
         }
 
@@ -45,8 +45,8 @@ namespace Match3.LevelEditor
             square.AddToClassList("collect-square");
             square.style.backgroundColor = MarkLooks.OfGroup(group.Group);
             head.Add(square);
-            head.Add(Small(group.Group + " 组", "collect-group"));
-            head.Add(Small(string.Join("、", Draft.CollectorsIn(group.Group).Select(one => one.Piece.Name + " " + one.Count + " 颗")), "collect-members"));
+            head.Add(Small(group.Group + " 组", "small-name", "collect-group"));
+            head.Add(Small(string.Join("、", Draft.CollectorsIn(group.Group).Select(one => one.Piece.Name + " " + one.Count + " 颗")), "small-name", "collect-members"));
             Movers(head, at, Draft.Groups.Count, "几组要同一种时，先给排在上面的", by => Edit("收集的先后", draft => draft.MoveGroup(group.Group, by)));
             var add = Choice("加一种", false, null, group.Collects.Count < CollectsLeft.Most ? "给这一组加一种要收集的" : "一组最多写 " + CollectsLeft.Most + " 种");
             add.clicked += () => ShowCollectable(group.Group, add);
@@ -104,9 +104,9 @@ namespace Match3.LevelEditor
             {
                 var icon = looks.Icon(collect.Piece, collect.Color, 20);
                 list.Add(icon);
-                list.Add(Small(collect.Count.ToString(), "collect-note-count"));
+                list.Add(Small(collect.Count.ToString(), "small-name", "collect-note-count"));
             }
-            if (collects.Count == 0) list.Add(Small("还没有写", "collect-note-missing"));
+            if (collects.Count == 0) list.Add(Small("还没有写", "small-name", "collect-note-missing"));
             row.Add(list);
             row.Add(Choice("去改", false, () =>
             {

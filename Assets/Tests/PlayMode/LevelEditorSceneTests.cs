@@ -101,6 +101,26 @@ namespace Match3.Tests.PlayMode
 
         VisualElement Tile(string id) => Ui.Query(className: "tile").ToList().Single(tile => tile.tooltip == id);
 
+        /// <summary>打开一组，搜出这种棋子，拿到手上。</summary>
+        IEnumerator TakeBrush(string id)
+        {
+            if (Ui.Q("cat-panel").resolvedStyle.display == DisplayStyle.None) Press(KeyCode.Alpha1);
+            yield return null;
+            Ui.Q<TextField>("search-field").value = id;
+            yield return null;
+            Click(Tile(id).worldBound.center);
+            yield return null;
+        }
+
+        /// <summary>放下笔刷，收起面板，取消点选。</summary>
+        IEnumerator LetGo()
+        {
+            for (int i = 0; i < 4; i++) Press(KeyCode.Escape);
+            yield return null;
+        }
+
+        int IndexOf(string id) => new LevelFiles(root).Pieces.ToList().FindIndex(piece => piece.Id == id);
+
         static Vector2Int At(int x, int y) => new Vector2Int(x, y);
 
         // ---- 测试 ----
@@ -172,14 +192,7 @@ namespace Match3.Tests.PlayMode
         [UnityTest, Timeout(120000)]
         public IEnumerator A_group_and_a_direction_are_set_for_one_piece()
         {
-            string bomb = root + "/pieces/bomb.json", text = File.ReadAllText(bomb);   // 现有的棋子还没有带它们的
-            File.WriteAllText(bomb, text.Replace("\"组件\": {", "\"组件\": { \"编号\": {}, \"方向-四向\": {},"));
-            Assert.AreNotEqual(text, File.ReadAllText(bomb));
-            yield return Load();
-            Press(KeyCode.Alpha2);
-            yield return null;
-            Click(Tile("bomb").worldBound.center);
-            yield return null;
+            yield return TakeBrush("anchor-launcher");
             Press(KeyCode.R);
             yield return null;
             Assert.IsTrue(Option("右").ClassListContains("on"), "卡片马上跟着变");
@@ -188,10 +201,11 @@ namespace Match3.Tests.PlayMode
             CollectionAssert.AreEqual(new[] { "1 右", "1 右" }, Shown());
             Press(KeyCode.R);
             CollectionAssert.AreEqual(new[] { "1 右", "1 右" }, Shown(), "已经摆下的不变");
+            Drag(editor.Frame, At(6, 4), At(6, 4));
+            CollectionAssert.AreEqual(new[] { "1 右", "1 右", "1 下" }, Shown());
+            Press(KeyCode.Z, EventModifiers.Control);
 
-            Press(KeyCode.Escape);
-            Press(KeyCode.Escape);
-            yield return null;
+            yield return LetGo();
             Click(Middle(editor.Frame, At(4, 4)));
             yield return null;
             Click(Option("左").worldBound.center);
@@ -264,14 +278,8 @@ namespace Match3.Tests.PlayMode
         [UnityTest, Timeout(120000)]
         public IEnumerator A_group_says_what_it_collects()
         {
-            string bomb = root + "/pieces/bomb.json", text = File.ReadAllText(bomb);   // 现有的棋子还没有带它的
-            File.WriteAllText(bomb, text.Replace("\"组件\": {", "\"组件\": { \"编号\": {}, \"棋子目标\": { \"能收集哪些\": [\"fruit\"] },"));
-            yield return Load();
             Assert.AreEqual(DisplayStyle.None, Ui.Q("collect-section").resolvedStyle.display);
-            Press(KeyCode.Alpha2);
-            yield return null;
-            Click(Tile("bomb").worldBound.center);
-            yield return null;
+            yield return TakeBrush("curtain");
             Click(Option("新的").worldBound.center);
             Drag(editor.Frame, At(4, 4), At(5, 4));
             yield return null;
@@ -283,13 +291,51 @@ namespace Match3.Tests.PlayMode
             Assert.AreEqual(1, section.Query(className: "collect-missing").ToList().Count);
             Press(KeyCode.F5);
             Assert.IsFalse(editor.Trial.Open, "没写就不能玩");
-            Press(KeyCode.Escape);
+            yield return LetGo();
 
-            int fruit = new LevelFiles(root).Pieces.ToList().FindIndex(piece => piece.Id == "fruit");
-            editor.Session.Edit("收集", draft => draft.SetCollects(1, new[] { new Collect(fruit, 10, Colors.Red) }));
+            var wish = new Collect(IndexOf("fruit"), 10, Colors.Red);
+            editor.Session.Edit("收集", draft => draft.SetCollects(1, new[] { wish }));
             Press(KeyCode.F5);
             Assert.IsTrue(editor.Trial.Open);
             Press(KeyCode.F5);
+
+            // 一颗一颗擦掉，擦完最后一颗要求也没有了；撤销就都回来。
+            Press(KeyCode.C);
+            Drag(editor.Frame, At(4, 4), At(4, 4));
+            Assert.AreEqual(wish, editor.Session.Draft.CollectsOf(1).Single());
+            Drag(editor.Frame, At(5, 4), At(5, 4));
+            Assert.AreEqual(0, editor.Session.Draft.Groups.Count);
+            yield return null;
+            Assert.AreEqual(DisplayStyle.None, Ui.Q("collect-section").resolvedStyle.display);
+            Press(KeyCode.Z, EventModifiers.Control);
+            Assert.AreEqual(wish, editor.Session.Draft.CollectsOf(1).Single());
+        }
+
+        /// <summary>空手点一颗木箱，只改它里面装着的，再改里面那一颗的颜色。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator What_is_inside_one_piece_is_set_on_its_card()
+        {
+            yield return TakeBrush("crate");
+            Drag(editor.Frame, At(4, 4), At(5, 4));
+            yield return LetGo();
+            Click(Middle(editor.Frame, At(5, 4)));
+            yield return null;
+            Click(Ui.Q("brush-box").Query<Button>(className: "choice--picture").ToList().Single(button => button.tooltip == "水果").worldBound.center);
+            yield return null;
+            Click(Option("红").worldBound.center);
+            yield return null;
+            Assert.IsTrue(Option("红").ClassListContains("on"));
+
+            var boxes = editor.Session.Draft.Pieces.OrderBy(one => one.At.x).ToList();
+            Assert.AreEqual(0, boxes[0].Settings.Count, "旁边那一颗不变");
+            var inside = boxes[1].Settings.Single();
+            Assert.AreEqual((IndexOf("fruit"), Colors.Red), (((PieceRef)inside.Value).Index, (Colors)inside.Inner.Single().Value));
+            StringAssert.Contains("\"里面装着\": { \"棋子\": \"fruit\", \"开局颜色\": \"红\" }", editor.Session.Text);
+
+            Click(Option("空的").worldBound.center);
+            Assert.AreEqual(0, editor.Session.Draft.Pieces.Sum(one => one.Settings.Count));
+            Press(KeyCode.Z, EventModifiers.Control);
+            Assert.AreEqual(1, editor.Session.Draft.Pieces.Sum(one => one.Settings.Count));
         }
 
         /// <summary>颜色留着随机的画那张专门的图，不写问号；设了颜色就画那种颜色。试玩时每一颗都有颜色了，不能再画它。</summary>
@@ -330,7 +376,7 @@ namespace Match3.Tests.PlayMode
         {
             var level = editor.Session.Draft.ToDef();
             level.Moves = 1;
-            level.Goals = new[] { new Goal(new LevelFiles(root).Pieces.ToList().FindIndex(piece => piece.Id == "fruit"), CountKind.Cleared, count) };
+            level.Goals = new[] { new Goal(IndexOf("fruit"), CountKind.Cleared, count) };
             editor.Session.Edit("目标", draft => draft.Load(level));
             Ui.Q<TextField>("seed-field").value = Seed.ToString();
             Press(KeyCode.F5);
@@ -340,7 +386,9 @@ namespace Match3.Tests.PlayMode
             var scout = new BoardRunner();
             var picker = new Rng(Seed);
             Assert.IsTrue(RandomPlayer.TryStep(scout, scout.NewGame(play.State.Config, Seed), ref picker, out var input, out _));
-            play.Submit(input);
+            Assert.AreEqual(InputKind.Swap, input.Kind);
+            var board = play.State.Board;
+            Drag(editor.Trial.Frame, At(board.X(input.From), board.Y(input.From)), At(board.X(input.To), board.Y(input.To)));
             Assert.AreEqual(count == 1 ? Outcome.Won : Outcome.OutOfMoves, play.State.Outcome);
             editor.Trial.Tick();
             Assert.AreEqual(count.ToString(), Left(), "还在演，不提前");

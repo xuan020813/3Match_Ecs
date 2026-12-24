@@ -60,7 +60,7 @@ namespace Match3.LevelEditor
             var button = Choice("", on, click, tooltip);
             button.AddToClassList("choice--picture");
             button.Add(picture);
-            if (text.Length > 0) button.Add(Small(text, "choice-text"));
+            if (text.Length > 0) button.Add(Small(text, "small-name", "choice-text"));
             return button;
         }
 
@@ -118,7 +118,7 @@ namespace Match3.LevelEditor
                 var color = (Colors)option;
                 var cell = new VisualElement();
                 cell.AddToClassList("counts-cell");
-                var head = Small(name, "counts-head");
+                var head = Small(name, "small-name", "counts-head");
                 head.style.backgroundColor = MarkLooks.Of(color);
                 cell.Add(head);
                 cell.Add(Number(counts[color], 0, name + "色能打几次，0 是没有这种", number =>
@@ -131,7 +131,7 @@ namespace Match3.LevelEditor
             }
             into.Add(table);
             bool over = counts.Total > health;
-            var sum = Small("加起来 " + counts.Total + " 次，" + (over ? "开局只有 " + health + " 点血，多了" : counts.Total == health ? "正好是开局的 " + health + " 点血" : "开局有 " + health + " 点血"), "counts-sum");
+            var sum = Small("加起来 " + counts.Total + " 次，" + (over ? "开局只有 " + health + " 点血，多了" : counts.Total == health ? "正好是开局的 " + health + " 点血" : "开局有 " + health + " 点血"), "small-name", "counts-sum");
             sum.EnableInClassList("counts-sum--over", over);
             into.Add(sum);
         }
@@ -156,7 +156,7 @@ namespace Match3.LevelEditor
             var head = new VisualElement();
             head.AddToClassList("inside-head");
             head.Add(Dressed(piece, inner, 20));
-            head.Add(Small(piece.Name, "inside-name"));
+            head.Add(Small(piece.Name, "small-name", "inside-name"));
             block.Add(head);
             AddSettings(block, piece, inner, false, (which, how) => change(which, settings =>
             {
@@ -189,7 +189,7 @@ namespace Match3.LevelEditor
             float cell = frame.Cell;
             if (badge.Inside == null && badge.Facing == Directions.None)
             {
-                var text = Small(badge.Text, "mark-badge");
+                var text = Small(badge.Text, "small-name", "mark-badge");
                 text.style.fontSize = Mathf.Max(8f, Mathf.Round(cell * 0.2f));
                 return text;
             }

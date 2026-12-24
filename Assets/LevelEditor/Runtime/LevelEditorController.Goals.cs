@@ -26,7 +26,7 @@ namespace Match3.LevelEditor
             // 能单独摆的在前；别的也列，被放出来的棋子也可以当目标。
             var pieces = files.Pieces.OrderBy(piece => brushes.Any(brush => brush.Piece == piece) ? 0 : 1).ToList();
             goalChoices = pieces.Select(piece => (pieces.Count(other => other.Name == piece.Name) > 1 ? piece.Name + "（" + piece.Id + "）" : piece.Name, files.IndexOf(piece)))
-                .Append((looks.NameOf(Goal.AllWatered), Goal.NoPiece)).ToList();
+                .Prepend((looks.NameOf(Goal.AllWatered), Goal.NoPiece)).ToList();   // 棋子有一百多种，放在最后就找不着了
             addGoal = root.Q<DropdownField>("add-goal");
             addGoal.RegisterValueChangedCallback(e =>
             {
@@ -66,7 +66,7 @@ namespace Match3.LevelEditor
         {
             var goal = Draft.Goals[at];
             var entry = Entry(looks.Icon(goal, 20), looks.NameOf(goal), goal.OfCells ? "" : GoalLooks.KindOf(goal.Kind), at == openGoal, () => { openGoal = openGoal == at ? -1 : at; RenderGoals(); }, out var row);
-            row.Add(goal.IsAll ? (VisualElement)Small("全部", "entry-all") : Number(goal.Count, 1, "要几个", count => ChangeGoal(at, now => new Goal(now.Piece, now.Kind, count, now.Colors))));
+            row.Add(goal.IsAll ? (VisualElement)Small("全部", "small-name", "entry-all") : Number(goal.Count, 1, "要几个", count => ChangeGoal(at, now => new Goal(now.Piece, now.Kind, count, now.Colors))));
             row.Add(RowIcon(Glyphs.Cross(14, Plain), true, "去掉这一条", () => { openGoal = -1; Edit("去掉目标", draft => draft.Goals.RemoveAt(at)); }));
             if (at == openGoal) FillGoal(entry, at, goal);
             return entry;
@@ -123,8 +123,8 @@ namespace Match3.LevelEditor
             row = new VisualElement { tooltip = open ? "点一下收起来" : "点一下展开来改" };
             row.AddToClassList("entry-row");
             row.Add(icon);
-            row.Add(Small(name, "entry-name"));
-            row.Add(Small(note, "entry-note"));
+            row.Add(Small(name, "small-name", "entry-name"));
+            row.Add(Small(note, "small-name", "entry-note"));
             row.RegisterCallback<ClickEvent>(_ => toggle());
             entry.Add(row);
             return entry;
@@ -135,7 +135,7 @@ namespace Match3.LevelEditor
         {
             var line = new VisualElement();
             line.AddToClassList("entry-detail");
-            line.Add(Small(name, "entry-label"));
+            line.Add(Small(name, "small-name", "entry-label"));
             var controls = new VisualElement();
             controls.AddToClassList("choices");
             controls.AddToClassList("entry-controls");

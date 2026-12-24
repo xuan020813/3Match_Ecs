@@ -55,6 +55,44 @@
     background-color: rgb(50, 54, 62);
 }
 
+/* 滚动条：细细一条，不要两头的箭头 */
+.level-editor .unity-scroller--vertical {
+    width: 8px;
+    min-width: 8px;
+    margin-left: 3px;
+    border-width: 0;
+    background-color: rgba(0, 0, 0, 0);
+}
+
+.level-editor .unity-scroller__low-button,
+.level-editor .unity-scroller__high-button {
+    display: none;
+}
+
+.level-editor .unity-scroller--vertical > .unity-scroller__slider {
+    margin: 0;
+    width: 8px;
+    min-width: 8px;
+}
+
+.level-editor .unity-scroller .unity-base-slider__tracker {
+    border-width: 0;
+    border-radius: 4px;
+    background-color: rgb(44, 48, 56);
+}
+
+.level-editor .unity-scroller .unity-base-slider__dragger {
+    left: 0;
+    width: 8px;
+    border-width: 0;
+    border-radius: 4px;
+    background-color: rgb(92, 98, 110);
+}
+
+.level-editor .unity-scroller .unity-base-slider__dragger:hover {
+    background-color: rgb(118, 125, 139);
+}
+
 .level-editor .unity-base-popup-field__arrow {
     -unity-background-image-tint-color: rgb(200, 205, 215);
 }
@@ -392,6 +430,13 @@
     margin-bottom: 0;
 }
 
+.level-editor .number > .unity-base-text-field__input,
+.level-editor .entry-pick > .unity-base-popup-field__input {
+    height: 26px;
+    min-height: 26px;
+    padding: 0 8px;
+}
+
 .entry-detail {
     flex-direction: row;
     margin-top: 4px;
@@ -401,7 +446,6 @@
 .small-name.entry-label {
     width: 44px;
     flex-shrink: 0;
-    margin-top: 3px;
     color: rgb(179, 184, 199);
     -unity-text-align: middle-left;
 }
@@ -418,6 +462,7 @@
 }
 
 .entry-pick-icon {
+    align-self: center;
     margin-right: 4px;
 }
 
@@ -708,6 +753,11 @@
     color: rgb(153, 217, 255);
 }
 
+.brush-title,
+.brush-meta {
+    margin: 0;
+}
+
 .brush-meta {
     font-size: 10px;
     white-space: normal;
@@ -716,6 +766,7 @@
 
 .brush-hint {
     font-size: 11px;
+    margin: 0;
     color: rgb(179, 184, 199);
     flex-shrink: 0;
 }
