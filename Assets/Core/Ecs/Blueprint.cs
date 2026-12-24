@@ -43,7 +43,7 @@ namespace Match3.Ecs
         public bool TryGet<T>(out T value) where T : unmanaged
         {
             foreach (var item in values)
-                if (item.Boxed is T found) { value = found; return true; }
+                if (item.Type.Type == typeof(T)) { value = (T)item.Boxed; return true; }   // 先看类型：Boxed 每读一次都要分配
             value = default;
             return false;
         }

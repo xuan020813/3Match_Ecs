@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Match3.Ecs;
@@ -28,7 +29,7 @@ namespace Match3.Game
             {
                 var members = Members(state, group.Group);
                 if (members.Count == 0) continue;
-                int line = LineFor(group.Collects, state.World.Get<PieceGoal>(members[0]).Left, counted);
+                int line = LineFor(group.Collects, state.World.Get<PieceGoal>(members[0]).Left, counted.Piece, counted.Color);
                 if (line < 0) continue;
                 foreach (var member in members) state.World.Get<PieceGoal>(member).Left[line]--;
                 state.Events.Add(GameEvent.Collected(members[0], state.World.Get<Unit>(members[0]).Cell, counted.Entity, counted.Cell,
@@ -43,17 +44,33 @@ namespace Match3.Game
             {
                 var members = Members(state, group.Group);
                 if (members.Count == 0 || !state.World.Get<PieceGoal>(members[0]).Left.IsDone) continue;
-                foreach (var member in members) if (state.World.IsAlive(member)) Lifecycle.Die(state, member);
+                Lifecycle.DieTogether(state, members);
+            }
+        }
+
+        /// <summary>寻路的「间接推进」也看这些格：最上层那一颗消除了，能算进哪一组还差的。</summary>
+        public static void Mark(GameState state, Span<bool> cells)
+        {
+            foreach (var group in state.Config.Level.Groups)
+            {
+                var members = Members(state, group.Group);
+                if (members.Count == 0) continue;
+                var left = state.World.Get<PieceGoal>(members[0]).Left;
+                for (int cell = 0; cell < cells.Length; cell++)
+                {
+                    var top = state.Board.Top(cell);
+                    if (!top.IsNone && LineFor(group.Collects, left, state.World.Get<Unit>(top).Piece, Traits.Of(state.World, top).Color) >= 0) cells[cell] = true;
+                }
             }
         }
 
         /// <summary>这一颗能算进哪一条，都不能就是 −1。</summary>
-        static int LineFor(IReadOnlyList<Collect> collects, CollectsLeft left, in Counted counted)
+        static int LineFor(IReadOnlyList<Collect> collects, CollectsLeft left, int piece, Colors color)
         {
             for (int line = 0; line < collects.Count; line++)
             {
                 var collect = collects[line];
-                if (left[line] > 0 && collect.Piece == counted.Piece && (collect.Color == Colors.None || collect.Color == counted.Color)) return line;
+                if (left[line] > 0 && collect.Piece == piece && (collect.Color == Colors.None || collect.Color == color)) return line;
             }
             return -1;
         }

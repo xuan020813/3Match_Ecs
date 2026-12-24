@@ -13,11 +13,11 @@ namespace Match3.Game
         [Field("每回合结束时", Optional = true)] public Fate EachTurn;
         /// <summary>关卡里关于它的目标全都完成了。后来才出现的也一样办；没有写这样的目标，就一直不变。</summary>
         [Field("目标完成后", Optional = true)] public Fate GoalDone;
-        /// <summary>没有选就是看它自己的。</summary>
+        /// <summary>没有选就是看它自己的。选了收走后会补一只的：收走一只而不用再补，补充里就不再补这一种，直接补变成的那种。</summary>
         [Field("看哪种棋子的目标", Optional = true)] public PieceRef Whose;
         /// <summary>不勾就是这一轮打完、下落以前；勾上就等到回合结束。</summary>
         [Field("等到回合结束再变", Optional = true)] public YesNo Waits;
-        /// <summary>要有「产出」。总数放完了；没有总数的，是场上的已经够完成目标了。</summary>
+        /// <summary>要有「产出」。总数放完了；没有总数的，是场上的已经够完成目标了，全场同一种的一起变。</summary>
         [Field("不用再放时", Optional = true)] public Fate Spent;
     }
 }

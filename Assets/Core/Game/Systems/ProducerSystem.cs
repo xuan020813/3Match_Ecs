@@ -47,10 +47,10 @@ namespace Match3.Game
             if (producer.When != ProduceWhen.Emptied) { PlaceAll(state, production); return; }
             if (!state.World.IsAlive(source)) return;   // 等着的时候被带走了
             bool limited = producer.Limited == YesNo.Yes;
-            if (limited || !IsEnough(state, producer, onBoard: false)) PlaceAll(state, production);
+            if (limited || !IsEnough(state, producer, before: true)) PlaceAll(state, production);
             BoardActions.Heal(state, source, int.MaxValue);
-            if (limited ? state.World.Get<Producer>(source).Left == 0 : IsEnough(state, producer, onBoard: true))
-                foreach (var one in Sharing(state, source)) state.World.Get<Producer>(one).Spent = YesNo.Yes;
+            if (limited ? state.World.Get<Producer>(source).Left == 0 : IsEnough(state, producer, before: false))
+                foreach (var one in limited ? Sharing(state, source) : SameKind(state, source)) state.World.Get<Producer>(one).Spent = YesNo.Yes;
         }
 
         static void PlaceAll(GameState state, in Production production)
@@ -72,9 +72,9 @@ namespace Match3.Game
             }
         }
 
-        /// <summary>放出来的够不够完成目标了。没有写要消除它们的目标，就一直不够。</summary>
-        /// <param name="onBoard">场上已经有的算不算；不算就是要已经完成。</param>
-        static bool IsEnough(GameState state, in Producer producer, bool onBoard)
+        /// <summary>放出来的那几种，场上已经有的够不够完成目标了。没有写要消除它们的目标，就一直不够。</summary>
+        /// <param name="before">是不是放以前问的。那时「清除全部」只看清完了没有，场上还有的不算够，不然一个也放不出来。</param>
+        static bool IsEnough(GameState state, in Producer producer, bool before)
         {
             var kinds = Kinds(state.Config, producer);
             bool any = false;
@@ -83,7 +83,7 @@ namespace Match3.Game
                 var goal = progress.Goal;
                 if (goal.Kind != CountKind.Cleared || !kinds.Contains(goal.Piece)) continue;
                 int left = progress.Left;
-                for (int i = 0; onBoard && i < state.World.Count; i++)
+                for (int i = 0; !(before && goal.IsAll) && i < state.World.Count; i++)
                 {
                     var unit = state.World.Get<Unit>(state.World.At(i));
                     if (unit.OnBoard && goal.Covers(unit.Piece, Traits.Of(state.World, state.World.At(i)).Color)) left--;
@@ -174,6 +174,19 @@ namespace Match3.Game
                 if (other == entity || (group != 0 && Groups.Of(state, other) == group && state.World.TryGet(other, out Producer producer) && producer.Limited == YesNo.Yes)) sharing.Add(other);
             }
             return sharing;
+        }
+
+        /// <summary>没有总数的，场上的够了，全场同一种的都不用再放，自己也在内。还装在壳里的也算。</summary>
+        static List<Entity> SameKind(GameState state, Entity entity)
+        {
+            int piece = state.World.Get<Unit>(entity).Piece;
+            var same = new List<Entity>();
+            for (int i = 0; i < state.World.Count; i++)
+            {
+                var other = state.World.At(i);
+                if (state.World.Get<Unit>(other).Piece == piece && state.World.Get<Producer>(other).Limited == YesNo.No) same.Add(other);
+            }
+            return same;
         }
 
         /// <summary>

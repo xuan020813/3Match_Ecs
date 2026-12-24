@@ -34,6 +34,8 @@ namespace Match3.Game
             .Add<Spread>()
             .Add<Producer>()
             .Add<Becomes>()
-            .Add<Hides>();
+            .Add<Hides>()
+            .Add<BlastStop>()
+            .Add<RollUp>();
     }
 }

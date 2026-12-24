@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
@@ -66,6 +67,24 @@ namespace Match3.Tests
             var e = Assert.Single(state.Events, one => one.Kind == EventKind.Collected);
             Assert.Equal((state.Board.Top(2), 2, fruit, 0), (e.Entity, e.To, e.Other, e.From));
             Assert.Equal((board.IndexOf("fruit"), Colors.Red, 1), (e.Piece, e.Traits.Color, e.Value));
+        }
+
+        /// <summary>寻路选了「间接推进」，先去打还差的那种颜色；够了就不再挑。盖着的打不到，不算。</summary>
+        [Theory]
+        [InlineData(1, "5")]
+        [InlineData(0, "2 3 4 5")]
+        public void A_flight_goes_for_the_color_that_is_still_missing(int blues, string expected)
+        {
+            board.Add('?', TestBoard.Seeker(new Area(AreaShape.Cell), new[] { SeekRule.Indirect }));
+            var ends = new SortedSet<int>();
+            for (ulong seed = 0; seed < 40; seed++)
+            {
+                var goals = blues > 0 ? new[] { Reds(1, 1), Wants(2, ("fruit", 1, Colors.Blue)) } : new[] { Reds(1, 1), Wants(2, ("fruit", 1, Colors.Pink)) };
+                state = runner.NewGame(board.Config(new[] { "?RGYGB", "RSSSSS" }, new[] { ".1....", "1....2" }, goals: goals), seed);
+                runner.Step(state, PlayerInput.Click(0));
+                ends.UnionWith(state.Events.Where(e => e.Kind == EventKind.Flew).Select(e => e.To));
+            }
+            Assert.Equal(expected, string.Join(" ", ends));
         }
 
         /// <summary>一颗只算给一组，先给关卡里写在前面的那一组，和组号大小无关。</summary>
@@ -172,15 +191,30 @@ namespace Match3.Tests
             Assert.Equal("...", TestBoard.Draw(state)[0]);
         }
 
-        /// <summary>幕布没有血量，锚头发射器只吃「匹配」：无人机都不选。</summary>
-        [Fact]
-        public void Drones_look_elsewhere()
+        /// <summary>打不坏、要等别的才离场的，打它没有用：幕布、锚头发射器、箭靶架，无人机都不选。挨打有用的蜂巢照样选。</summary>
+        [Theory]
+        [InlineData("fGLTR", 4)]
+        [InlineData("fGLTH", 4)]
+        [InlineData("fGLTS", -1)]
+        public void Drones_look_elsewhere(string main, int end)
         {
-            var shy = GroupBoard.Piece("shy", "发射器", Set(new Health { Max = 1, Takes = DamageKinds.Match, KeepsHealth = YesNo.Yes }), GroupBoard.Numbered, Goal("fruit"));
-            board.Add('K', shy, 3);
-            Open(new[] { "fGKSR" }, new[] { ".1..." }, Wants(1, ("fruit", 5, Colors.None)), Wants(3, ("fruit", 5, Colors.None)));
+            var rack = Set(new ClearTogether { When = ClearWhen.KindGone, Kind = board.Ref("nail") });
+            board.Add('T', GroupBoard.Piece("rack", "箭靶架", GroupBoard.Hard, GroupBoard.Numbered, rack), 3).Add('H', GroupBoard.Piece("hive", "蜂巢", GroupBoard.Hard));
+            Open(new[] { main }, new[] { ".1..." }, Wants(1, ("fruit", 5, Colors.None)));
             runner.Step(state, PlayerInput.Click(0));
-            Assert.Equal(4, Assert.Single(state.Events, e => e.Kind == EventKind.Flew).To);
+            Assert.Equal(end, state.Events.Where(e => e.Kind == EventKind.Flew).Select(e => e.To).DefaultIfEmpty(-1).Single());
+        }
+
+        /// <summary>带着炸弹飞时，它们也不算障碍；真的盖住了，照样挨这一下，也照样挡住下面。</summary>
+        [Fact]
+        public void They_do_not_draw_a_wide_blast_either()
+        {
+            var bomber = TestBoard.Seeker(new Area(AreaShape.Square, 3), SeekRule.Obstacle);
+            board.Add('F', GroupBoard.Piece("bomber", "带炸弹的", bomber.Components.Values.ToArray()));
+            Open(new[] { "FSLLRSxSR" }, null);
+            runner.Step(state, PlayerInput.Click(0));
+            Assert.Equal(6, Assert.Single(state.Events, e => e.Kind == EventKind.Flew).To);
+            Assert.Equal("..LL.....", Mains);
         }
 
         /// <summary>中途才上场的，跟着同组已经收集到的算。</summary>

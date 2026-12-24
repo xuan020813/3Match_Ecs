@@ -54,7 +54,7 @@ namespace Match3.Content
         }
 
         /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
-        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer, CheckBelt, CheckProducer, CheckBecomes };
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer, CheckBelt, CheckProducer, CheckBecomes, CheckSeek };
 
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
@@ -93,6 +93,14 @@ namespace Match3.Content
             if (!piece.Components.TryGet(out Container container)) return;
             foreach (int inside in container.Allowed.ToList())
                 if (!BoardRules.CanMake(pieces[inside])) error("「内含物」的「能装哪几种」只能选棋子层上占 1x1 的棋子，" + pieces[inside].Name + "不行，它没法在原地出现");
+        }
+
+        static void CheckSeek(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            if (!piece.Components.TryGet(out Seek seek) || seek.Destroys == YesNo.Yes) return;
+            foreach (int chosen in seek.Pieces.ToList())
+                if (!pieces[chosen].Components.TryGet(out Health health) || (health.Takes & seek.Kind) == 0)
+                    error("「寻路」的「指定棋子」选了" + pieces[chosen].Name + "，它不吃这类伤害，飞到了也打不动。要让它消失，就勾「直接消除」");
         }
 
         static void CheckBelt(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
@@ -205,6 +213,7 @@ namespace Match3.Content
             {
                 if (color.Matchable == YesNo.Yes) file.Error("地面层的棋子不参与匹配，「颜色」不能勾「可匹配」");
                 if (piece.Components.Has(GameComponents.All.Get<Trigger>())) file.Error("地面层的棋子点不到、也换不动，不能加「触发」");
+                if (piece.Components.Has(GameComponents.All.Get<BlastStop>())) file.Error("地面层的棋子铺在最下面，挡不住爆炸，不能加「阻挡爆炸」");
             }
 
             if (piece.Components.TryGet(out Trigger trigger))
@@ -216,10 +225,18 @@ namespace Match3.Content
                 file.Error("「爆炸」的范围 " + explosion.Area + " 没法以占 " + piece.Width + "x" + piece.Height + " 的棋子为中心，两边差一格");
             if (piece.Components.TryGet(out Seek seek) && !seek.Area.CanCenterOn(1, 1))
                 file.Error("「寻路」的伤害范围 " + seek.Area + " 没法以一格为中心，大小要是单数");
+            if (explosion.UntilEmpty == YesNo.Yes && explosion.Count != 1) file.Error("「爆炸」勾了「打到空」，「次数」就写 1：每一格本来就会一直打到没有变化为止");
+            if (explosion.Area.NeedsDirection && !piece.Components.Has(GameComponents.All.Get<PieceDirection>())) file.Error("「爆炸」的范围选了「" + explosion.Area + "」，就需要「方向-四向」");
+            if (seek.Area.NeedsDirection) file.Error("「寻路」的伤害范围不能选「" + seek.Area + "」：它是落在一格上再打的，分不出前面");
             if (piece.Components.TryGet(out Chain chain))
             {
                 if (!piece.Components.TryGet(out Health hits) || hits.KeepsHealth == YesNo.No) file.Error("「链条」挨打变的是长短，「血量」要勾「不扣血」");
                 if (chain.Kind == ChainKind.TailRetracts && !piece.Components.Has(GameComponents.All.Get<PieceDirection>())) file.Error("「链条」选了「从尾巴往回收」，就需要「方向-四向」，每一节都朝着下一节");
+            }
+            if (piece.Components.Has(GameComponents.All.Get<RollUp>()))
+            {
+                if (!piece.Components.TryGet(out Health hits) || hits.KeepsHealth == YesNo.No) file.Error("「整片收起」挨打收掉的是一整排，「血量」要勾「不扣血」");
+                if (piece.Width != 1 || piece.Height != 1) file.Error("「整片收起」只能给占 1x1 的棋子加");
             }
             if (piece.Components.TryGet(out Producer producer))
             {
@@ -232,6 +249,7 @@ namespace Match3.Content
                     if (producer.Where != ProduceWhere.Around || producer.Count > 0 || producer.SameColor == YesNo.Yes) file.Error("「产出」勾了「铺上草地」，「放在哪」就要选「周围一片」，「几个」和「和自己同色」都不要写，整片都铺");
                 }
                 if (producer.Where != ProduceWhere.Around) producer.Area = default;   // 用不到
+                if (producer.Area.NeedsDirection) file.Error("「产出」的范围不能选「" + producer.Area + "」，它是放在自己周围的");
                 if (!producer.Area.CanCenterOn(piece.Width, piece.Height)) file.Error("「产出」的范围 " + producer.Area + " 没法以占 " + piece.Width + "x" + piece.Height + " 的棋子为中心，两边差一格");
             }
             if (piece.Components.TryGet(out Becomes becomes))
