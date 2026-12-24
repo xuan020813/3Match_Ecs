@@ -146,6 +146,12 @@ namespace Match3.Client
                         agenda.Add(at, _ => Fill(e.Entity, false, PieceAct.Find));
                         last = Mathf.Max(last, at);
                         break;
+                    case EventKind.ColorSpent:
+                        agenda.Add(ReadyOf(e.Entity), _ => SpendColor(e.Entity, e.Traits.Color, e.Value));
+                        break;
+                    case EventKind.Collected:
+                        PlanCollected(e);
+                        break;
                     case EventKind.Hid:
                     case EventKind.Ran:
                         PlanHiding(events, i, end);

@@ -76,7 +76,7 @@ namespace Match3.Client
         readonly Dictionary<PieceView, int> kinds = new Dictionary<PieceView, int>();    // 画面 → 哪种棋子，包括备用的
         readonly Dictionary<int, PieceView> gone = new Dictionary<int, PieceView>();     // 已经死亡，这一轮里还要用到的实体 → 画面
         readonly Dictionary<int, int> inside = new Dictionary<int, int>();               // 壳 → 里面看得见的那一颗，都是实体编号
-        readonly Dictionary<int, (int Health, bool Full)> openings = new Dictionary<int, (int, bool)>();   // 开局就装在壳里的实体 → 几点血，里面有没有东西：露出来的事件里不写
+        readonly Dictionary<int, (int Health, bool Full, ColorCounts? Colors)> openings = new Dictionary<int, (int, bool, ColorCounts?)>();   // 开局就装在壳里的实体 → 几点血，里面有没有东西，每种颜色还剩几次：露出来的事件里不写
         readonly List<Flight> flights = new List<Flight>();
         GameState state;
         CellHolds holds;
@@ -125,6 +125,7 @@ namespace Match3.Client
             pieces.Clear();
             inside.Clear();
             openings.Clear();
+            goals.Clear();
             reveals.Clear();
             Release();
             foreach (var piece in kinds.Keys)
@@ -149,6 +150,7 @@ namespace Match3.Client
                 Appear(entity, unit.Piece, Traits.Of(state.World, entity), StateOf(entity), CenterOf(unit.Piece, unit.Cell), made: false);
                 AppearInside(entity, CenterOf(unit.Piece, unit.Cell));
             }
+            ShowGoals();
         }
 
         /// <summary>这一关会出现哪几种棋子：摆的、装在里面的、补充的、匹配生成的，和由它们组合、转换、放出、变成的。</summary>
@@ -262,7 +264,7 @@ namespace Match3.Client
         void Hurt(Entity entity, int left)
         {
             if (!pieces.TryGetValue(entity.Id, out var piece)) return;   // 这一下还没演到，它就先离场了
-            piece.PlayHurt(left);
+            piece.PlayHurt(left, Fx);
             Acted?.Invoke(piece, PieceAct.Hurt, 0f);
         }
 
@@ -280,6 +282,9 @@ namespace Match3.Client
             piece.PlayRecolored(traits);
             Acted?.Invoke(piece, PieceAct.Recolor, 0f);
         }
+
+        /// <summary>挨的那一下用掉了一次颜色。</summary>
+        void SpendColor(Entity entity, Colors color, int left) { if (pieces.TryGetValue(entity.Id, out var piece)) piece.PlayColorSpent(color, left); }
 
         /// <summary>里面藏了东西，或者空了。</summary>
         void Fill(Entity entity, bool full, PieceAct act, float seconds = 0f)
@@ -436,24 +441,27 @@ namespace Match3.Client
             AppearInside(spawned.Entity, position);
         }
 
-        /// <summary>局面里现在还有几点血，里面有没有东西。</summary>
-        (int Health, bool Full) StateOf(Entity entity)
+        /// <summary>每种颜色还剩几次；没有次数的是 null。</summary>
+        public static ColorCounts? ColorsLeft(World world, Entity entity) => world.TryGet(entity, out ColorHit hit) && hit.Limited == YesNo.Yes ? hit.Counts : (ColorCounts?)null;
+
+        /// <summary>局面里现在还有几点血，里面有没有东西，每种颜色还剩几次。</summary>
+        (int Health, bool Full, ColorCounts? Colors) StateOf(Entity entity)
         {
             state.World.TryGet(entity, out Health health);
             state.World.TryGet(entity, out Hides hides);
-            return (health.Current, hides.Has == YesNo.Yes);
+            return (health.Current, hides.Has == YesNo.Yes, ColorsLeft(state.World, entity));
         }
 
-        /// <summary>这一步里新来的，血都是满的，里面空着；开局就装在壳里的，照开局时的。</summary>
-        (int Health, bool Full) StateOf(in GameEvent spawned)
+        /// <summary>这一步里新来的，血都是满的，里面空着；颜色的次数是随机的，照这一步走完时剩的。开局就装在壳里的，照开局时的。</summary>
+        (int Health, bool Full, ColorCounts? Colors) StateOf(in GameEvent spawned)
         {
             if (openings.TryGetValue(spawned.Entity.Id, out var opening)) return opening;
             state.Config.Pieces[spawned.Piece].Components.TryGet(out Health health);
-            return (health.Max, false);
+            return (health.Max, false, state.World.IsAlive(spawned.Entity) ? ColorsLeft(state.World, spawned.Entity) : null);
         }
 
         /// <param name="made">直接出现在格子里，例如合成出来的。</param>
-        void Appear(Entity entity, int kind, Traits traits, (int Health, bool Full) now, Vector3 position, bool made)
+        void Appear(Entity entity, int kind, Traits traits, (int Health, bool Full, ColorCounts? Colors) now, Vector3 position, bool made)
         {
             var piece = spares[kind].Count > 0 ? spares[kind].Pop() : Object.Instantiate(prefabs[kind], root);
             piece.Prepare();
@@ -462,6 +470,7 @@ namespace Match3.Client
             piece.gameObject.SetActive(true);
             piece.Show(state.Config.Pieces[kind], traits, now.Health);
             piece.PlayFilled(now.Full);
+            piece.PlayColorsLeft(now.Colors);
             if (made) piece.PlayMade();
             pieces.Add(entity.Id, piece);
             kinds[piece] = kind;

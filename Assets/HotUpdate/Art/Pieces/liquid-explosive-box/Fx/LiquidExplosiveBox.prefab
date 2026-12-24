@@ -381,6 +381,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3890407487486858720}
+  - component: {fileID: 110152859329660434}
+  - component: {fileID: 1140869636457454521}
+  - component: {fileID: 8292429927155093363}
   m_Layer: 0
   m_Name: ExplosiveBoxSlot6
   m_TagString: Untagged
@@ -404,6 +407,64 @@ Transform:
   - {fileID: 5389134330445914999}
   m_Father: {fileID: 3918051547015051638}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &110152859329660434
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1022977584001928644}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1140869636457454521
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1022977584001928644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 9f8a7f97a21088748ab592127de50522, type: 2}
+--- !u!114 &8292429927155093363
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1022977584001928644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 208633545639911229}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: 19c68059d7edbe946b332d389d9907e6, type: 3}
+    - {fileID: 21300000, guid: 5891475fb8c1cc345966fd09ccfcc2d9, type: 3}
+    - {fileID: 21300000, guid: 0f277d1f882ae6b4097200cad69310ab, type: 3}
+    - {fileID: 21300000, guid: 56e3d4d54b45c86499c60c1a1be240df, type: 3}
+    - {fileID: 21300000, guid: 9dd144b9f37f69a4289c304729dff204, type: 3}
+    - {fileID: 21300000, guid: 099698b80900a324e82eed2a92608ef1, type: 3}
+  full: {fileID: 7400000, guid: 9f8a7f97a21088748ab592127de50522, type: 2}
+  spent: {fileID: 7400000, guid: 033230ac9add4704399b40c0d4012607, type: 2}
 --- !u!1 &1043864104613011973
 GameObject:
   m_ObjectHideFlags: 0
@@ -551,7 +612,7 @@ SpriteRenderer:
   m_SortingLayer: 13
   m_SortingOrder: 5
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 66e8f846f2ed4234cb13469e5da3d706, type: 3}
+  m_Sprite: {fileID: 21300000, guid: ae2327a4a2a4dcf4a90c67d76476b75e, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -1281,6 +1342,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1846642998997454746}
+  - component: {fileID: 4819228985306976844}
+  - component: {fileID: 5059536206503855293}
+  - component: {fileID: 4932297683053616940}
   m_Layer: 0
   m_Name: ExplosiveBoxSlot7
   m_TagString: Untagged
@@ -1304,6 +1368,64 @@ Transform:
   - {fileID: 3731208584105900805}
   m_Father: {fileID: 3918051547015051638}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &4819228985306976844
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2131896601991153453}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &5059536206503855293
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2131896601991153453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 3cc0a5a76bfcb7647a5ed94d742b7821, type: 2}
+--- !u!114 &4932297683053616940
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2131896601991153453}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 8872705811557716427}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: dcc3e3e78abb1d94eadac4723835a836, type: 3}
+    - {fileID: 21300000, guid: ae2327a4a2a4dcf4a90c67d76476b75e, type: 3}
+    - {fileID: 21300000, guid: 66e8f846f2ed4234cb13469e5da3d706, type: 3}
+    - {fileID: 21300000, guid: 3aaa59b5aefff034caef14aae98f11f2, type: 3}
+    - {fileID: 21300000, guid: 33eb065b6e7272b44a06744cffcfb87f, type: 3}
+    - {fileID: 21300000, guid: e351df8a932040643b505fb93d5d8b46, type: 3}
+  full: {fileID: 7400000, guid: 3cc0a5a76bfcb7647a5ed94d742b7821, type: 2}
+  spent: {fileID: 7400000, guid: da6dbe60d95987e4caf0e5fc78869b4c, type: 2}
 --- !u!1 &2191586923061250647
 GameObject:
   m_ObjectHideFlags: 0
@@ -1487,7 +1609,7 @@ SpriteRenderer:
   m_SortingLayer: 13
   m_SortingOrder: 5
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 66e8f846f2ed4234cb13469e5da3d706, type: 3}
+  m_Sprite: {fileID: 21300000, guid: dcc3e3e78abb1d94eadac4723835a836, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -1541,6 +1663,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1531560497161013407}
+  - component: {fileID: 6870623820272467780}
+  - component: {fileID: 5746291670025022065}
+  - component: {fileID: 3653478783449554389}
   m_Layer: 0
   m_Name: ExplosiveBoxSlot5
   m_TagString: Untagged
@@ -1564,6 +1689,64 @@ Transform:
   - {fileID: 7898761962692246898}
   m_Father: {fileID: 3918051547015051638}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &6870623820272467780
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2700965365253892011}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &5746291670025022065
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2700965365253892011}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 3cc0a5a76bfcb7647a5ed94d742b7821, type: 2}
+--- !u!114 &3653478783449554389
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2700965365253892011}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 6322890294525389856}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: dcc3e3e78abb1d94eadac4723835a836, type: 3}
+    - {fileID: 21300000, guid: ae2327a4a2a4dcf4a90c67d76476b75e, type: 3}
+    - {fileID: 21300000, guid: 66e8f846f2ed4234cb13469e5da3d706, type: 3}
+    - {fileID: 21300000, guid: 3aaa59b5aefff034caef14aae98f11f2, type: 3}
+    - {fileID: 21300000, guid: 33eb065b6e7272b44a06744cffcfb87f, type: 3}
+    - {fileID: 21300000, guid: e351df8a932040643b505fb93d5d8b46, type: 3}
+  full: {fileID: 7400000, guid: 3cc0a5a76bfcb7647a5ed94d742b7821, type: 2}
+  spent: {fileID: 7400000, guid: da6dbe60d95987e4caf0e5fc78869b4c, type: 2}
 --- !u!1 &2751684768342483453
 GameObject:
   m_ObjectHideFlags: 0
@@ -1918,7 +2101,7 @@ SpriteRenderer:
   m_SortingLayer: 13
   m_SortingOrder: 2
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 56e3d4d54b45c86499c60c1a1be240df, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 19c68059d7edbe946b332d389d9907e6, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -12396,7 +12579,7 @@ SpriteRenderer:
   m_SortingLayer: 13
   m_SortingOrder: 5
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 66e8f846f2ed4234cb13469e5da3d706, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 3aaa59b5aefff034caef14aae98f11f2, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -12520,7 +12703,7 @@ SpriteRenderer:
   m_SortingLayer: 13
   m_SortingOrder: 2
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 56e3d4d54b45c86499c60c1a1be240df, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5891475fb8c1cc345966fd09ccfcc2d9, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -13134,6 +13317,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1014794089133816882}
+  - component: {fileID: 1464965576224349734}
+  - component: {fileID: 2612322132809048972}
+  - component: {fileID: 3228550517769355270}
   m_Layer: 0
   m_Name: ExplosiveBoxSlot1
   m_TagString: Untagged
@@ -13157,6 +13343,64 @@ Transform:
   - {fileID: 8182317125941158273}
   m_Father: {fileID: 3918051547015051638}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &1464965576224349734
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6114245243391528516}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &2612322132809048972
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6114245243391528516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 3cc0a5a76bfcb7647a5ed94d742b7821, type: 2}
+--- !u!114 &3228550517769355270
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6114245243391528516}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 6436533976321674010}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: dcc3e3e78abb1d94eadac4723835a836, type: 3}
+    - {fileID: 21300000, guid: ae2327a4a2a4dcf4a90c67d76476b75e, type: 3}
+    - {fileID: 21300000, guid: 66e8f846f2ed4234cb13469e5da3d706, type: 3}
+    - {fileID: 21300000, guid: 3aaa59b5aefff034caef14aae98f11f2, type: 3}
+    - {fileID: 21300000, guid: 33eb065b6e7272b44a06744cffcfb87f, type: 3}
+    - {fileID: 21300000, guid: e351df8a932040643b505fb93d5d8b46, type: 3}
+  full: {fileID: 7400000, guid: 3cc0a5a76bfcb7647a5ed94d742b7821, type: 2}
+  spent: {fileID: 7400000, guid: da6dbe60d95987e4caf0e5fc78869b4c, type: 2}
 --- !u!1 &6123589234997823945
 GameObject:
   m_ObjectHideFlags: 0
@@ -13416,6 +13660,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1253110455758784223}
+  - component: {fileID: 7278222144805828726}
+  - component: {fileID: 5557821875513807847}
+  - component: {fileID: 8685583176965353294}
   m_Layer: 0
   m_Name: ExplosiveBoxSlot3
   m_TagString: Untagged
@@ -13439,6 +13686,64 @@ Transform:
   - {fileID: 6516800002473749438}
   m_Father: {fileID: 3918051547015051638}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &7278222144805828726
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6369006892034264359}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &5557821875513807847
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6369006892034264359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 3cc0a5a76bfcb7647a5ed94d742b7821, type: 2}
+--- !u!114 &8685583176965353294
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6369006892034264359}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 4673748625889095623}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: dcc3e3e78abb1d94eadac4723835a836, type: 3}
+    - {fileID: 21300000, guid: ae2327a4a2a4dcf4a90c67d76476b75e, type: 3}
+    - {fileID: 21300000, guid: 66e8f846f2ed4234cb13469e5da3d706, type: 3}
+    - {fileID: 21300000, guid: 3aaa59b5aefff034caef14aae98f11f2, type: 3}
+    - {fileID: 21300000, guid: 33eb065b6e7272b44a06744cffcfb87f, type: 3}
+    - {fileID: 21300000, guid: e351df8a932040643b505fb93d5d8b46, type: 3}
+  full: {fileID: 7400000, guid: 3cc0a5a76bfcb7647a5ed94d742b7821, type: 2}
+  spent: {fileID: 7400000, guid: da6dbe60d95987e4caf0e5fc78869b4c, type: 2}
 --- !u!1 &6390477041026047933
 GameObject:
   m_ObjectHideFlags: 0
@@ -13552,7 +13857,7 @@ SpriteRenderer:
   m_SortingLayer: 13
   m_SortingOrder: 2
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 56e3d4d54b45c86499c60c1a1be240df, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 0f277d1f882ae6b4097200cad69310ab, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -13571,6 +13876,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7002792366769883775}
+  - component: {fileID: 8983420259809151518}
+  - component: {fileID: 1529595393424001544}
+  - component: {fileID: 6610891483868107668}
   m_Layer: 0
   m_Name: ExplosiveBoxSlot0
   m_TagString: Untagged
@@ -13594,6 +13902,64 @@ Transform:
   - {fileID: 7229691449145919303}
   m_Father: {fileID: 3918051547015051638}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &8983420259809151518
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6500604120995259642}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1529595393424001544
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6500604120995259642}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 9f8a7f97a21088748ab592127de50522, type: 2}
+--- !u!114 &6610891483868107668
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6500604120995259642}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 4303166937132375898}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: 19c68059d7edbe946b332d389d9907e6, type: 3}
+    - {fileID: 21300000, guid: 5891475fb8c1cc345966fd09ccfcc2d9, type: 3}
+    - {fileID: 21300000, guid: 0f277d1f882ae6b4097200cad69310ab, type: 3}
+    - {fileID: 21300000, guid: 56e3d4d54b45c86499c60c1a1be240df, type: 3}
+    - {fileID: 21300000, guid: 9dd144b9f37f69a4289c304729dff204, type: 3}
+    - {fileID: 21300000, guid: 099698b80900a324e82eed2a92608ef1, type: 3}
+  full: {fileID: 7400000, guid: 9f8a7f97a21088748ab592127de50522, type: 2}
+  spent: {fileID: 7400000, guid: 033230ac9add4704399b40c0d4012607, type: 2}
 --- !u!1 &6666710843513191019
 GameObject:
   m_ObjectHideFlags: 0
@@ -19084,6 +19450,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 8988214611508518144}
+  - component: {fileID: 4449810459468629566}
+  - component: {fileID: 3894641994865471861}
+  - component: {fileID: 5585633674788705347}
   m_Layer: 0
   m_Name: ExplosiveBoxSlot2
   m_TagString: Untagged
@@ -19107,6 +19476,64 @@ Transform:
   - {fileID: 7627817926393983110}
   m_Father: {fileID: 3918051547015051638}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &4449810459468629566
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7766944472302656056}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &3894641994865471861
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7766944472302656056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 9f8a7f97a21088748ab592127de50522, type: 2}
+--- !u!114 &5585633674788705347
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7766944472302656056}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 7797710593407458080}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: 19c68059d7edbe946b332d389d9907e6, type: 3}
+    - {fileID: 21300000, guid: 5891475fb8c1cc345966fd09ccfcc2d9, type: 3}
+    - {fileID: 21300000, guid: 0f277d1f882ae6b4097200cad69310ab, type: 3}
+    - {fileID: 21300000, guid: 56e3d4d54b45c86499c60c1a1be240df, type: 3}
+    - {fileID: 21300000, guid: 9dd144b9f37f69a4289c304729dff204, type: 3}
+    - {fileID: 21300000, guid: 099698b80900a324e82eed2a92608ef1, type: 3}
+  full: {fileID: 7400000, guid: 9f8a7f97a21088748ab592127de50522, type: 2}
+  spent: {fileID: 7400000, guid: 033230ac9add4704399b40c0d4012607, type: 2}
 --- !u!1 &7907129159263366675
 GameObject:
   m_ObjectHideFlags: 0
@@ -24134,6 +24561,9 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 24244321230824360}
+  - component: {fileID: 6704215799886525074}
+  - component: {fileID: 5938509723688897725}
+  - component: {fileID: 4894737865591056490}
   m_Layer: 0
   m_Name: ExplosiveBoxSlot4
   m_TagString: Untagged
@@ -24157,6 +24587,64 @@ Transform:
   - {fileID: 2357807939202202105}
   m_Father: {fileID: 3918051547015051638}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &6704215799886525074
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8471638112453182360}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &5938509723688897725
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8471638112453182360}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 9f8a7f97a21088748ab592127de50522, type: 2}
+--- !u!114 &4894737865591056490
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8471638112453182360}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 353635801664179449}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: 19c68059d7edbe946b332d389d9907e6, type: 3}
+    - {fileID: 21300000, guid: 5891475fb8c1cc345966fd09ccfcc2d9, type: 3}
+    - {fileID: 21300000, guid: 0f277d1f882ae6b4097200cad69310ab, type: 3}
+    - {fileID: 21300000, guid: 56e3d4d54b45c86499c60c1a1be240df, type: 3}
+    - {fileID: 21300000, guid: 9dd144b9f37f69a4289c304729dff204, type: 3}
+    - {fileID: 21300000, guid: 099698b80900a324e82eed2a92608ef1, type: 3}
+  full: {fileID: 7400000, guid: 9f8a7f97a21088748ab592127de50522, type: 2}
+  spent: {fileID: 7400000, guid: 033230ac9add4704399b40c0d4012607, type: 2}
 --- !u!1 &8536854799148598838
 GameObject:
   m_ObjectHideFlags: 0

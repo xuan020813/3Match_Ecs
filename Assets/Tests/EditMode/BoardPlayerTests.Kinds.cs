@@ -138,7 +138,7 @@ namespace Match3.Tests.EditMode
             Show(Directions.Up);
             book.View.PlayFilled(true);
             Assert.AreEqual(2, book.Shown);
-            book.View.PlayHurt(1);
+            book.View.PlayHurt(1, player.Fx);
             Assert.AreEqual(2, book.Shown, "挨打不影响");
             book.View.PlayFilled(false);
             Assert.AreEqual(0, book.Shown);
@@ -157,7 +157,7 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(0, book.Shown);
             foreach (var (left, expected) in new[] { (2, 1), (1, 2), (0, 3) })
             {
-                book.View.PlayHurt(left);
+                book.View.PlayHurt(left, player.Fx);
                 Assert.AreEqual(expected, book.Shown, "剩 " + left);
             }
             book.View.Show(pieces[KindOf("wheat")], default);
@@ -165,7 +165,7 @@ namespace Match3.Tests.EditMode
 
             book = new LookBook(this, ("health", 1));
             book.View.Show(target, default, 3);
-            book.View.PlayHurt(0);
+            book.View.PlayHurt(0, player.Fx);
             Assert.AreEqual(1, book.Shown);
         }
 

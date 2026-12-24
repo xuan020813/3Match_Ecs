@@ -314,11 +314,11 @@ namespace Match3.Tests.EditMode
                 view.Prepare();
                 view.Show(piece.ToDef(), Colors.Blue, 5);
                 var seen = new List<string> { view.Look.Shown.name };
-                for (int left = 4; left > 0; left--) { view.PlayHurt(left); seen.Add(view.Look.Shown.name); }
+                for (int left = 4; left > 0; left--) { view.PlayHurt(left, null); seen.Add(view.Look.Shown.name); }
                 CollectionAssert.AreEqual(new[] { "full", "full", "three", "three", "one" }, seen);
                 view.Show(piece.ToDef(), Colors.Red, 5);
                 Assert.AreEqual("red", view.Look.Shown.name);
-                view.PlayHurt(1);
+                view.PlayHurt(1, null);
                 Assert.AreEqual("red-one", view.Look.Shown.name);
                 view.PlayRecolored(Colors.Blue);
                 Assert.AreEqual("one", view.Look.Shown.name, "换了色，还是那么多血");

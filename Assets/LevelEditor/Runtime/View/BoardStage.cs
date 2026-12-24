@@ -56,7 +56,8 @@ namespace Match3.LevelEditor
         {
             Restore();
             var level = draft.ToDef();
-            var anyColor = new HashSet<(int, int)>(level.Placements.Where(one => IsRandom(files.Pieces[one.Piece], typeof(Colors), one.Openings)).Select(one => (one.Piece, one.Cell)));
+            HashSet<(int, int)> Undecided(Type type) => new HashSet<(int, int)>(level.Placements.Where(one => IsRandom(files.Pieces[one.Piece], type, one.Openings)).Select(one => (one.Piece, one.Cell)));
+            HashSet<(int, int)> anyColor = Undecided(typeof(Colors)), anyCounts = Undecided(typeof(ColorCounts));
             level.Placements = level.Placements.Select(one => Settled(files, one)).ToArray();
             level.ExitCells = level.BirthCells = level.WaterCells = Array.Empty<int>();   // 标记换成格子的底色，不画游戏里的草地和箭头
             level.Groups = level.Groups.Where(group => group.Collects.Count > 0).ToArray();
@@ -76,6 +77,7 @@ namespace Match3.LevelEditor
                 if (!board.TryGetView(entity, out var view)) continue;
                 bool inside = !unit.OnBoard;   // 装在壳里，透过壳看得见的
                 if (inside ? state.World.TryGet(entity, out PieceColor color) && color.Value == Colors.None : anyColor.Contains((unit.Piece, unit.Cell))) ShowRandomColor(view);
+                if (!inside && anyCounts.Contains((unit.Piece, unit.Cell))) view.PlayColorsLeft(null);
                 if (!layers.Visible(piece)) { Hide(view.gameObject); continue; }
                 if (layers.Focus != null && layers.InFocus(piece)) Raise(view.gameObject, 1 + (piece.Layer - Layer.Ground) * 2 - (inside ? 1 : 0));   // 一起置顶的，还是上面的盖着下面的
             }
@@ -116,8 +118,13 @@ namespace Match3.LevelEditor
         /// <param name="order">大于 0，才在灰纱上面。</param>
         void Raise(GameObject one, int order)
         {
+            foreach (var own in one.GetComponentsInChildren<SortingGroup>().Where(group => group.sortAtRoot)) Raise(own, true, order + 1);   // 挂在它上面的牌子，画在这一层全部棋子上面
             bool had = one.TryGetComponent(out SortingGroup group);
-            if (!had) group = one.AddComponent<SortingGroup>();
+            Raise(had ? group : one.AddComponent<SortingGroup>(), had, order);
+        }
+
+        void Raise(SortingGroup group, bool had, int order)
+        {
             raised.Add((group, group.sortingLayerID, group.sortingOrder, had && group.enabled));
             group.sortingLayerID = topLayer;
             group.sortingOrder = order;
@@ -160,6 +167,7 @@ namespace Match3.LevelEditor
             var state = Alone(files, piece, settings);
             state.World.TryGet(state.World.At(0), out Health health);
             view.Show(piece, Traits.Of(state.World, state.World.At(0)), health.Current);
+            view.PlayColorsLeft(IsRandom(piece, typeof(ColorCounts), settings) ? null : BoardPlayer.ColorsLeft(state.World, state.World.At(0)));
             if (IsRandom(piece, typeof(Colors), settings)) ShowRandomColor(view);
         }
 

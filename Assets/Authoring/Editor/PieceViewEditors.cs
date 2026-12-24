@@ -93,6 +93,15 @@ namespace Match3.Authoring.Editor
     [CustomEditor(typeof(PieceLook))]
     public sealed class PieceLookEditor : PieceViewPartEditor { }
 
+    [CustomEditor(typeof(ColorSlot))]
+    public sealed class ColorSlotEditor : PieceViewPartEditor { }
+
+    [CustomEditor(typeof(GoalTag))]
+    public sealed class GoalTagEditor : PieceViewPartEditor { }
+
+    [CustomEditor(typeof(SpriteNumber))]
+    public sealed class SpriteNumberEditor : PieceViewPartEditor { }
+
     /// <summary>名字下面，每种颜色一格，一行两格。</summary>
     [CustomPropertyDrawer(typeof(ByColor<>))]
     sealed class ByColorDrawer : PropertyDrawer
@@ -152,6 +161,22 @@ namespace Match3.Authoring.Editor
             var row = new Rect(position.x + Name, position.y, position.width - Name, position.height);
             Rows.Field(Rows.Part(row, 0, 2), "横", LetterWidth, property.FindPropertyRelative("horizontal"), optional);
             Rows.Field(Rows.Part(row, 1, 2), "竖", LetterWidth, property.FindPropertyRelative("vertical"), optional);
+        }
+    }
+
+    /// <summary>一行：剩几点血，特效，偏多少。</summary>
+    [CustomPropertyDrawer(typeof(HurtView.Row))]
+    sealed class HurtRowDrawer : PropertyDrawer
+    {
+        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            const float Left = 52f, Offset = 108f, Gap = 6f;
+            var offset = property.FindPropertyRelative("offset");
+            Rows.Field(new Rect(position.x, position.y, Left, position.height), "剩", 18f, property.FindPropertyRelative("left"));
+            Slot.Field(new Rect(position.x + Left + Gap, position.y, position.width - Left - Offset - Gap * 2f, position.height), GUIContent.none, property.FindPropertyRelative("fx"));
+            var place = new Rect(position.xMax - Offset, position.y, Offset, position.height);
+            Rows.Field(Rows.Part(place, 0, 2), "右", 18f, offset.FindPropertyRelative("x"));
+            Rows.Field(Rows.Part(place, 1, 2), "上", 18f, offset.FindPropertyRelative("y"));
         }
     }
 

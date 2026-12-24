@@ -10,6 +10,9 @@ GameObject:
   m_Component:
   - component: {fileID: 11883132347886126}
   - component: {fileID: 4274900462128079735}
+  - component: {fileID: 4617566344958443751}
+  - component: {fileID: 3275616069668962289}
+  - component: {fileID: 4215146672795291904}
   m_Layer: 0
   m_Name: mushroom3
   m_TagString: Untagged
@@ -91,6 +94,64 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!95 &4617566344958443751
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 589196084690546823}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &3275616069668962289
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 589196084690546823}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 95a0fa9aa2a6e7e4c916975be216e4e6, type: 2}
+--- !u!114 &4215146672795291904
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 589196084690546823}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 4274900462128079735}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: d1cb4d7ad2c859b4e86a2cb5ba17ace1, type: 3}
+    - {fileID: 21300000, guid: 0c7b653710c69f74b973ef25dba40314, type: 3}
+    - {fileID: 21300000, guid: e26ae3864b1247f448eff3cbaf7b6c16, type: 3}
+    - {fileID: 21300000, guid: 14c63ccf857bb904ebd7ed456dc6929f, type: 3}
+    - {fileID: 21300000, guid: 347f8fb0e1a70c245978712d8f2c5006, type: 3}
+    - {fileID: 21300000, guid: 3e393a5bd80173e499696a5d403adc7e, type: 3}
+  full: {fileID: 7400000, guid: 95a0fa9aa2a6e7e4c916975be216e4e6, type: 2}
+  spent: {fileID: 7400000, guid: a1b5968d9f80f314a9c90ec83cf90eaf, type: 2}
 --- !u!1 &2525410351741651033
 GameObject:
   m_ObjectHideFlags: 0
@@ -101,6 +162,9 @@ GameObject:
   m_Component:
   - component: {fileID: 562126084596994018}
   - component: {fileID: 6077428462868738863}
+  - component: {fileID: 40133699493046123}
+  - component: {fileID: 566141017949126909}
+  - component: {fileID: 8030898243042999453}
   m_Layer: 0
   m_Name: mushroom1
   m_TagString: Untagged
@@ -182,6 +246,64 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!95 &40133699493046123
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2525410351741651033}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &566141017949126909
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2525410351741651033}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 95a0fa9aa2a6e7e4c916975be216e4e6, type: 2}
+--- !u!114 &8030898243042999453
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2525410351741651033}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 6077428462868738863}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: d1cb4d7ad2c859b4e86a2cb5ba17ace1, type: 3}
+    - {fileID: 21300000, guid: 0c7b653710c69f74b973ef25dba40314, type: 3}
+    - {fileID: 21300000, guid: e26ae3864b1247f448eff3cbaf7b6c16, type: 3}
+    - {fileID: 21300000, guid: 14c63ccf857bb904ebd7ed456dc6929f, type: 3}
+    - {fileID: 21300000, guid: 347f8fb0e1a70c245978712d8f2c5006, type: 3}
+    - {fileID: 21300000, guid: 3e393a5bd80173e499696a5d403adc7e, type: 3}
+  full: {fileID: 7400000, guid: 95a0fa9aa2a6e7e4c916975be216e4e6, type: 2}
+  spent: {fileID: 7400000, guid: a1b5968d9f80f314a9c90ec83cf90eaf, type: 2}
 --- !u!1 &2970273026174000658
 GameObject:
   m_ObjectHideFlags: 0
@@ -283,6 +405,9 @@ GameObject:
   m_Component:
   - component: {fileID: 5140014436420323051}
   - component: {fileID: 1632173469282488201}
+  - component: {fileID: 6257411928239263217}
+  - component: {fileID: 3432514404719569623}
+  - component: {fileID: 6041886097559083307}
   m_Layer: 0
   m_Name: mushroom2
   m_TagString: Untagged
@@ -364,6 +489,64 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!95 &6257411928239263217
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3032173499936073348}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &3432514404719569623
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3032173499936073348}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 95a0fa9aa2a6e7e4c916975be216e4e6, type: 2}
+--- !u!114 &6041886097559083307
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3032173499936073348}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 1632173469282488201}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: d1cb4d7ad2c859b4e86a2cb5ba17ace1, type: 3}
+    - {fileID: 21300000, guid: 0c7b653710c69f74b973ef25dba40314, type: 3}
+    - {fileID: 21300000, guid: e26ae3864b1247f448eff3cbaf7b6c16, type: 3}
+    - {fileID: 21300000, guid: 14c63ccf857bb904ebd7ed456dc6929f, type: 3}
+    - {fileID: 21300000, guid: 347f8fb0e1a70c245978712d8f2c5006, type: 3}
+    - {fileID: 21300000, guid: 3e393a5bd80173e499696a5d403adc7e, type: 3}
+  full: {fileID: 7400000, guid: 95a0fa9aa2a6e7e4c916975be216e4e6, type: 2}
+  spent: {fileID: 7400000, guid: a1b5968d9f80f314a9c90ec83cf90eaf, type: 2}
 --- !u!1 &5379695473010528441
 GameObject:
   m_ObjectHideFlags: 0
@@ -410,6 +593,9 @@ GameObject:
   m_Component:
   - component: {fileID: 6715862699888234177}
   - component: {fileID: 4103396149168652377}
+  - component: {fileID: 7731300719695475173}
+  - component: {fileID: 1926358551277429923}
+  - component: {fileID: 6151251052449338858}
   m_Layer: 0
   m_Name: mushroom4
   m_TagString: Untagged
@@ -491,3 +677,61 @@ SpriteRenderer:
   m_SpriteTileMode: 0
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
+--- !u!95 &7731300719695475173
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8541832214524641409}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &1926358551277429923
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8541832214524641409}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 95a0fa9aa2a6e7e4c916975be216e4e6, type: 2}
+--- !u!114 &6151251052449338858
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8541832214524641409}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 102dc874cdb630d409895d4d90cb8794, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorSlot
+  picture: {fileID: 4103396149168652377}
+  pictures:
+    items:
+    - {fileID: 21300000, guid: d1cb4d7ad2c859b4e86a2cb5ba17ace1, type: 3}
+    - {fileID: 21300000, guid: 0c7b653710c69f74b973ef25dba40314, type: 3}
+    - {fileID: 21300000, guid: e26ae3864b1247f448eff3cbaf7b6c16, type: 3}
+    - {fileID: 21300000, guid: 14c63ccf857bb904ebd7ed456dc6929f, type: 3}
+    - {fileID: 21300000, guid: 347f8fb0e1a70c245978712d8f2c5006, type: 3}
+    - {fileID: 21300000, guid: 3e393a5bd80173e499696a5d403adc7e, type: 3}
+  full: {fileID: 7400000, guid: 95a0fa9aa2a6e7e4c916975be216e4e6, type: 2}
+  spent: {fileID: 7400000, guid: a1b5968d9f80f314a9c90ec83cf90eaf, type: 2}

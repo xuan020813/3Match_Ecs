@@ -119,6 +119,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7600697664182044701}
+    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: -26499798234349278}
   m_SourcePrefab: {fileID: 100100000, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
 --- !u!1 &4258079982419174798 stripped
 GameObject:
@@ -146,4 +149,18 @@ MonoBehaviour:
     - {fileID: 8235595275794497545, guid: 55ffcc4bacaa43d48bf72b29465800bb, type: 3}
     - {fileID: 1716192249233173138, guid: 63742361a2f555344ae20c4632dbc779, type: 3}
     - {fileID: 3966320236554713207, guid: e3e3876f85f74c44a8a37fbcbb64dac3, type: 3}
+  speed: 1
+--- !u!114 &-26499798234349278
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4258079982419174798}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64a192577457ac249bc79e9113322068, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.HurtView
+  rows: []
   speed: 1

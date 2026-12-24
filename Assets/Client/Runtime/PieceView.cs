@@ -78,7 +78,7 @@ namespace Match3.Client
         public void PlayDrop() { foreach (var part in acting) part.OnDrop(); }
         public void PlayLand() { foreach (var part in acting) part.OnLand(); }
         /// <param name="left">还剩几点血。是 0 的，打空了还留着。</param>
-        public void PlayHurt(int left) { foreach (var part in acting) part.OnHurt(left); }
+        public void PlayHurt(int left, FxPool fx) { foreach (var part in acting) part.OnHurt(left, fx); }
         /// <param name="health">回完以后有几点血。</param>
         public void PlayHealed(int health) { foreach (var part in acting) part.OnHealed(health); }
         /// <param name="traits">换完以后的颜色和方向。</param>
@@ -86,6 +86,16 @@ namespace Match3.Client
 
         /// <param name="full">里面藏着东西。</param>
         public void PlayFilled(bool full) { foreach (var part in acting) part.OnFilled(full); }
+
+        /// <param name="left">每种颜色还剩几次；null 是没有次数，或者还没定。</param>
+        public void PlayColorsLeft(ColorCounts? left) { foreach (var part in acting) part.OnColorsLeft(left); }
+        /// <param name="left">这种颜色还剩几次。</param>
+        public void PlayColorSpent(Colors color, int left) { foreach (var part in acting) part.OnColorSpent(color, left); }
+
+        /// <param name="left">每一条还差几个。</param>
+        /// <param name="place">牌子挂在哪里；null 是挂在同一片的别的棋子上。</param>
+        public void PlayGoal(IReadOnlyList<Collect> collects, IReadOnlyList<int> left, GoalPlace? place) { foreach (var part in acting) part.OnGoal(collects, left, place); }
+        public void PlayCollected(int line, int left, FxPool fx) { foreach (var part in acting) part.OnCollected(line, left, fx); }
 
         /// <summary>死亡之前要先演多久，没有要演的就是 0。还没有上场的，问它的预制体。</summary>
         public float SecondsBeforeDying(FxPool fx, PieceDef piece)

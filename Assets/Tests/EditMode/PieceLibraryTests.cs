@@ -165,7 +165,7 @@ namespace Match3.Tests.EditMode
             Assert.AreSame(prefab, PiecePrefab.Create(Id, piece), "已经有了就用原来的");
 
             piece.Add(GameComponents.All.Get<Explosion>());
-            CollectionAssert.AreEqual(new[] { typeof(ExplosionView) }, PiecePrefab.MissingParts(piece, prefab));
+            CollectionAssert.AreEquivalent(new[] { typeof(HurtView), typeof(ExplosionView) }, PiecePrefab.MissingParts(piece, prefab), "爆炸要有血量，一起加上了");
             PiecePrefab.Sync(piece, undoable: false);
             CollectionAssert.IsEmpty(PiecePrefab.MissingParts(piece, AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(PiecePrefab.PathOf(Id))));
         }

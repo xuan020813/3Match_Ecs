@@ -57,6 +57,7 @@ namespace Match3.Client
         Traits traits;
         int health;
         bool full;
+        List<Colors> colors;   // 本体里每一格是什么颜色，用掉了就没有颜色；null 是不知道
 
         /// <summary>现在用的是哪个外观预制体，没有就是 null。</summary>
         public PieceLook Shown { get; private set; }
@@ -64,14 +65,38 @@ namespace Match3.Client
         public override void OnShow(PieceDef piece, Traits newTraits, int newHealth)
         {
             (traits, health, full) = (newTraits, piece.Components.TryGet(out Health _) ? newHealth : int.MaxValue, false);   // 没有血量的，不算「剩 0 点」
+            colors = null;
             Use(Pick());
             if (now != null) now.Rest();
         }
 
-        public override void OnHurt(int left) => Change(traits, left, full);
+        /// <summary>先换成这么多血的样子，再从它演挨打，演完就停在它平常的样子。</summary>
+        public override void OnHurt(int left, FxPool fx)
+        {
+            Change(traits, left, full);
+            if (now != null) now.Hurt();
+        }
+
         public override void OnHealed(int newHealth) => Change(traits, newHealth, full);
         public override void OnRecolored(Traits newTraits) => Change(newTraits, health, full);
         public override void OnFilled(bool newFull) => Change(traits, health, newFull);
+
+        /// <summary>同一种颜色的挨着排。</summary>
+        public override void OnColorsLeft(ColorCounts? left)
+        {
+            colors = left == null ? null : Labels.Of(typeof(Colors)).SelectMany(color => Enumerable.Repeat((Colors)color.Value, left.Value[(Colors)color.Value])).ToList();
+            if (now != null) now.Paint(colors);
+        }
+
+        public override void OnColorSpent(Colors color, int left)
+        {
+            for (int over = colors == null ? 0 : colors.Count(one => one == color) - left; over > 0; over--)
+            {
+                int slot = colors.IndexOf(color);
+                colors[slot] = Colors.None;
+                if (now != null) now.Spend(slot);
+            }
+        }
 
         /// <summary>要用的还是同一个，就不打断它正在播的。</summary>
         void Change(Traits newTraits, int newHealth, bool newFull)
@@ -105,6 +130,7 @@ namespace Match3.Client
             if (look == null) return;
             if (!made.TryGetValue(look, out now)) made.Add(look, now = Instantiate(look, View.Gem, false));
             now.gameObject.SetActive(true);
+            now.Paint(colors);
         }
 
 #if UNITY_EDITOR

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using Match3.Game;
@@ -17,6 +18,16 @@ namespace Match3.Client
     /// <summary>这一格不填也行，只给编辑器显示。</summary>
     [AttributeUsage(AttributeTargets.Field)]
     public sealed class CanBeEmptyAttribute : Attribute { }
+
+    /// <summary>一组棋子里连在一起的一片，还差几个的牌子挂在哪里。</summary>
+    public readonly struct GoalPlace
+    {
+        public GoalPlace(Vector3 center, int height) { Center = center; Height = height; }
+        /// <summary>这一片的正中，从挂牌子的那一颗量起。</summary>
+        public readonly Vector3 Center;
+        /// <summary>这一片有几格高。</summary>
+        public readonly int Height;
+    }
 
     /// <summary>
     /// 棋子画面里的一件事，和 <see cref="PieceView"/> 挂在同一个物体上，一种只挂一个。棋盘播到哪个时刻就调用哪个方法，只重写用得到的。
@@ -58,7 +69,7 @@ namespace Match3.Client
         public virtual void OnLand() { }
         /// <summary>挨了一下，没有死。</summary>
         /// <param name="left">还剩几点血。是 0 的，打空了还留着。</param>
-        public virtual void OnHurt(int left) { }
+        public virtual void OnHurt(int left, FxPool fx) { }
         /// <param name="health">回完以后有几点血。</param>
         public virtual void OnHealed(int health) { }
         /// <summary>还是这种棋子，换了一种颜色。</summary>
@@ -66,6 +77,17 @@ namespace Match3.Client
         public virtual void OnRecolored(Traits traits) { }
         /// <summary>里面藏着东西，或者空了。上场时紧跟在 <see cref="OnShow"/> 后面也说一次，没有说就是空的。</summary>
         public virtual void OnFilled(bool full) { }
+        /// <summary>每种颜色还剩几次。在 <see cref="OnShow"/> 之后说一次，没有说就是不知道。</summary>
+        /// <param name="left">null 是没有次数，或者还没定。</param>
+        public virtual void OnColorsLeft(ColorCounts? left) { }
+        /// <summary>挨的这一下用掉了一次颜色，这种颜色还剩 <paramref name="left"/> 次。紧跟在 <see cref="OnHurt"/> 后面，打死的那一下也有。</summary>
+        public virtual void OnColorSpent(Colors color, int left) { }
+        /// <summary>它这一组要收集什么。开局时说一次，在 <see cref="OnShow"/> 之后；没有说就是没有要求。</summary>
+        /// <param name="left">每一条还差几个。</param>
+        /// <param name="place">牌子挂在哪里；null 是挂在同一片的别的棋子上。</param>
+        public virtual void OnGoal(IReadOnlyList<Collect> collects, IReadOnlyList<int> left, GoalPlace? place) { }
+        /// <summary>它这一组收集到了，第 <paramref name="line"/> 条还差 <paramref name="left"/> 个。</summary>
+        public virtual void OnCollected(int line, int left, FxPool fx) { }
         /// <summary>死亡之前要先演一段的，演多久，演完才算死亡；没有就是 0。在预制体上也会问，这时 <see cref="View"/> 是空的。</summary>
         public virtual float SecondsBeforeDying(FxPool fx) => 0f;
         /// <summary>开始演死亡之前的那一段。</summary>

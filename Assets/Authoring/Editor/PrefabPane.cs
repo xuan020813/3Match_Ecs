@@ -229,6 +229,7 @@ namespace Match3.Authoring.Editor
             (nameof(PieceViewPart.OnDrop), "下落"),
             (nameof(PieceViewPart.OnLand), "落地"),
             (nameof(PieceViewPart.OnHurt), "挨打"),
+            (nameof(PieceViewPart.OnCollected), "收集到"),
             (nameof(PieceViewPart.OnDying), "前摇"),
             (nameof(PieceViewPart.OnDied), "死亡"),
         };

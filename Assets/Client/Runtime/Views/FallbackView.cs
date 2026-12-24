@@ -25,7 +25,7 @@ namespace Match3.Client
         }
 
         // 换了颜色或血量，用的外观也跟着换，新的那个可能还没有配。
-        public override void OnHurt(int left) => Refresh();
+        public override void OnHurt(int left, FxPool fx) => Refresh();
         public override void OnHealed(int health) => Refresh();
         public override void OnRecolored(Traits traits) => Refresh();
 

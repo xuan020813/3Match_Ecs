@@ -43,6 +43,7 @@ namespace Match3.Authoring.Editor
                 {
                     if (player.Clip == null) continue;
                     if (!isPiece) player.Time = started ? 0f : player.Time + seconds * player.Speed;
+                    player.Continue();
                     player.Clip.SampleAnimation(player.gameObject, player.Clip.isLooping ? Mathf.Repeat(player.Time, player.Clip.length) : Mathf.Min(player.Time, player.Clip.length));
                 }
                 foreach (var order in item.Orders) order.Apply();

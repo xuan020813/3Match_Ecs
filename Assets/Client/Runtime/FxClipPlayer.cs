@@ -20,6 +20,8 @@ namespace Match3.Client
 
         private float _time;
 
+        private AnimationClip _then;
+
         public AnimationClip Clip => clip;
 
         /// <summary>时间轴的播放速度倍率（1 是原速）。放出来之后再设也生效。</summary>
@@ -45,12 +47,22 @@ namespace Match3.Client
         private bool HasGraph => _graph.IsValid() && _graph.GetRootPlayableCount() > 0;
 
         /// <summary>换成 <paramref name="next"/>，从第 <paramref name="from"/> 秒开始播。</summary>
-        public void Play(AnimationClip next, float from = 0f)
+        /// <param name="then">播完接着播哪一段；没有就停在最后一帧。</param>
+        public void Play(AnimationClip next, float from = 0f, AnimationClip then = null)
         {
             clip = next;
+            _then = then;
             _time = from;
             if (Application.isPlaying && isActiveAndEnabled) Begin();   // 否则等激活时，或由预览来播
         }
+
+        /// <summary>播完了，就接着播下一段。编辑器里没有在运行，由预览来问。</summary>
+        public void Continue()
+        {
+            if (_then != null && Finished) Play(_then, Time - clip.length);
+        }
+
+        private void Update() => Continue();
 
         private void OnEnable()
         {

@@ -147,6 +147,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       insertIndex: -1
       addedObject: {fileID: -8773832865837743665}
+    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 5560254948551514474}
   m_SourcePrefab: {fileID: 100100000, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
 --- !u!1 &488784455663129735 stripped
 GameObject:
@@ -168,4 +171,48 @@ MonoBehaviour:
   fx: {fileID: 8024460544207607263, guid: 2b89066c0f02a5d4da85f70738ec9948, type: 3}
   fxByColor:
     items: []
+  speed: 1
+--- !u!114 &5560254948551514474
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 488784455663129735}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 64a192577457ac249bc79e9113322068, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.HurtView
+  rows:
+  - left: 10
+    fx: {fileID: 1234843897475540866, guid: 22eff3a2c4b33c24c89a4e6e03a22dd3, type: 3}
+    offset: {x: 0, y: 0}
+  - left: 9
+    fx: {fileID: 1137006348468449923, guid: 5812f53931bd3e14a9bee126bc47287b, type: 3}
+    offset: {x: -0.6, y: -0.32}
+  - left: 8
+    fx: {fileID: 1137006348468449923, guid: 5812f53931bd3e14a9bee126bc47287b, type: 3}
+    offset: {x: 0.3, y: -0.4}
+  - left: 7
+    fx: {fileID: 1137006348468449923, guid: 5812f53931bd3e14a9bee126bc47287b, type: 3}
+    offset: {x: 0, y: -0.46}
+  - left: 6
+    fx: {fileID: 1137006348468449923, guid: 5812f53931bd3e14a9bee126bc47287b, type: 3}
+    offset: {x: -0.3, y: -0.4}
+  - left: 5
+    fx: {fileID: 1137006348468449923, guid: 5812f53931bd3e14a9bee126bc47287b, type: 3}
+    offset: {x: 0.6, y: -0.32}
+  - left: 4
+    fx: {fileID: 7826348136866324636, guid: 46cb459a60a1f614cb8026b10164ece0, type: 3}
+    offset: {x: 0.6, y: 0.51}
+  - left: 3
+    fx: {fileID: 7826348136866324636, guid: 46cb459a60a1f614cb8026b10164ece0, type: 3}
+    offset: {x: -0.6, y: 0.51}
+  - left: 2
+    fx: {fileID: 7826348136866324636, guid: 46cb459a60a1f614cb8026b10164ece0, type: 3}
+    offset: {x: 0, y: 0.41}
+  - left: 1
+    fx: {fileID: 7826348136866324636, guid: 46cb459a60a1f614cb8026b10164ece0, type: 3}
+    offset: {x: -0.3, y: 0.46}
   speed: 1
