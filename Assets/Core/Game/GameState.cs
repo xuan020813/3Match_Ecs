@@ -14,6 +14,7 @@ namespace Match3.Game
             Board = new Board(config.Level);
             Rng = new Rng(seed);
             MovesLeft = config.Level.Moves;
+            Cleared = new int[config.Pieces.Count];
         }
 
         public GameConfig Config { get; }
@@ -39,6 +40,8 @@ namespace Match3.Game
         internal EventQueue<SeekShot> Seeks { get; } = new EventQueue<SeekShot>();
         /// <summary>这一轮刚合成出来的：下落之前什么伤害都不受，免得刚生成就被引爆。自己触发不算受伤。一步走完时总是空的。</summary>
         internal List<Entity> JustMade { get; } = new List<Entity>();
+        /// <summary>这一轮到现在，每种棋子消除了几颗。「一轮打完」时由 <see cref="ClimbSystem"/> 用掉并清零，所以一步走完时总是 0。</summary>
+        internal int[] Cleared { get; }
         /// <summary>收走以后该补一只、还没有补成的，每一项是哪种棋子，先欠的在前面。见 <see cref="ExitSystem"/>。</summary>
         internal List<int> Owed { get; } = new List<int>();
         /// <summary>开局已经算完。在那以前发生的不报数，见 <see cref="Counts"/>。不算局面。</summary>

@@ -19,7 +19,8 @@ namespace Match3.Game
             new ColorBallSystem(),
             new DirectionSystem(),
             new GoalSystem(),
-            new ExitSystem(),
+            new ClimbSystem(),
+            new ExitSystem(),   // 排在会自己动的后面：走上了出口的，当时就收
         };
     }
 }

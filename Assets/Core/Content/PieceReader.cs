@@ -93,6 +93,9 @@ namespace Match3.Content
                 if (piece.Components.Has(GameComponents.All.Get<Fallable>())) file.Error("「下落通道」和「可下落」不能一起加：它要留在原格，让别的棋子穿过去");
             }
 
+            if (piece.Components.TryGet(out Climb climb) && (climb.When == ClimbTime.EachCleared) == climb.Cleared.IsNone)
+                file.Error(climb.Cleared.IsNone ? "「往上走」选了「消除指定棋子时」，就要选「指定棋子」" : "「往上走」选了「每回合一次」，就不能再选「指定棋子」");
+
             if (piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes && piece.Components.TryGet(out Health health))
             {
                 if ((health.Takes & DamageKinds.Match) == 0) file.Error("「颜色」勾了「可匹配」，「血量」的「吃哪类伤害」就要选「匹配」，不然它不会参与匹配");

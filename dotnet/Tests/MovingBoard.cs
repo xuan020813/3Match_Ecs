@@ -7,7 +7,7 @@ using Match3.Game;
 namespace Match3.Tests
 {
     /// <summary>
-    /// 会自己动的棋子用的盘面，写法和 <see cref="TestBoard"/> 一样，多几个字符：<c>T</c> 是乌龟，<c>W</c> 是小鸟，<c>r</c> 是羽毛（红的），
+    /// 会自己动的棋子用的盘面，写法和 <see cref="TestBoard"/> 一样，多几个字符：<c>T</c> 是乌龟，<c>F</c> 是跳跳蛙，<c>W</c> 是小鸟，<c>r</c> 是羽毛（红的），
     /// <c>H</c> 是桥洞，<c>Z</c> 是按钮：点一下只花一步，别的什么也不发生。覆盖层上 <c>l</c> 是树叶，<c>j</c> 是跟着走的冰。
     /// </summary>
     static class MovingBoard
@@ -19,7 +19,9 @@ namespace Match3.Tests
         static readonly (char Letter, PieceDef Piece)[] Extra =
         {
             ('T', new PieceDef("turtle", "乌龟", new Blueprint(C.Value<Swappable>(), C.Value<Fallable>(), C.Value<ExitCollect>()))),
-            ('W', new PieceDef("bird", "小鸟", new Blueprint(C.Value<Swappable>(), C.Value<Passage>(), C.Value(new ExitCollect { Refills = YesNo.Yes })))),
+            ('F', new PieceDef("frog", "跳跳蛙", new Blueprint(C.Value<Swappable>(), C.Value<Fallable>(), C.Value<ExitCollect>(), C.Value<Climb>()))),
+            ('W', new PieceDef("bird", "小鸟", new Blueprint(C.Value<Swappable>(), C.Value<Passage>(), C.Value(new ExitCollect { Refills = YesNo.Yes }),
+                C.Value(new Climb { When = ClimbTime.EachCleared, Cleared = PieceRef.To(TestBoard.Pieces.Count + 3) })))),   // 紧接在后面的羽毛
             ('r', new PieceDef("feather", "羽毛", new Blueprint(
                 C.Value(new PieceColor { Options = Colors.Red, Matchable = YesNo.Yes, Irreplaceable = YesNo.Yes }), Thin, C.Value<Swappable>(), C.Value<Fallable>()))),
             ('H', new PieceDef("arch", "桥洞", new Blueprint(C.Value<Passage>()))),

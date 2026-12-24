@@ -21,6 +21,7 @@ namespace Match3.Game
             .Add<PieceDirection>()
             .Add<LooseCover>()
             .Add<Passage>()
-            .Add<ExitCollect>();
+            .Add<ExitCollect>()
+            .Add<Climb>();
     }
 }
