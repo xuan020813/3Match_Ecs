@@ -1,19 +1,41 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Match3.Content;
 using Match3.Ecs;
 using Match3.Game;
 using Xunit;
 
 namespace Match3.Tests
 {
-    /// <summary>下落和补充：先直后斜，谁先谁后，事件够不够画面照着播。</summary>
+    /// <summary>
+    /// 下落和补充：先直后斜，谁先谁后，事件够不够画面照着播。
+    /// 除了 <see cref="TestBoard"/> 里有的，覆盖层上 <c>l</c> 是树叶（盖着也能落，留在原格），<c>k</c> 是冻冰（盖着也能落，跟着走）。
+    /// </summary>
     public class FallTests
     {
+        static ComponentValue Set<T>(T value = default) where T : unmanaged => GameComponents.All.Value(value);
+
+        static readonly (char Letter, PieceDef Piece)[] Own =
+        {
+            ('l', new PieceDef("leaves", "树叶", new Blueprint(Set(new Health { Max = 1, Takes = DamageKinds.Splash | DamageKinds.Explosion }), Set(new LooseCover { Itself = CoverMove.Stays })), Layer.Cover)),
+            ('k', new PieceDef("frost", "冻冰", new Blueprint(Set(new Health { Max = 3, Takes = DamageKinds.Match | DamageKinds.Explosion }), Set(new LooseCover { Itself = CoverMove.Follows })), Layer.Cover)),
+        };
+
+        static GameConfig Config(string[] main, string[] cover = null, bool refill = false, int moves = 10)
+        {
+            var known = new[] { main, cover }.Select(grid => grid?.Select(row => string.Concat(row.Select(c => Own.Any(own => own.Letter == c) ? '.' : c))).ToArray()).ToArray();
+            var config = TestBoard.Config(known[0], known[1], refill, moves);
+            config.Level.Placements = config.Level.Placements.Concat(new[] { main, cover }.Where(grid => grid != null).SelectMany(grid => string.Concat(grid)
+                .Select((c, cell) => (Kind: Array.FindIndex(Own, own => own.Letter == c), Cell: cell)).Where(put => put.Kind >= 0)
+                .Select(put => new Placement(TestBoard.Pieces.Count + put.Kind, put.Cell)))).ToArray();
+            return new GameConfig(TestBoard.Pieces.Concat(Own.Select(own => own.Piece)).ToArray(), config.Rules, config.Level);
+        }
+
         /// <summary>照关卡摆好，只跑一次下落，不匹配。</summary>
         static GameState Fall(string[] main, string[] cover = null, bool refill = false, ulong draws = 0)
         {
-            var state = new BoardRunner().Lay(TestBoard.Config(main, cover, refill));
+            var state = new BoardRunner().Lay(Config(main, cover, refill));
             for (ulong i = 0; i < draws; i++) state.Rng.Range(2);
             new FallSystem().Run(state);
             return state;
@@ -101,6 +123,104 @@ namespace Match3.Tests
             Assert.Equal(new[] { 20, 21 }, gaps);   // 左下角这两格的斜上方也都是石头，到不了
         }
 
+        // ---- 盖着也能落 ----
+
+        /// <summary>覆盖层上每一格是谁，没有就是点。</summary>
+        static string[] Covers(GameState state) => Enumerable.Range(0, state.Board.Height).Select(y => string.Concat(Enumerable.Range(0, state.Board.Width).Select(x =>
+        {
+            var cover = state.Board.At(Layer.Cover, state.Board.Cell(x, y));
+            return cover.IsNone ? '.' : Own[state.World.Get<Unit>(cover).Piece - TestBoard.Pieces.Count].Letter;
+        }))).ToArray();
+
+        /// <summary>留在原格的：下面的掉走，上面的落进来，再补进来的也穿得过去，它自己不动。</summary>
+        [Fact]
+        public void Pieces_fall_out_from_and_in_under_a_cover_that_stays()
+        {
+            var state = Fall(new[] { "Y", "R", "." }, new[] { ".", "l", "." });
+            Assert.Equal(new[] { ".", "Y", "R" }, TestBoard.Draw(state));
+            Assert.Equal(new[] { ".", "l", "." }, Covers(state));
+            Assert.Equal(2, state.Events.Count);
+
+            state = Fall(new[] { ".", ".", "." }, new[] { "l", "l", "." }, refill: true);
+            Assert.DoesNotContain(".", TestBoard.Draw(state));
+            Assert.Equal(new[] { "l", "l", "." }, Covers(state));
+        }
+
+        /// <summary>斜着滑也一样：从树叶底下滑得出来，也滑得进树叶底下。</summary>
+        [Fact]
+        public void Pieces_slide_out_from_and_in_under_a_cover_that_stays()
+        {
+            var state = Fall(new[] { "SR", ".S" }, new[] { ".l", "l." });
+            Assert.Equal(new[] { "S.", "RS" }, TestBoard.Draw(state));
+            Assert.Equal(new[] { ".l", "l." }, Covers(state));
+        }
+
+        /// <summary>跟着走的：下面那一颗怎么走，它就怎么走，各有各的事件。</summary>
+        [Fact]
+        public void A_cover_that_follows_goes_wherever_its_piece_goes()
+        {
+            var state = Fall(new[] { "SR", "S.", ".S" }, new[] { ".k", "..", ".." });
+            Assert.Equal(new[] { "S.", "S.", "RS" }, TestBoard.Draw(state));
+            Assert.Equal(new[] { "..", "..", "k." }, Covers(state));
+            Assert.Equal(new[] { "1→3 @1", "1→3 @1", "3→4 @2", "3→4 @2" }, Moves(state));
+            Assert.Equal(new[] { Layer.Main, Layer.Cover, Layer.Main, Layer.Cover }, state.Events.Select(e => state.World.Get<Unit>(e.Entity).Layer));
+        }
+
+        /// <summary>下面没有棋子的，自己不会掉；落进来一颗以后，就跟着这一颗走。</summary>
+        [Fact]
+        public void A_cover_over_nothing_waits_for_a_piece_and_then_follows_it()
+        {
+            Assert.Equal(new[] { "k", "." }, Covers(Fall(new[] { ".", "." }, new[] { "k", "." })));
+            var state = Fall(new[] { "R", ".", "." }, new[] { ".", "k", "." });
+            Assert.Equal(new[] { ".", ".", "R" }, TestBoard.Draw(state));
+            Assert.Equal(new[] { ".", ".", "k" }, Covers(state));
+            Assert.Equal(new[] { "0→2 @1", "1→2 @2" }, Moves(state));
+        }
+
+        /// <summary>一格只有一个覆盖物：带着冰的落不进树叶底下，就停在上面，树叶底下由旁边的滑进来。</summary>
+        [Fact]
+        public void A_piece_with_its_own_cover_does_not_go_under_another()
+        {
+            var state = Fall(new[] { "RG", ".Y", ".S" }, new[] { "k.", "..", "l." });
+            Assert.Equal(new[] { "..", "RG", "YS" }, TestBoard.Draw(state));
+            Assert.Equal(new[] { "..", "k.", "l." }, Covers(state));
+        }
+
+        /// <summary>没有「盖着也能落」的，压住下面的，空格也落不进来。</summary>
+        [Fact]
+        public void Any_other_cover_still_holds_everything()
+            => Assert.Equal(new[] { "R", ".", "G", "." }, TestBoard.Draw(Fall(new[] { "R", ".", "G", "." }, new[] { ".", "i", "i", "." })));
+
+        /// <summary>树叶底下的换不动，也不参与匹配；旁边匹配一次，树叶就没了。</summary>
+        [Fact]
+        public void A_cover_that_stays_still_takes_the_hits()
+        {
+            var runner = new BoardRunner();
+            var state = runner.NewGame(Config(new[] { "RRG", "YGR", "GGY" }, new[] { "...", "..l", "..." }), 1);
+            Assert.Equal(Reject.NotSwappable, runner.Step(state, PlayerInput.Swap(2, 5)).Reject);
+            state = runner.NewGame(Config(new[] { "YRG", "RYR", "GGY" }, new[] { "...", "..l", "..." }), 1);
+            Assert.Equal(Reject.NoEffect, runner.Step(state, PlayerInput.Swap(1, 4)).Reject);   // 换成 R R R，但右边那颗在树叶底下
+            state = runner.NewGame(Config(new[] { "RGR", "YRY", "GYG" }, new[] { "...", "l..", "..." }), 1);
+            Assert.Equal(Reject.None, runner.Step(state, PlayerInput.Swap(1, 4)).Reject);
+            Assert.Equal(new[] { "...", "...", "..." }, Covers(state));
+        }
+
+        /// <summary>内容写错了，读的时候就要说清楚怎么改。</summary>
+        static void Complains(PieceDef piece, string message)
+            => Assert.Contains(PieceFile.Check(PieceFile.Write(piece, TestBoard.Pieces), piece.Id, TestBoard.Pieces), problem => problem.Contains(message));
+
+        static void Accepts(PieceDef piece) => Assert.Empty(PieceFile.Check(PieceFile.Write(piece, TestBoard.Pieces), piece.Id, TestBoard.Pieces));
+
+        [Fact]
+        public void A_loose_cover_has_to_be_a_cover()
+        {
+            PieceDef Cover(CoverMove itself, Layer layer, int width) => new PieceDef("test", "试", new Blueprint(Set(new LooseCover { Itself = itself })), layer, width, 1);
+            Complains(Cover(CoverMove.Stays, Layer.Main, 1), "「盖着也能落」只能给覆盖层的棋子加");
+            Complains(Cover(CoverMove.Follows, Layer.Cover, 2), "要占多格，就选「留在原格」");
+            Accepts(Cover(CoverMove.Stays, Layer.Cover, 2));
+            Assert.All(Own, own => Accepts(own.Piece));
+        }
+
         // ---- 随机的盘面 ----
 
         /// <summary>没有东西挡路时，和每一列自己掉、自己补一样：一颗只有一段，全部从第 1 步开始。</summary>
@@ -138,7 +258,7 @@ namespace Match3.Tests
                 var random = new Rng(seed);
                 bool refill = random.Range(4) > 0;
                 var main = Scatter(ref random, "RYGBPK....SSx ");
-                var cover = main.Select(row => string.Concat(row.Select(c => c == ' ' || random.Range(8) > 0 ? '.' : 'i'))).ToArray();
+                var cover = main.Select(row => string.Concat(row.Select(c => c == ' ' || random.Range(4) > 0 ? '.' : "illkk"[random.Range(5)]))).ToArray();
                 var state = Fall(main, cover, refill, seed);
                 try
                 {
@@ -146,7 +266,7 @@ namespace Match3.Tests
                     var again = Fall(main, cover, refill, seed);
                     Assert.Equal(state.Checksum(), again.Checksum());
                     Assert.Equal(string.Join("\n", state.Events), string.Join("\n", again.Events));
-                    var play = new Playback(new BoardRunner().Lay(TestBoard.Config(main, cover, refill)));
+                    var play = new Playback(new BoardRunner().Lay(Config(main, cover, refill)));
                     play.Run(state);
                     slides += play.Slides;
                     pauses += play.Pauses;
@@ -168,7 +288,8 @@ namespace Match3.Tests
             {
                 var random = new Rng(seed);
                 var main = Scatter(ref random, "RYGBPK....**S ", 9, 9);
-                var state = runner.NewGame(TestBoard.Config(main, refill: true, moves: 1000), seed);
+                var cover = main.Select(row => string.Concat(row.Select(c => c == ' ' || random.Range(5) > 0 ? '.' : "ilk"[random.Range(3)]))).ToArray();
+                var state = runner.NewGame(Config(main, cover, refill: true, moves: 1000), seed);
                 for (int i = 0; i < 40; i++)
                 {
                     var play = new Playback(state);
@@ -193,45 +314,50 @@ namespace Match3.Tests
         static int CheckGaps(GameState state, bool refill)
         {
             var board = state.Board;
-            bool Falls(int cell) => !board.Top(cell).IsNone && board.At(Layer.Cover, cell).IsNone && state.World.Has<Fallable>(board.Top(cell));
+            bool Lets(int cell) => board.At(Layer.Cover, cell).IsNone || state.World.Has<LooseCover>(board.At(Layer.Cover, cell));
+            bool Follows(int cell) => state.World.TryGet(board.At(Layer.Cover, cell), out LooseCover cover) && cover.Itself == CoverMove.Follows;
+            bool Free(int cell) => board.At(Layer.Main, cell).IsNone && Lets(cell);
+            bool CanCome(int from, int to) => !board.At(Layer.Main, from).IsNone && state.World.Has<Fallable>(board.At(Layer.Main, from)) && Lets(from)
+                && (board.At(Layer.Cover, from).IsNone || board.At(Layer.Cover, to).IsNone || !Follows(from));
             int gaps = 0;
             for (int cell = 0; cell < board.CellCount; cell++)
             {
-                if (!board.Exists(cell) || !board.Top(cell).IsNone) continue;
+                if (!board.Exists(cell) || !Free(cell)) continue;
                 gaps++;
-                int up = cell;
-                do up -= board.Width; while (up >= 0 && (!board.Exists(up) || board.Top(up).IsNone));
-                Assert.False(up < 0 ? refill : Falls(up), "第 " + cell + " 格的正上方还有能来的");
-                if (up < 0) continue;
+                int up = cell, top = cell;
+                do up -= board.Width; while (up >= 0 && !board.Exists(up));
+                Assert.False(up < 0 ? refill : CanCome(up, cell), "第 " + cell + " 格的正上方还有能来的");
+                do top -= board.Width; while (top >= 0 && (!board.Exists(top) || Free(top)));
+                if (top < 0) continue;   // 没有补充，上面也没有挡着
                 foreach (int side in new[] { -1, 1 })
                 {
                     int x = board.X(cell) + side, y = board.Y(cell) - 1;
-                    if (board.Inside(x, y) && board.Exists(board.Cell(x, y))) Assert.False(Falls(board.Cell(x, y)), "第 " + cell + " 格的斜上方还有能来的");
+                    if (board.Inside(x, y) && board.Exists(board.Cell(x, y))) Assert.False(CanCome(board.Cell(x, y), cell), "第 " + cell + " 格的斜上方还有能来的");
                 }
             }
             return gaps;
         }
 
         /// <summary>
-        /// 像画面那样，只看事件把棋子搬一遍：同一批下落照同一个时钟，一步一行。每走一步都看有没有两颗在同一格。
+        /// 像画面那样，只看事件把棋子搬一遍：同一批下落照同一个时钟，一步一行。每走一步都看有没有两颗在同一层的同一格。
         /// </summary>
         sealed class Playback
         {
             readonly Board board;
-            readonly Dictionary<Entity, (int X, int Y)> at = new Dictionary<Entity, (int, int)>();
+            readonly Dictionary<Entity, (int X, int Y, Layer Layer)> at = new Dictionary<Entity, (int, int, Layer)>();
             public int Slides, Pauses;
 
             /// <param name="before">事件发生以前的盘面。</param>
             public Playback(GameState before)
             {
                 board = before.Board;
-                foreach (var (entity, unit) in Units(before)) at.Add(entity, Of(unit.Cell));
+                foreach (var (entity, unit) in Units(before)) at.Add(entity, Of(unit.Cell, unit.Layer));
             }
 
             static IEnumerable<(Entity, Unit)> Units(GameState state) => Enumerable.Range(0, state.World.Count)
-                .Select(i => state.World.At(i)).Select(entity => (entity, state.World.Get<Unit>(entity))).Where(u => u.Item2.Layer == Layer.Main);
+                .Select(i => state.World.At(i)).Select(entity => (entity, state.World.Get<Unit>(entity))).Where(u => u.Item2.Layer != Layer.Ground);
 
-            (int X, int Y) Of(int cell) => (board.X(cell), board.Y(cell));
+            (int X, int Y, Layer) Of(int cell, Layer layer = Layer.Main) => (board.X(cell), board.Y(cell), layer);
 
             static bool Falls(GameEvent e) => e.Kind == EventKind.Fell || (e.Kind == EventKind.Spawned && e.From < 0);
 
@@ -252,39 +378,39 @@ namespace Match3.Tests
                     else if (e.Kind == EventKind.Spawned) at.Add(e.Entity, Of(e.To));
                     else if (e.Kind == EventKind.Died || e.Kind == EventKind.Left) at.Remove(e.Entity);
                 }
-                Assert.Equal(Units(after).ToDictionary(u => u.Item1, u => Of(u.Item2.Cell)), at);
+                Assert.Equal(Units(after).ToDictionary(u => u.Item1, u => Of(u.Item2.Cell, u.Item2.Layer)), at);
             }
 
             void Drop(List<GameEvent> batch)
             {
-                foreach (var e in batch.Where(e => e.Kind == EventKind.Spawned)) at.Add(e.Entity, (board.X(e.To), e.From));
+                foreach (var e in batch.Where(e => e.Kind == EventKind.Spawned)) at.Add(e.Entity, (board.X(e.To), e.From, Layer.Main));
                 var left = batch.GroupBy(e => e.Entity).ToDictionary(g => g.Key, g => new Queue<GameEvent>(g));
                 var walking = new Dictionary<Entity, GameEvent>();
                 for (int step = 1; left.Count > 0 || walking.Count > 0; step++)
                 {
                     Assert.True(step < 200, "一直没有播完");
-                    var crossing = new HashSet<(int, int)>();
+                    var crossing = new HashSet<(int, int, Layer)>();
                     foreach (var (entity, segments) in left.ToList())
                     {
                         if (walking.ContainsKey(entity)) continue;
                         var e = segments.Peek();
                         Assert.True(e.Value >= step, "还没走到就要走下一段：" + e);
-                        if (e.Value > step) { if (e.Kind == EventKind.Fell && at[entity] == Of(e.From)) Pauses++; continue; }
-                        Assert.Equal(e.Kind == EventKind.Fell ? Of(e.From) : (board.X(e.To), e.From), at[entity]);
+                        if (e.Value > step) { Pauses++; continue; }
+                        if (e.Kind == EventKind.Fell) Assert.Equal(Of(e.From, at[entity].Layer), at[entity]);
                         walking.Add(entity, segments.Dequeue());
                         if (segments.Count == 0) left.Remove(entity);
                     }
                     foreach (var (entity, e) in walking.ToList())
                     {
-                        var (x, y) = at[entity];
+                        var (x, y, layer) = at[entity];
                         int side = board.X(e.To) - x;
                         if (side != 0)
                         {
                             Slides++;
                             Assert.Equal((1, y + 1), (Math.Abs(side), board.Y(e.To)));
-                            Assert.True(crossing.Add((Math.Min(x, x + side), y)), "两颗在半空交叉：" + e);
+                            Assert.True(crossing.Add((Math.Min(x, x + side), y, layer)), "两颗在半空交叉：" + e);
                         }
-                        at[entity] = (x + side, y + 1);
+                        at[entity] = (x + side, y + 1, layer);
                         if (y + 1 == board.Y(e.To)) walking.Remove(entity);
                     }
                     var shared = at.GroupBy(p => p.Value).FirstOrDefault(g => g.Count() > 1);

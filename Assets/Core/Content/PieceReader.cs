@@ -72,6 +72,12 @@ namespace Match3.Content
             foreach (var type in new[] { GameComponents.All.Get<Swappable>(), GameComponents.All.Get<Fallable>() })
                 if (!simple && piece.Components.Has(type)) file.Error("「" + type.Name + "」现在只支持棋子层上占 1x1 的棋子");
 
+            if (piece.Components.TryGet(out LooseCover loose))
+            {
+                if (piece.Layer != Layer.Cover) file.Error("「盖着也能落」只能给覆盖层的棋子加");
+                else if (loose.Itself == CoverMove.Follows && (piece.Width != 1 || piece.Height != 1)) file.Error("「盖着也能落」选了「跟着走」，就只能占 1x1，因为它只跟着一颗走；要占多格，就选「留在原格」");
+            }
+
             if (piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes
                 && piece.Components.TryGet(out Health health) && (health.Takes & DamageKinds.Match) == 0)
                 file.Error("「颜色」勾了「可匹配」，「血量」的「吃哪类伤害」就要选「匹配」，不然它不会参与匹配");
