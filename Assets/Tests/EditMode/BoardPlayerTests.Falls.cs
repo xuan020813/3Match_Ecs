@@ -54,7 +54,7 @@ namespace Match3.Tests.EditMode
                     if (mark == '.' || mark == ' ') continue;
                     if (legend.TryGetValue(mark, out var one)) placements.Add(new Placement(one.Piece, cell, one.Openings.ToArray()));
                     else if (Letters.Contains(mark)) placements.Add(new Placement(KindOf("fruit"), cell, new Opening(color, 1 << Letters.IndexOf(mark))));
-                    else placements.Add(new Placement(KindOf(mark == 'x' ? "box" : mark == '*' ? "bomb" : MarkIds[Marks.IndexOf(mark)]), cell));
+                    else placements.Add(new Placement(KindOf(mark == '?' ? "fruit" : mark == 'x' ? "box" : mark == '*' ? "bomb" : MarkIds[Marks.IndexOf(mark)]), cell));
                 }
             var level = new LevelDef
             {

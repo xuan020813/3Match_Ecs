@@ -10,18 +10,21 @@ using UnityEngine;
 
 namespace Match3.Client
 {
-    /// <summary>玩一关要用的东西：读好的内容，和每种棋子的预制体。</summary>
+    /// <summary>玩一关要用的东西：读好的内容，每种棋子和棋盘底面的预制体。</summary>
     public sealed class LevelAssets
     {
         const string ContentTag = "content", ContentFolder = "Content/", PieceTag = "piece";
         /// <summary>没有预制体的棋子用它，也就是什么都没有配的底板，只有边框和名字。</summary>
         public const string Fallback = "Art/Pieces/Common/Fallback/Fallback.prefab";
+        /// <summary>草地、出口、出生格的图。</summary>
+        public const string GroundPlace = "Art/Pieces/Common/Ground/Ground.prefab";
 
-        LevelAssets(GameConfig config, IReadOnlyList<PieceView> views) { Config = config; Views = views; }
+        LevelAssets(GameConfig config, IReadOnlyList<PieceView> views, BoardGround ground) { Config = config; Views = views; Ground = ground; }
 
         public GameConfig Config { get; }
         /// <summary>和 <see cref="GameConfig.Pieces"/> 一一对应。</summary>
         public IReadOnlyList<PieceView> Views { get; }
+        public BoardGround Ground { get; }
 
         public static async Task<LevelAssets> LoadAsync(GameAssets assets, string level)
         {
@@ -34,8 +37,10 @@ namespace Match3.Client
                 files.Add(name, (await assets.LoadAsync<TextAsset>(path)).text);
             }
             var config = new ContentPack(files).Level(level);
-            return new LevelAssets(config, await LoadViewsAsync(assets, config.Pieces));
+            return new LevelAssets(config, await LoadViewsAsync(assets, config.Pieces), await LoadGroundAsync(assets));
         }
+
+        public static async Task<BoardGround> LoadGroundAsync(GameAssets assets) => (await assets.LoadAsync<GameObject>(GroundPlace)).GetComponent<BoardGround>();
 
         /// <summary>每种棋子的预制体，和 <paramref name="pieces"/> 一一对应。</summary>
         public static async Task<IReadOnlyList<PieceView>> LoadViewsAsync(GameAssets assets, IReadOnlyList<PieceDef> pieces)

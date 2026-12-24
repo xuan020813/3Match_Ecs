@@ -119,6 +119,9 @@ namespace Match3.Client
                             last = Mathf.Max(last, at);
                         }
                         break;
+                    case EventKind.Watered:
+                        PlanGrass(events, i, end, start);
+                        break;
                     case EventKind.Left:
                         // 被吃掉的，等吃它的那颗动身。
                         bool eaten = i + 1 < end && events[i + 1].Kind == EventKind.Moved && events[i + 1].To == e.To;
@@ -234,6 +237,27 @@ namespace Match3.Client
                 if (reveals.TryGetValue(e.Entity.Id, out var inner)) agenda.Add(landing, time => Emerge(inner, time, 0f));   // 露出来的同时又被顶替，只看得见它发动的效果
             }
             last = Mathf.Max(last, settled);
+        }
+
+        /// <summary>连着铺上的草地一起长出来：等铺它的那次攻击、铺它的那一颗，和这几格上的都演完。</summary>
+        /// <param name="first">头一格是第几个事件。中间会夹着目标进度。</param>
+        void PlanGrass(IReadOnlyList<GameEvent> events, int first, int end, float start)
+        {
+            var laid = new List<int>();
+            for (int i = first; i < end && (events[i].Kind == EventKind.Watered || events[i].Kind == EventKind.GoalChanged); i++)
+            {
+                if (events[i].Kind != EventKind.Watered) continue;
+                planned.Add(i);
+                laid.Add(events[i].To);
+                start = Mathf.Max(start, ReadyOf(events[i]));
+            }
+            float seen = start + ground.LaidDelay;
+            agenda.Add(start, _ =>
+            {
+                foreach (int cell in laid) Fx.Play(ground.Laid, 1f, PositionOf(cell));
+            });
+            agenda.Add(seen, _ => laid.ForEach(ground.Grow));
+            last = Mathf.Max(last, seen);
         }
 
         /// <summary>

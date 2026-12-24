@@ -41,6 +41,9 @@ namespace Match3.Tests.EditMode
         readonly List<(PieceView Piece, PieceAct Act, float Time, float Seconds)> all = new List<(PieceView, PieceAct, float, float)>();
         float now;
 
+        static SpriteRenderer Cell => AssetDatabase.LoadAssetAtPath<SpriteRenderer>("Assets/Client/Cell.prefab");
+        static BoardGround Ground => AssetDatabase.LoadAssetAtPath<BoardGround>(GameAssets.Root + LevelAssets.GroundPlace);
+
         [SetUp]
         public void SetUp()
         {
@@ -61,7 +64,7 @@ namespace Match3.Tests.EditMode
             scene = EditorSceneManager.NewPreviewScene();
             root = new GameObject("Board").transform;
             SceneManager.MoveGameObjectToScene(root.gameObject, scene);
-            player = new BoardPlayer(root, AssetDatabase.LoadAssetAtPath<SpriteRenderer>("Assets/Client/Cell.prefab"), Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
+            player = new BoardPlayer(root, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
             player.Acted += (piece, act, seconds) =>
             {
                 all.Add((piece, act, now, seconds));
@@ -258,7 +261,7 @@ namespace Match3.Tests.EditMode
                 var other = new GameObject("Expected").transform;
                 try
                 {
-                    var one = new BoardPlayer(board, AssetDatabase.LoadAssetAtPath<SpriteRenderer>("Assets/Client/Cell.prefab"), Color.white, Color.white, new BoardTiming(), views, preparedFx: 2);
+                    var one = new BoardPlayer(board, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 2);
                     var state = new BoardRunner().NewGame(new GameConfig(pieces, content.Rules, level), 1, keys);
                     one.Show(state);
                     one.Show(state);

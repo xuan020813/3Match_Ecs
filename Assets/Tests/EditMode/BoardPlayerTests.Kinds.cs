@@ -207,5 +207,79 @@ namespace Match3.Tests.EditMode
             CollectionAssert.IsEmpty(ActsOf(second, PieceAct.Hurt));
             Assert.AreEqual((1, 1), (ActsOf(first, PieceAct.Die).Count, ActsOf(second, PieceAct.Die).Count));
         }
+
+        // ---- 草地 ----
+
+        BoardGround Grass => root.GetComponentInChildren<BoardGround>();
+        /// <summary>底面上现在看得见的图：哪张、在哪、第几层。</summary>
+        List<string> GroundShown() => Grass.GetComponentsInChildren<SpriteRenderer>().Select(tile => tile.sprite.name + " " + tile.transform.localPosition + " " + tile.sortingOrder).OrderBy(text => text).ToList();
+
+        /// <summary>开局有水的格长着草，挨着的连成一片。后来铺上的，和开局就有的看起来一样。</summary>
+        [Test]
+        public void Grass_joins_up_with_the_grass_next_to_it()
+        {
+            void Wet(params int[] cells) => tweak = level => level.WaterCells = cells;
+            string[] board = { "???", "???", "???" };
+            Wet(4);
+            Set(Laid(board));
+            Assert.AreEqual(4, GroundShown().Count);
+            Assert.IsTrue(GroundShown().All(tile => tile.StartsWith("WaterCorner")), "单独一格，四个角都是圆的");
+
+            var random = new System.Random(3);
+            for (int round = 0; round < 40; round++)
+            {
+                var wet = Enumerable.Range(0, 9).Where(_ => random.Next(2) == 0).ToList();
+                if (wet.Count == 0) continue;
+                Wet(wet.Take(wet.Count / 2).ToArray());
+                Set(Laid(board));
+                foreach (int cell in wet.Skip(wet.Count / 2)) Grass.Grow(cell);
+                var grown = GroundShown();
+                Wet(wet.ToArray());
+                Set(Laid(board));
+                CollectionAssert.AreEqual(GroundShown(), grown, string.Join(" ", wet));
+            }
+
+            Wet(Enumerable.Range(0, 9).ToArray());
+            Set(Laid(board));
+            Assert.AreEqual(4, GroundShown().Count(tile => tile.StartsWith("WaterMid") && tile.Contains("(1.00, -1.00")));
+        }
+
+        /// <summary>一次攻击铺上的几格一起长出来，在它打中的都演完以后。</summary>
+        [Test]
+        public void Grass_grows_all_at_once_after_the_attack()
+        {
+            tweak = level => level.WaterCells = new[] { 7 };
+            runner = new BoardRunner();
+            falling = runner.NewGame(Laid(new[] { "?????", "#?*?#", "?????" }), 2);
+            player.Show(falling);
+            var shown = new List<(float Time, int Count)> { (0f, 0) };
+            var step = runner.Step(falling, PlayerInput.Click(7));
+            var laid = step.Events.TakeWhile(e => e.Kind != EventKind.Fell).Where(e => e.Kind == EventKind.Watered).Select(e => e.To).ToList();
+            Assert.Greater(laid.Count, 5);
+            player.Play(step.Events);
+            for (float time = Frame; player.Busy; time += Frame)
+            {
+                player.Advance(Frame);
+                shown.Add((time, laid.Count(Grass.IsGrown)));
+            }
+            CollectionAssert.AreEqual(new[] { 0, laid.Count }, shown.Select(one => one.Count).Distinct());
+            var timing = new BoardTiming();
+            float furthest = laid.Max(cell => Vector2.Distance(new Vector2(cell % 5, cell / 5), new Vector2(2, 1))) * timing.Spread;
+            Assert.That(shown.First(one => one.Count > 0).Time, Is.EqualTo(furthest + Grass.LaidDelay).Within(2 * Frame));
+        }
+
+        /// <summary>箭头画在棋盘外面的那一边。换一关，多出来的收起来。</summary>
+        [Test]
+        public void Exits_and_births_are_marked_on_the_outer_side()
+        {
+            IEnumerable<(string, float)> Arrows() => Grass.GetComponentsInChildren<SpriteRenderer>().Select(arrow => (arrow.transform.parent.name.Substring(0, 5), Mathf.Round(arrow.bounds.center.y - root.position.y)));
+            string[] board = { "???", "???", "???" };
+            tweak = level => (level.ExitCells, level.BirthCells) = (new[] { 0, 7 }, new[] { 8 });
+            Set(Laid(board));
+            CollectionAssert.AreEquivalent(new[] { ("Exit(", 1f), ("Exit(", -3f), ("Birth", -2f) }, Arrows());
+            tweak = null;
+            Set(Laid(board));
+            CollectionAssert.IsEmpty(Arrows());
+        }
     }
 }

@@ -56,6 +56,7 @@ namespace Match3.Client
 
         readonly Transform root;
         readonly SpriteRenderer cellPrefab;
+        readonly BoardGround groundPrefab;
         readonly Color cellColor, cellColorAlternate;
         readonly BoardTiming timing;
         readonly IReadOnlyList<PieceView> prefabs;
@@ -74,15 +75,17 @@ namespace Match3.Client
         GameState state;
         CellHolds holds;
         Transform cells;
+        BoardGround ground;
         float now;
 
         /// <param name="root">棋子、格子、特效都放在它下面。</param>
         /// <param name="prefabs">每种棋子的预制体，和内容里的棋子一一对应。</param>
         /// <param name="preparedFx">这一关用得到的棋子，每种特效先备几份。别的第一次用到时再建。</param>
-        public BoardPlayer(Transform root, SpriteRenderer cellPrefab, Color cellColor, Color cellColorAlternate, BoardTiming timing, IReadOnlyList<PieceView> prefabs, int preparedFx)
+        public BoardPlayer(Transform root, SpriteRenderer cellPrefab, BoardGround groundPrefab, Color cellColor, Color cellColorAlternate, BoardTiming timing, IReadOnlyList<PieceView> prefabs, int preparedFx)
         {
             this.root = root;
             this.cellPrefab = cellPrefab;
+            this.groundPrefab = groundPrefab;
             this.cellColor = cellColor;
             this.cellColorAlternate = cellColorAlternate;
             this.timing = timing;
@@ -127,6 +130,8 @@ namespace Match3.Client
             now = 0f;
             root.position = new Vector3(-(state.Board.Width - 1) / 2f, (state.Board.Height - 1) / 2f, 0f);
             if (!sameCells) BuildCells();
+            ground.Show(state);
+            if (preparedFx > 0 && state.Board.WaterCount > 0) Fx.Prepare(ground.Laid, 1f, preparedFx);
             if (preparedFx > 0)
                 foreach (int piece in UsedIn(state.Config))
                     if (prepared.Add(piece)) prefabs[piece].PrepareFx(Fx, preparedFx);
@@ -509,6 +514,7 @@ namespace Match3.Client
             if (cells != null) Object.Destroy(cells.gameObject);
             cells = new GameObject("Cells").transform;
             cells.SetParent(root, false);
+            ground = Object.Instantiate(groundPrefab, cells);
             for (int cell = 0; cell < state.Board.CellCount; cell++)
             {
                 if (!state.Board.Exists(cell)) continue;
@@ -545,6 +551,7 @@ namespace Match3.Client
                 count++;
                 same = pieces.TryGetValue(entity.Id, out var piece) && piece.transform.localPosition == CenterOf(unit.Piece, unit.Cell);
             }
+            for (int cell = 0; same && cell < state.Board.CellCount; cell++) same = ground.IsGrown(cell) == state.Board.HasWater(cell);
             if (!same || count != pieces.Count) Debug.LogError("画面和核心的局面不一致，第 " + state.StepCount + " 步。");
         }
     }

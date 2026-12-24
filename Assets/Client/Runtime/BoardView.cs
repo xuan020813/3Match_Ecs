@@ -20,6 +20,8 @@ namespace Match3.Client
         BoardPlayer player;
         IReadOnlyList<PieceView> prefabs;
 
+        /// <summary>草地、出口这些的预制体，和棋子的一样从资源包里来，第一次 <see cref="Show"/> 以前给。</summary>
+        public BoardGround Ground { private get; set; }
         public BoardTiming Timing => timing;
         public bool Busy => player != null && player.Busy;
 
@@ -36,7 +38,7 @@ namespace Match3.Client
             {
                 if (player != null) foreach (Transform child in transform) Destroy(child.gameObject);
                 prefabs = views;
-                player = new BoardPlayer(transform, cellPrefab, cellColor, cellColorAlternate, timing, views, PreparedFx);
+                player = new BoardPlayer(transform, cellPrefab, Ground, cellColor, cellColorAlternate, timing, views, PreparedFx);
                 player.Acted += (piece, act, seconds) => Acted?.Invoke(act);
             }
             player.Show(state);

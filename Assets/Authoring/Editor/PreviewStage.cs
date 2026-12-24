@@ -63,8 +63,8 @@ namespace Match3.Authoring.Editor
             var stage = new GameObject("Stage") { hideFlags = HideFlags.HideAndDontSave };
             view.AddSingleGO(stage);
             root = stage.transform;
-            player = new BoardPlayer(root, AssetDatabase.LoadAssetAtPath<SpriteRenderer>(CellPrefab), BoardPlayer.CellColor, BoardPlayer.CellColorAlternate,
-                timing, pieces.Select(ViewOf).ToList(), preparedFx: 0);
+            player = new BoardPlayer(root, AssetDatabase.LoadAssetAtPath<SpriteRenderer>(CellPrefab), AssetDatabase.LoadAssetAtPath<BoardGround>(GameAssets.Root + LevelAssets.GroundPlace),
+                BoardPlayer.CellColor, BoardPlayer.CellColorAlternate, timing, pieces.Select(ViewOf).ToList(), preparedFx: 0);
             player.Acted += OnActed;
             SetUpCamera();
             Show(before, null);
