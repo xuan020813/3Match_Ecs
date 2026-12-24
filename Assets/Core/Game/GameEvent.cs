@@ -50,7 +50,7 @@ namespace Match3.Game
         Recolored,
         /// <summary>
         /// 第 To 条目标（从 0 数）还差 Value 个了。是哪一颗推进的，Entity 就是它，From 是它在哪一格，紧跟在它挨打、死亡这些事的后面；
-        /// 重新清点出来的没有 Entity，From 是 −1，数可能变多，见 <see cref="GoalSystem"/>。
+        /// 铺满草地的没有 Entity，From 是刚铺上的那一格；重新清点出来的也没有 Entity，From 是 −1，数可能变多，见 <see cref="GoalSystem"/>。
         /// </summary>
         GoalChanged,
         /// <summary>
@@ -60,6 +60,8 @@ namespace Match3.Game
         Collected,
         /// <summary>To 格的 Entity 挨了这一下，用掉了一次颜色：Traits 是哪种颜色，Value 是这种颜色还剩几次。紧跟在那一条 <see cref="Damaged"/> 后面。</summary>
         ColorSpent,
+        /// <summary>To 格铺上了水，原来没有。Entity 是谁铺的，可以已经死了；匹配铺的没有 Entity。连着的几条是同时铺的；攻击铺的，排在那一次攻击的全部结果后面。</summary>
+        Watered,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -110,6 +112,8 @@ namespace Match3.Game
             => new GameEvent(EventKind.Collected, member, cell, from, cleared, left, piece: collect.Piece, traits: new Traits(collect.Color));
         internal static GameEvent ColorSpent(Entity entity, int cell, Colors color, int left) => new GameEvent(EventKind.ColorSpent, entity, cell, value: left, traits: color);
 
+        internal static GameEvent Watered(Entity source, int cell) => new GameEvent(EventKind.Watered, source, cell);
+
         /// <summary>同一件事，只是接着落到了更下面。</summary>
         internal GameEvent Onto(int to) => new GameEvent(Kind, Entity, to, From, Other, Value, Damage, Piece, Traits);
 
@@ -131,6 +135,7 @@ namespace Match3.Game
                 case EventKind.GoalChanged: return "目标 第 " + To + " 条还差 " + Value + "，因为 " + Entity + " @" + From;
                 case EventKind.Collected: return "收集 " + Other + " @" + From + " 给 " + Entity + " @" + To + " 棋子 " + Piece + " " + Traits + " 还差 " + Value;
                 case EventKind.ColorSpent: return "用掉颜色 " + Entity + " @" + To + " " + Traits + " 剩 " + Value;
+                case EventKind.Watered: return "铺水 @" + To + " 来自 " + Entity;
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

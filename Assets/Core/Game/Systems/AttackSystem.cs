@@ -27,6 +27,7 @@ namespace Match3.Game
 
         readonly List<Target> targets = new List<Target>();
         readonly List<Entity> made = new List<Entity>();   // 这次攻击里换上来的
+        readonly WaterSystem water = new WaterSystem();
 
         /// <summary>结算到队列清空为止，包括途中新排进来的。给了 <paramref name="count"/> 就只结算这么多次。</summary>
         public void Run(GameState state, int count = int.MaxValue)
@@ -36,6 +37,7 @@ namespace Match3.Game
                 state.Events.Add(GameEvent.Attacked(attack));
                 state.HitEnough.Clear();
                 FindTargets(state, attack, cells);
+                water.Look(state, attack, cells);
                 int newest = state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
                 for (int i = 0; i < targets.Count; i++)   // 打的时候后面还会添上
                 {
@@ -54,6 +56,7 @@ namespace Match3.Game
                     else Hit(state, attack, entity, target.Cell, target.Kind);
                 }
                 if (!attack.Into.IsNone) SetOffMade(state, attack);
+                water.Spread(state, attack);
             }
         }
 
@@ -134,13 +137,14 @@ namespace Match3.Game
             if (top.Id > newest || state.HitEnough.Contains(top) || (StruckBefore(targets.Count, top) && state.World.Get<Unit>(top).IsSingleCell)) return;   // 挨过了才走进来的，也不再算
             Find(state, attack, top, gone.Cell, gone.Kind);
             if (!OnlyConverts(state, attack, top) && ReachesGround(state, gone.Cell) && !Found(ground, gone.Cell)) Find(state, attack, ground, gone.Cell, gone.Kind);
+            water.Look(state, attack, gone.Cell, gone.Kind);
         }
 
-        /// <summary>发起的那一格也放上一个，然后全部一起触发：先都扣血，它们引起的攻击排在后面。</summary>
+        /// <summary>发起的那一格也放上一个，然后全部一起触发：先都扣血，它们引起的攻击排在后面。发起的那一格是玩家换来的，另一格只跟着这一个。</summary>
         void SetOffMade(GameState state, in Attack attack)
         {
             if (state.Board.At(Layer.Main, attack.Origin).IsNone) made.Add(Lifecycle.Spawn(state, attack.Into.Index, attack.Origin, attack.Axis));
-            foreach (var entity in made) TriggerSystem.SetOff(state, entity);
+            foreach (var entity in made) TriggerSystem.SetOff(state, entity, state.World.Get<Unit>(entity).Cell == attack.Origin ? attack.Start.Other : -1);
             made.Clear();
         }
 

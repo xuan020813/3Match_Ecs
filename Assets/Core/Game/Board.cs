@@ -4,13 +4,14 @@ using Match3.Ecs;
 namespace Match3.Game
 {
     /// <summary>
-    /// 棋盘的格子：哪些格子存在，每一格每一层是谁。格子编号是 行 × 宽 + 列，第 0 行在最上面。
+    /// 棋盘的格子：哪些格子存在，有没有水，每一格每一层是谁。格子编号是 行 × 宽 + 列，第 0 行在最上面。
     /// </summary>
     public sealed class Board
     {
         public const int LayerCount = 3;
 
         readonly bool[] exists;
+        readonly bool[] water;
         readonly Entity[] units;   // 第几层 × 格数 + 格，最下面的地面层是第 0 层
 
         internal Board(LevelDef level)
@@ -19,6 +20,8 @@ namespace Match3.Game
             Height = level.Height;
             CellCount = Width * Height;
             exists = (bool[])level.Exists.Clone();
+            water = new bool[CellCount];
+            foreach (int cell in level.WaterCells) AddWater(cell);
             units = new Entity[CellCount * LayerCount];
         }
 
@@ -31,6 +34,19 @@ namespace Match3.Game
         public int Y(int cell) => cell / Width;
         public bool Inside(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
         public bool Exists(int cell) => cell >= 0 && cell < CellCount && exists[cell];
+
+        /// <summary>有几格有水。只会变多，不会变少。一格都没有的关卡，凡是和水有关的都不用算。</summary>
+        public int WaterCount { get; private set; }
+
+        /// <summary>这一格有没有水。它是格子自己的，上面的棋子来来去去都不影响；怎么铺上的见 <see cref="WaterSystem"/>。</summary>
+        public bool HasWater(int cell) => water[cell];
+
+        internal void AddWater(int cell)
+        {
+            if (water[cell]) return;
+            water[cell] = true;
+            WaterCount++;
+        }
 
         public Entity At(Layer layer, int cell) => units[StartOf(layer) + cell];
 
@@ -107,10 +123,16 @@ namespace Match3.Game
                     units[start + y * Width + x] = entity;
         }
 
-        /// <summary>不加地面：每个棋子在哪一层哪一格，<see cref="Unit"/> 里已经有了。这样没有地面的关卡，校验码和加这一层以前一样。</summary>
+        /// <summary>
+        /// 不加地面：每个棋子在哪一层哪一格，<see cref="Unit"/> 里已经有了。这样没有地面的关卡，校验码和加这一层以前一样。
+        /// 水也一样，一格都没有就什么也不加。
+        /// </summary>
         internal void AddTo(ref Checksum checksum)
         {
             for (int i = StartOf(Layer.Main); i < units.Length; i++) checksum.Add(units[i].Id);
+            if (WaterCount == 0) return;
+            checksum.Add(WaterCount);
+            for (int cell = 0; cell < CellCount; cell++) if (water[cell]) checksum.Add(cell);
         }
     }
 }
