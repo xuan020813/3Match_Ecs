@@ -19,7 +19,7 @@ namespace Match3.Content
             text.Append("  \"组件\": {");
             var lines = piece.Components.Values.Select(component =>
             {
-                var fields = component.Type.Fields.Select(f => FieldCodec.Quote(f.Name) + ": " + FieldCodec.Write(f.Get(component.Boxed), f.Type, f.One, ids)).ToArray();
+                var fields = component.Type.Fields.Where(f => !f.IsOmitted(component.Boxed)).Select(f => FieldCodec.Quote(f.Name) + ": " + FieldCodec.Write(f.Get(component.Boxed), f.Type, f.One, ids)).ToArray();
                 return "\n    " + FieldCodec.Quote(component.Type.Name) + ": " + (fields.Length == 0 ? "{}" : "{ " + string.Join(", ", fields) + " }");
             }).ToArray();
             text.Append(string.Join(",", lines)).Append(lines.Length == 0 ? "}\n" : "\n  }\n");

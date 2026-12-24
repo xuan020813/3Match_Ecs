@@ -93,10 +93,10 @@ namespace Match3.Content
             return null;
         }
 
-        public List<Reader> Children(string key)
+        public List<Reader> Children(string key, bool required = true)
         {
             var result = new List<Reader>();
-            var token = Take(key);
+            var token = Take(key, required);
             if (token == null) return result;
             if (token is JArray array && array.All(item => item is JObject))
             {

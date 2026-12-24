@@ -16,9 +16,9 @@ namespace Match3.Game
         Attacked,
         /// <summary>To 格的 Entity 挨了一下，Value 是剩下的血量，Damage 是它受的哪类伤害。</summary>
         Damaged,
-        /// <summary>To 格的 Entity 死亡，随即从棋盘上拿走。</summary>
+        /// <summary>To 格的 Entity 死亡，随即从棋盘上拿走。Value 平常是 0；被放出来的棋子顶替时是那一批的批号，后面有同一批的 <see cref="Released"/> 落在它占的格上。</summary>
         Died,
-        /// <summary>To 格的 Entity 离场，但不是死亡。</summary>
+        /// <summary>To 格的 Entity 离场，但不是死亡。紧接着就是同一格的 <see cref="Spawned"/>，又没有 <see cref="Merged"/> 的，是原地变成了那一种。</summary>
         Left,
         /// <summary>From 格的 Entity 合成到了 To 格，它自己已经死亡或马上离场。同一批都记完以后，To 格出现新棋子。</summary>
         Merged,
@@ -28,6 +28,22 @@ namespace Match3.Game
         Fell,
         /// <summary>新棋子 Entity 出现在 To 格。From 是它在顶上排第几个：−1 是第一个，−2 是第二个；直接出现在格子里的是 0。Piece 是它的种类，Traits 是它的颜色和方向。</summary>
         Spawned,
+        /// <summary>
+        /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了。
+        /// Piece 是它的种类，Traits 是它的颜色和方向，Value 是批号：批号相同的同时放出。
+        /// </summary>
+        Released,
+        /// <summary>Entity 从 From 搬到 To，不是玩家换的，也不是下落。Value 是批号：批号相同的同时动，两颗换位置就是同一批的两条。</summary>
+        Moved,
+        /// <summary>To 格的 Entity 回了血，Value 是回完以后的血量。</summary>
+        Healed,
+        /// <summary>To 格的 Entity 换了颜色，Traits 是换完以后的颜色和方向。</summary>
+        Recolored,
+        /// <summary>
+        /// 第 To 条目标（从 0 数）还差 Value 个了。是哪一颗推进的，Entity 就是它，From 是它在哪一格，紧跟在它挨打、死亡这些事的后面；
+        /// 重新清点出来的没有 Entity，From 是 −1，数可能变多，见 <see cref="GoalSystem"/>。
+        /// </summary>
+        GoalChanged,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -61,13 +77,19 @@ namespace Match3.Game
         internal static GameEvent Clicked(Entity entity, int cell) => new GameEvent(EventKind.Clicked, entity, cell);
         internal static GameEvent Attacked(in Attack attack) => new GameEvent(EventKind.Attacked, attack.Source, attack.Origin, value: attack.Damage, damage: attack.Kind, traits: new Traits(attack.Color, attack.Axis));
         internal static GameEvent Damaged(Entity entity, int cell, int left, DamageKinds kind) => new GameEvent(EventKind.Damaged, entity, cell, value: left, damage: kind);
-        internal static GameEvent Died(Entity entity, int cell) => new GameEvent(EventKind.Died, entity, cell);
+        internal static GameEvent Died(Entity entity, int cell, int batch) => new GameEvent(EventKind.Died, entity, cell, value: batch);
         internal static GameEvent Left(Entity entity, int cell) => new GameEvent(EventKind.Left, entity, cell);
         internal static GameEvent Merged(Entity entity, int from, int to) => new GameEvent(EventKind.Merged, entity, to, from);
         internal static GameEvent Flew(Entity entity, int piece, Traits traits, int from, int to) => new GameEvent(EventKind.Flew, entity, to, from, piece: piece, traits: traits);
         internal static GameEvent Fell(Entity entity, int from, int to) => new GameEvent(EventKind.Fell, entity, to, from);
         internal static GameEvent Spawned(Entity entity, int from, int to, int piece, Traits traits)
             => new GameEvent(EventKind.Spawned, entity, to, from, piece: piece, traits: traits);
+        internal static GameEvent Released(Entity entity, Entity source, int from, int to, int piece, Traits traits, int batch)
+            => new GameEvent(EventKind.Released, entity, to, from, source, batch, piece: piece, traits: traits);
+        internal static GameEvent Moved(Entity entity, int from, int to, int batch) => new GameEvent(EventKind.Moved, entity, to, from, value: batch);
+        internal static GameEvent Healed(Entity entity, int cell, int health) => new GameEvent(EventKind.Healed, entity, cell, value: health);
+        internal static GameEvent Recolored(Entity entity, int cell, Traits traits) => new GameEvent(EventKind.Recolored, entity, cell, traits: traits);
+        internal static GameEvent GoalChanged(int goal, int left, Entity entity, int cell) => new GameEvent(EventKind.GoalChanged, entity, goal, cell, value: left);
 
         public override string ToString()
         {
@@ -80,6 +102,11 @@ namespace Match3.Game
                 case EventKind.Flew: return "寻路 " + Entity + " " + From + "→" + To;
                 case EventKind.Fell: return "下落 " + Entity + " " + From + "→" + To;
                 case EventKind.Spawned: return "补充 " + Entity + " →" + To + " 棋子 " + Piece + " " + Traits;
+                case EventKind.Released: return "放出 " + Entity + " 来自 " + Other + " " + From + "→" + To + " 棋子 " + Piece + " " + Traits + " 第 " + Value + " 批";
+                case EventKind.Moved: return "搬动 " + Entity + " " + From + "→" + To + " 第 " + Value + " 批";
+                case EventKind.Healed: return "回血 " + Entity + " @" + To + " 到 " + Value;
+                case EventKind.Recolored: return "换色 " + Entity + " @" + To + " " + Traits;
+                case EventKind.GoalChanged: return "目标 第 " + To + " 条还差 " + Value + "，因为 " + Entity + " @" + From;
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

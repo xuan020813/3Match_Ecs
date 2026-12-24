@@ -1,8 +1,9 @@
+using System;
 using Match3.Ecs;
 
 namespace Match3.Game
 {
-    /// <summary>棋子上场、离场、死亡。死亡会引起反应，离场不会：被组合消耗、被原地替换都走离场。</summary>
+    /// <summary>棋子上场、离场、死亡。死亡会引起反应，离场不会：被组合消耗、变成另一种都走离场。</summary>
     static class Lifecycle
     {
         /// <param name="traits">指定它的颜色、方向；没有指定的随机。</param>
@@ -10,33 +11,49 @@ namespace Match3.Game
         /// <param name="entrance">从顶上进来时排第几个（−1、−2……）；直接出现在格子里就是 0。</param>
         public static Entity Spawn(GameState state, int piece, int cell, Traits traits = default, int entrance = 0, Blueprint components = null)
         {
+            var entity = Create(state, piece, cell, traits, components);
+            state.Events.Add(GameEvent.Spawned(entity, entrance, cell, piece, Traits.Of(state.World, entity)));
+            return entity;
+        }
+
+        /// <summary>摆上棋盘，还没有记事件：怎么来的由调用的人记。</summary>
+        public static Entity Create(GameState state, int piece, int cell, Traits traits, Blueprint components = null)
+        {
             var def = state.Config.Pieces[piece];
             var entity = state.World.Create(components ?? def.Components);
             var unit = new Unit { Piece = piece, Cell = cell, Layer = def.Layer, Width = def.Width, Height = def.Height };
             state.World.Set(entity, unit);
             traits.Write(state.World, entity);
-            state.Board.Put(entity, unit);
+            Put(state, entity, unit);
             state.Reactions.Spawned(state, entity);
-            state.Events.Add(GameEvent.Spawned(entity, entrance, cell, piece, Traits.Of(state.World, entity)));
             return entity;
         }
 
-        public static void Die(GameState state, Entity entity)
+        /// <summary>放到棋盘上。那里要空着：盖掉别的棋子，它就成了不在棋盘上的活棋子。</summary>
+        public static void Put(GameState state, Entity entity, in Unit unit)
         {
-            state.Events.Add(GameEvent.Died(entity, state.World.Get<Unit>(entity).Cell));
+            if (!state.Board.IsFree(unit)) throw new InvalidOperationException("第 " + unit.Cell + " 格放不下「" + state.Config.Pieces[unit.Piece].Name + "」：没有这个格子，或者这一层已经有棋子了。");
+            state.Board.Put(entity, unit);
+        }
+
+        /// <summary>一颗只会死一次：正在通知死亡的，再叫它死也没有反应。</summary>
+        /// <param name="batch">被哪一批放出来的顶替，见 <see cref="BoardActions.Release"/>；不是被顶替的就是 0。</param>
+        public static void Die(GameState state, Entity entity, int batch = 0)
+        {
+            var unit = state.World.Get<Unit>(entity);
+            if (state.Board.At(unit.Layer, unit.Cell) != entity) return;
+            state.Events.Add(GameEvent.Died(entity, unit.Cell, batch));
+            state.Board.Take(unit);   // 先拿走再通知，这时就能在原地放出别的
+            Counts.Report(state, CountKind.Cleared, entity, replaced: batch != 0);
             state.Reactions.Died(state, entity);
-            TakeAway(state, entity);
+            state.World.Destroy(entity);
         }
 
         public static void Leave(GameState state, Entity entity)
         {
-            state.Events.Add(GameEvent.Left(entity, state.World.Get<Unit>(entity).Cell));
-            TakeAway(state, entity);
-        }
-
-        static void TakeAway(GameState state, Entity entity)
-        {
-            state.Board.Take(state.World.Get<Unit>(entity));
+            var unit = state.World.Get<Unit>(entity);
+            state.Events.Add(GameEvent.Left(entity, unit.Cell));
+            state.Board.Take(unit);
             state.World.Destroy(entity);
         }
     }

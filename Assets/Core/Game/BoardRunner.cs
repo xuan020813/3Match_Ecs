@@ -45,6 +45,8 @@ namespace Match3.Game
             opening.Run(state);
             Settle(state);
             state.Events.Clear();
+            state.Opened = true;
+            GoalSystem.Open(state);
             return state;
         }
 
@@ -67,7 +69,8 @@ namespace Match3.Game
                 Settle(state, turn: true, landing: input.To, other: input.From);
                 state.StepCount++;
                 state.MovesLeft--;
-                if (state.MovesLeft == 0) state.Outcome = Outcome.OutOfMoves;
+                if (GoalSystem.AllDone(state)) state.Outcome = Outcome.Won;
+                else if (state.MovesLeft == 0) state.Outcome = Outcome.OutOfMoves;
             }
             return new StepResult(reject, state.Events, state.Outcome, state.MovesLeft, state.Checksum());
         }
@@ -101,34 +104,45 @@ namespace Match3.Game
             {
                 match.Run(state, landing, other);
                 landing = other = -1;
+                bool counted = false;
                 if (state.Attacks.Count == 0 && round > 0)   // 第一轮没有攻击也往下走：开局时可能有空格要落、要补
                 {
-                    if (!turnEnd || !reactions.TurnEnd(state)) return;
-                    turnEnd = false;
+                    int before = state.Reports;
+                    if (!GoalSystem.Settle(state))   // 有目标刚完成，先把它引起的算完
+                    {
+                        if (!turnEnd || !reactions.TurnEnd(state)) return;
+                        turnEnd = false;
+                    }
+                    counted = state.Reports != before;
                 }
-                if (state.Attacks.Count > 0) Fight(state);
+                if (state.Attacks.Count > 0 || counted) Fight(state);
                 Drop(state);
                 if (!firstFall) continue;
                 firstFall = false;
+                int reports = state.Reports;
                 if (!reactions.FirstFall(state)) continue;
-                if (state.Attacks.Count > 0) Fight(state);
+                if (state.Attacks.Count > 0 || state.Reports != reports) Fight(state);
                 Drop(state);
             }
             throw new InvalidOperationException("消了 " + MaxRounds + " 轮还没有停下来，请检查关卡 " + state.Config.Level.Id + " 的颜色和补充配置。");
         }
 
-        /// <summary>这一轮的攻击全部打完：匹配 → 合成 → 爆炸和连锁 → 寻路。</summary>
+        /// <summary>这一轮的攻击全部打完：匹配 → 合成 → 爆炸和连锁 → 寻路。没有攻击也能来：只是刚报了数，要让听的人在「一轮打完」时处理。</summary>
         void Fight(GameState state)
         {
+            int reports;
+            bool Busy() => state.Attacks.Count > 0 || state.Seeks.Count > 0 || state.Reports != reports;
             attack.Run(state, state.Attacks.Count);   // 只有匹配，和玩家直接触发的那一下；它们引起的爆炸排在后面
             merge.Run(state);
             do
             {
                 attack.Run(state);
                 while (SeekSystem.LaunchNext(state)) attack.Run(state);
+                reports = state.Reports;
                 reactions.AttacksDone(state);
+                if (!Busy()) GoalSystem.Settle(state);
             }
-            while (state.Attacks.Count > 0 || state.Seeks.Count > 0);
+            while (Busy());
         }
 
         void Drop(GameState state)

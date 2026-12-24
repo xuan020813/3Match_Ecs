@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using System.Runtime.InteropServices;
 
@@ -16,7 +17,11 @@ namespace Match3.Ecs
             Max = attribute.Max;
             One = attribute.One;
             Except = attribute.Except;
+            Optional = attribute.Optional;
+            blank = Activator.CreateInstance(info.FieldType);
         }
+
+        readonly object blank;
 
         public string Name { get; }
         /// <summary>代码里的字段名，编辑器用它找到要改的数据。</summary>
@@ -28,57 +33,84 @@ namespace Match3.Ecs
         public bool One { get; }
         /// <summary>枚举里不能在这里选的那一项。−1 就是都能选。</summary>
         public int Except { get; }
+        /// <summary>内容文件里可以不写，不写就是 0、否、空。</summary>
+        public bool Optional { get; }
         FieldInfo Info { get; }
 
         /// <summary><paramref name="component"/> 是装箱的组件，直接改它。</summary>
         public void Set(object component, object value) => Info.SetValue(component, value);
         public object Get(object component) => Info.GetValue(component);
+        /// <summary>写文件时不用写出来：可以省略，又正好是默认值。</summary>
+        public bool IsOmitted(object component) => Optional && Get(component).Equals(blank);
     }
 
     /// <summary>组件上可以逐个单独设的一项开局状态，见 <see cref="OpeningAttribute"/>。</summary>
     public sealed class OpeningField
     {
         readonly FieldInfo info, limit;
+        readonly int[] choices;   // 枚举能选的那些
 
         internal OpeningField(FieldInfo info, OpeningAttribute attribute)
         {
             this.info = info;
             Name = attribute.Name;
             Otherwise = attribute.Otherwise;
+            string where = info.DeclaringType.Name + "." + info.Name + " 的 [Opening] ";
+            var own = Activator.CreateInstance(Type) as IOpeningValue;
+            if (Type.IsEnum) choices = Labels.Of(Type).Select(label => label.Value).ToArray();
+            else if (Type != typeof(int) && own == null) throw new ArgumentException(where + "只能标在 int、枚举，或者实现了 IOpeningValue 的结构上。");
+            if (attribute.Limit == null) return;
+            var limitType = own == null ? Type : own.LimitType;
             limit = info.DeclaringType.GetField(attribute.Limit);
-            if (limit == null || limit.FieldType != info.FieldType || limit.GetCustomAttribute<FieldAttribute>() == null)
-                throw new ArgumentException(info.DeclaringType.Name + "." + info.Name + " 的 [Opening] 要写一个同类型的参数当限制。");
+            if (limit == null || limit.FieldType != limitType || limit.GetCustomAttribute<FieldAttribute>() == null)
+                throw new ArgumentException(where + "要写一个 " + limitType.Name + " 类型的参数当限制。");
         }
 
         public string Name { get; }
         /// <summary>没有单独设时是什么样。</summary>
         public string Otherwise { get; }
-        /// <summary>int，或者一个多选枚举。</summary>
+        /// <summary>int、枚举，或者一个 <see cref="IOpeningValue"/>。</summary>
         public Type Type => info.FieldType;
         /// <summary>它在哪个组件上。</summary>
         public ComponentType Component { get; internal set; }
 
-        /// <summary>整数是最大能设多少，枚举是能选的那几位。</summary>
-        public int LimitOf(object component) => (int)limit.GetValue(component);
+        /// <summary>管着它的参数在这个组件上是多少，没有限制就是 null。整数是最大能设多少，枚举是能选的那几位。</summary>
+        public object LimitOf(object component) => limit?.GetValue(component);
 
         /// <summary>参数是这样的组件，能不能设成 <paramref name="value"/>。</summary>
-        public bool Allows(object component, int value)
+        /// <param name="value">类型和 <see cref="Type"/> 一样；枚举也可以给数字。</param>
+        public bool Allows(object component, object value)
         {
-            int most = LimitOf(component);
-            return Type == typeof(int) ? value >= 1 && value <= most : value != 0 && (value & (value - 1)) == 0 && (value & ~most) == 0;
+            object most = LimitOf(component);
+            if (value is IOpeningValue own) return own.Fits(most);
+            int number = (int)value;
+            if (Type == typeof(int)) return number >= 1 && (most == null || number <= (int)most);
+            return Array.IndexOf(choices, number) >= 0 && (most == null || (number & ~(int)most) == 0);
         }
 
         /// <summary><paramref name="component"/> 是装箱的组件，直接改它。</summary>
-        internal void Set(object component, int value) => info.SetValue(component, Type == typeof(int) ? (object)value : Enum.ToObject(Type, value));
+        internal void Set(object component, object value) => info.SetValue(component, value);
     }
 
     /// <summary>单独设的一项开局状态，和它的值。</summary>
     public readonly struct Opening
     {
-        public Opening(OpeningField field, int value) { Field = field; Value = value; }
+        readonly Opening[] inner;
+
+        /// <param name="value">类型和 <see cref="OpeningField.Type"/> 一样；枚举也可以给数字。</param>
+        /// <param name="inner">见 <see cref="Inner"/>。</param>
+        public Opening(OpeningField field, object value, params Opening[] inner)
+        {
+            Field = field;
+            Value = value is int number && field.Type.IsEnum ? Enum.ToObject(field.Type, number) : value;
+            this.inner = inner;
+        }
+
         public readonly OpeningField Field;
-        /// <summary>枚举也存成数字。</summary>
-        public readonly int Value;
+        /// <summary>装箱的值，类型就是 <see cref="OpeningField.Type"/>。int 和枚举都能直接转成 <c>(int)</c>。</summary>
+        public readonly object Value;
+        /// <summary>值选的是另一种实体时，那一个自己单独设的几项。组件里存不下，要用的系统到这里取。</summary>
+        public IReadOnlyList<Opening> Inner => inner ?? Array.Empty<Opening>();
     }
 
     /// <summary>一种组件的说明：名字、参数、依赖。读内容文件和编辑器画卡片都靠它。</summary>
@@ -122,7 +154,34 @@ namespace Match3.Ecs
     sealed class ComponentType<T> : ComponentType where T : unmanaged
     {
         internal ComponentType(ComponentAttribute attribute, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<OpeningField> openings, IReadOnlyList<ComponentType> requires)
-            : base(typeof(T), attribute, index, fields, openings, requires) { }
+            : base(typeof(T), attribute, index, fields, openings, requires)
+        {
+            // 每次只填一个 int，看哪个字段变了，就知道它属于谁。
+            var one = new T[1];
+            var ints = MemoryMarshal.Cast<T, int>(one);
+            Optional = new bool[ints.Length];
+            for (int i = 0; i < ints.Length; i++)
+            {
+                ints[i] = 1;
+                Optional[i] = IsOptional(one[0], default(T));
+                ints[i] = 0;
+            }
+        }
+
+        static bool IsOptional(object one, object blank)
+        {
+            if (one is int || one is Enum) return false;
+            foreach (var info in ComponentSet.InstanceFields(one.GetType()))
+            {
+                object value = info.GetValue(one), none = info.GetValue(blank);
+                if (value.Equals(none)) continue;
+                return info.GetCustomAttribute<FieldAttribute>()?.Optional == true || info.IsDefined(typeof(AddedLaterAttribute)) || IsOptional(value, none);
+            }
+            return false;
+        }
+
+        /// <summary>组件里的第几个 int 属于可省略的参数，或者标了 <see cref="AddedLaterAttribute"/>。</summary>
+        internal readonly bool[] Optional;
 
         public override object NewBoxed() => default(T);
         public override ComponentValue ToValue(object boxed) => new ComponentValue<T>(this, (T)boxed);
@@ -231,7 +290,7 @@ namespace Match3.Ecs
             return count;
         }
 
-        static FieldInfo[] InstanceFields(Type type)
+        internal static FieldInfo[] InstanceFields(Type type)
             => type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
     }
 }

@@ -24,8 +24,10 @@ namespace Match3.Game
     {
         /// <summary>还在玩。</summary>
         Playing,
-        /// <summary>步数用完了。关卡目标还没有做，做了以后在这里分出胜和负。</summary>
+        /// <summary>步数用完了。写了目标的，就是没有完成，输了；没有写目标的，只会这样结束。</summary>
         OutOfMoves,
+        /// <summary>目标全部完成，赢了。最后一步才完成的也算。</summary>
+        Won,
     }
 
     /// <summary>一步的结果。<see cref="Events"/> 在下一次 Step 之前有效，要留着就自己复制。</summary>

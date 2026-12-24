@@ -80,7 +80,8 @@ namespace Match3.Game
             return works;
         }
 
-        static bool CanSwap(GameState state, Entity entity)
+        /// <summary>它自己能不能换位置：在棋子层、占一格、可交换。没有棋子就不能。</summary>
+        public static bool CanSwap(GameState state, Entity entity)
         {
             if (entity.IsNone) return false;
             var unit = state.World.Get<Unit>(entity);

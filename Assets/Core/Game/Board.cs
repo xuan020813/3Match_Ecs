@@ -82,6 +82,20 @@ namespace Match3.Game
             cells[total++] = Cell(x, y);
         }
 
+        /// <summary>它要占的每一格都在棋盘里，而且它那一层还空着。</summary>
+        internal bool IsFree(in Unit unit)
+        {
+            for (int y = 0; y < unit.Height; y++)
+                for (int x = 0; x < unit.Width; x++)
+                {
+                    int column = X(unit.Cell) + x, row = Y(unit.Cell) + y;
+                    if (unit.Cell < 0 || !Inside(column, row)) return false;
+                    int cell = Cell(column, row);
+                    if (!Exists(cell) || !At(unit.Layer, cell).IsNone) return false;
+                }
+            return true;
+        }
+
         internal void Put(Entity entity, in Unit unit) => Fill(unit, entity);
         internal void Take(in Unit unit) => Fill(unit, Entity.None);
 

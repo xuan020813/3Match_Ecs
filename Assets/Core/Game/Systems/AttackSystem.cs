@@ -23,7 +23,8 @@ namespace Match3.Game
                 foreach (var (entity, cell, kind) in targets)
                 {
                     if (!state.World.IsAlive(entity)) continue;
-                    if (!attack.Into.IsNone && kind == attack.Kind && BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece])) Replace(state, attack, entity, cell);
+                    // 颜色和方向不沿用，每一颗都重新随机。
+                    if (!attack.Into.IsNone && kind == attack.Kind && CanConvert(state, entity)) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
                     else Hit(state, attack, entity, cell, kind);
                 }
                 if (!attack.Into.IsNone) SetOffMade(state, attack);
@@ -55,9 +56,10 @@ namespace Match3.Game
         {
             targets.Clear();
             for (int i = 0; i < cells.Length; i++) Find(state, attack, state.Board.Top(cells[i]), cells[i], KindAt(attack, cells.Length, i));
-            if (!attack.Into.IsNone) return;   // 换成别的棋子不算挨打，碰不到地面
             for (int i = 0; i < cells.Length; i++)
             {
+                // 换成别的棋子不算挨打，碰不到地面；换不了的照常挨打，也就照常碰到。
+                if (!attack.Into.IsNone && (state.Board.Top(cells[i]).IsNone || CanConvert(state, state.Board.Top(cells[i])))) continue;
                 var ground = state.Board.At(Layer.Ground, cells[i]);
                 if (ground.IsNone) continue;
                 var kind = KindAt(attack, cells.Length, i);
@@ -65,6 +67,10 @@ namespace Match3.Game
                 if (kind == DamageKinds.None ? state.Board.Top(cells[i]).IsNone : ReachesGround(state, cells[i])) Find(state, attack, ground, cells[i], kind);
             }
         }
+
+        /// <summary>能不能换成别的棋子：棋子层上占一格的，没有勾「不会被换掉」。</summary>
+        static bool CanConvert(GameState state, Entity entity)
+            => BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece]) && (!state.World.TryGet(entity, out PieceColor color) || color.Irreplaceable == YesNo.No);
 
         static DamageKinds KindAt(in Attack attack, int cells, int i) => i < cells - attack.Splash ? attack.Kind : DamageKinds.Splash;
 
@@ -83,13 +89,6 @@ namespace Match3.Game
             return false;
         }
 
-        /// <summary>原地换成别的棋子。不是死亡，它自己的效果不会发生。</summary>
-        void Replace(GameState state, in Attack attack, Entity entity, int cell)
-        {
-            Lifecycle.Leave(state, entity);
-            made.Add(Lifecycle.Spawn(state, attack.Into.Index, cell));
-        }
-
         /// <summary>发起的那一格也放上一个，然后全部一起触发：先都扣血，它们引起的攻击排在后面。</summary>
         void SetOffMade(GameState state, in Attack attack)
         {
@@ -101,9 +100,13 @@ namespace Match3.Game
         void Hit(GameState state, in Attack attack, Entity entity, int cell, DamageKinds kind)
         {
             ref var health = ref state.World.Get<Health>(entity);
+            int before = health.Current;
             if (health.Current == 0) return;   // 打空了还留着的
-            health.Current = Math.Max(0, health.Current - attack.Damage);
+            if (health.KeepsHealth == YesNo.No) health.Current = Math.Max(0, health.Current - attack.Damage);
             state.Events.Add(GameEvent.Damaged(entity, cell, health.Current, kind));
+            int lost = before - health.Current;
+            Counts.Report(state, CountKind.Struck, entity, cell: cell);
+            if (lost > 0) Counts.Report(state, CountKind.HealthLost, entity, lost, cell);
             state.Reactions.Hurt(state, entity, attack, kind, cell);
             // 上面这一句可能已经给它回了血，或者让它离开了。下面问「要不要留下」时也一样。
             if (!state.World.IsAlive(entity) || state.World.Get<Health>(entity).Current > 0) return;

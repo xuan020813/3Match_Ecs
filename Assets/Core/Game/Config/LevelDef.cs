@@ -26,6 +26,24 @@ namespace Match3.Game
         public readonly int Weight;
     }
 
+    /// <summary>要收集的一项。</summary>
+    public readonly struct Collect
+    {
+        public Collect(int piece, int count, Colors color = Colors.None) { Piece = piece; Count = count; Color = color; }
+        public readonly int Piece;
+        public readonly int Count;
+        /// <summary>None 是什么颜色都算。</summary>
+        public readonly Colors Color;
+    }
+
+    /// <summary>给一组写的收集要求，组里是「编号」相同的那些。</summary>
+    public sealed class GroupGoal
+    {
+        public GroupGoal(int group, IReadOnlyList<Collect> collects) { Group = group; Collects = collects; }
+        public int Group { get; }
+        public IReadOnlyList<Collect> Collects { get; }
+    }
+
     /// <summary>一关的配置。格子编号是 行 × 宽 + 列，第 0 行在最上面。</summary>
     public sealed class LevelDef
     {
@@ -44,15 +62,33 @@ namespace Match3.Game
         public IReadOnlyList<int> RandomCells = new int[0];
         /// <summary>从顶上补充什么。空的就不补充。</summary>
         public IReadOnlyList<SpawnWeight> Spawns = new SpawnWeight[0];
+        /// <summary>出口在哪几格。</summary>
+        public IReadOnlyList<int> ExitCells = new int[0];
+        /// <summary>出生格是哪几格。</summary>
+        public IReadOnlyList<int> BirthCells = new int[0];
+        /// <summary>开局时哪几格有水。</summary>
+        public IReadOnlyList<int> WaterCells = new int[0];
+        /// <summary>关卡目标，先后就是显示的先后。空的就没有输赢，只有步数用完。</summary>
+        public IReadOnlyList<Goal> Goals = new Goal[0];
+        /// <summary>给哪几组写了收集要求。排在前面的优先。</summary>
+        public IReadOnlyList<GroupGoal> Groups = new GroupGoal[0];
 
-        /// <summary>单独设过的，换成的棋子也能这样设才留着。</summary>
+        /// <summary>单独设过的，换成的棋子也能这样设才留着。里面装着的、要收集的也跟着换。</summary>
         /// <param name="to">每种棋子换成哪一种，不换的就是它自己。</param>
         internal LevelDef Replaced(int[] to, IReadOnlyList<PieceDef> pieces)
         {
             var level = (LevelDef)MemberwiseClone();
-            level.Placements = Placements.Select(p => new Placement(to[p.Piece], p.Cell, p.Openings.Where(pieces[to[p.Piece]].Components.Allows).ToArray())).ToArray();
+            level.Placements = Placements.Select(p => new Placement(to[p.Piece], p.Cell, Replaced(p.Openings, to[p.Piece], to, pieces))).ToArray();
             level.Spawns = Spawns.Select(s => new SpawnWeight(to[s.Piece], s.Weight)).ToArray();
+            level.Goals = Goals.Select(goal => new Goal(to[goal.Piece], goal.Kind, goal.Count, new Traits(goal.Colors).For(pieces[to[goal.Piece]]).Color)).ToArray();
+            level.Groups = Groups.Select(group => new GroupGoal(group.Group,
+                group.Collects.Select(c => new Collect(to[c.Piece], c.Count, new Traits(c.Color).For(pieces[to[c.Piece]]).Color)).ToArray())).ToArray();
             return level;
         }
+
+        /// <summary>先问 <paramref name="piece"/> 能不能这样设，再换里面装的：限制里写的是换之前的，换出来的不用再在里面。</summary>
+        static Opening[] Replaced(IReadOnlyList<Opening> openings, int piece, int[] to, IReadOnlyList<PieceDef> pieces)
+            => openings.Where(pieces[piece].Components.Allows).Select(opening => opening.Value is PieceRef inside
+                ? new Opening(opening.Field, PieceRef.To(to[inside.Index]), Replaced(opening.Inner, to[inside.Index], to, pieces)) : opening).ToArray();
     }
 }

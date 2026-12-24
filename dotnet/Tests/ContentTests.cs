@@ -209,7 +209,7 @@ namespace Match3.Tests
         [InlineData("pieces/test-blaster", "单格", "单格 3", "「伤害范围」要写成")]
         [InlineData("pieces/test-blaster", "\"伤害类型\": \"爆炸\"", "\"伤害类型\": [\"爆炸\"]", "能选的有：匹配、爆炸")]
         [InlineData("pieces/test-blaster", "\"伤害类型\": \"爆炸\"", "\"伤害类型\": \"溅射\"", "能选的有：匹配、爆炸")]
-        [InlineData("pieces/test-blaster", "[\"覆盖物\", \"血量最少\"]", "\"覆盖物\"", "「终点规则」要写成一串，排在前面的先比，每项最多写一次，能选的有：覆盖物、障碍、只吃爆炸、血量最少")]
+        [InlineData("pieces/test-blaster", "[\"覆盖物\", \"血量最少\"]", "\"覆盖物\"", "「终点规则」要写成一串，排在前面的先比，每项最多写一次，能选的有：覆盖物、障碍、只吃爆炸、血量最少、关卡目标")]
         [InlineData("pieces/test-blaster", "\"血量最少\"", "\"覆盖物\"", "每项最多写一次")]
         [InlineData("pieces/test-blaster", "\"血量最少\"", "\"血量最多\"", "每项最多写一次")]
         [InlineData("pieces/test-blaster", "\"点击时\": true, \"交换时\": true", "\"点击时\": false, \"交换时\": false", "至少要勾一个")]

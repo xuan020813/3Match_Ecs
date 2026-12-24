@@ -24,17 +24,8 @@ namespace Match3.Game
         /// <summary>这个棋子能不能放在这里：每一格都在棋盘里，而且同一层还空着。</summary>
         public bool Fits(int piece, int cell)
         {
-            var board = State.Board;
             var def = State.Config.Pieces[piece];
-            for (int y = 0; y < def.Height; y++)
-                for (int x = 0; x < def.Width; x++)
-                {
-                    int column = board.X(cell) + x, row = board.Y(cell) + y;
-                    if (cell < 0 || !board.Inside(column, row)) return false;
-                    int at = board.Cell(column, row);
-                    if (!board.Exists(at) || !board.At(def.Layer, at).IsNone) return false;
-                }
-            return true;
+            return State.Board.IsFree(new Unit { Cell = cell, Layer = def.Layer, Width = def.Width, Height = def.Height });
         }
 
         /// <summary>放一个棋子，算到盘面稳定：下面空着就会掉下去。要先用 <see cref="Fits"/> 确认放得下。</summary>
@@ -44,14 +35,14 @@ namespace Match3.Game
             return State.Events;
         }
 
-        /// <summary>打掉这一格的棋子。它自己点了就会触发的话，走它自己的触发。没有血量的打不掉，返回不成立。</summary>
+        /// <summary>打掉这一格的棋子。它自己点了就会触发的话，走它自己的触发。没有血量的、不扣血的打不掉，返回不成立。</summary>
         public StepResult Destroy(int cell)
         {
             var click = PlayerInput.Click(cell);
             var result = runner.Step(State, click);
             if (result.Reject != Reject.NotClickable) return result;
             var entity = State.Board.TopOrGround(cell);
-            if (entity.IsNone || !State.World.TryGet(entity, out Health health)) return result;
+            if (entity.IsNone || !State.World.TryGet(entity, out Health health) || health.KeepsHealth == YesNo.Yes) return result;
             if (State.Board.Top(cell).IsNone)   // 地面点不到，直接打掉
             {
                 runner.Hit(State, cell, DamageKinds.None, health.Current);

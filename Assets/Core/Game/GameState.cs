@@ -29,12 +29,22 @@ namespace Match3.Game
         public int StepCount { get; internal set; }
         public Outcome Outcome { get; internal set; }
 
+        /// <summary>每条目标还差几个，先后和关卡里写的一样。开局算完才有；没有写目标的关卡一直是空的。</summary>
+        public IReadOnlyList<GoalProgress> Goals => GoalList;
+        internal GoalProgress[] GoalList = System.Array.Empty<GoalProgress>();
+
         /// <summary>等着结算的攻击。一步走完时总是空的。</summary>
         public AttackQueue Attacks { get; } = new AttackQueue();
         /// <summary>等着出发的寻路，攻击都结算完才轮到它们。一步走完时总是空的。</summary>
         internal EventQueue<SeekShot> Seeks { get; } = new EventQueue<SeekShot>();
         /// <summary>这一轮刚合成出来的：下落之前什么伤害都不受，免得刚生成就被引爆。自己触发不算受伤。一步走完时总是空的。</summary>
         internal List<Entity> JustMade { get; } = new List<Entity>();
+        /// <summary>开局已经算完。在那以前发生的不报数，见 <see cref="Counts"/>。不算局面。</summary>
+        internal bool Opened { get; set; }
+        /// <summary>已经开始过几批动作，见 <see cref="BoardActions.NewBatch"/>。只给画面认哪些是同时的，不算局面。</summary>
+        internal int Batches { get; set; }
+        /// <summary>已经报过几笔数，见 <see cref="Counts"/>。只用来看某个时刻里有没有又报数，不算局面。</summary>
+        internal int Reports { get; set; }
         /// <summary>这一步里发生的事。</summary>
         public EventLog<GameEvent> Events { get; } = new EventLog<GameEvent>();
 
@@ -48,6 +58,11 @@ namespace Match3.Game
             checksum.Add((int)Outcome);
             Board.AddTo(ref checksum);
             World.AddTo(ref checksum);
+            foreach (var progress in GoalList)
+            {
+                checksum.Add(progress.Left);
+                checksum.Add(progress.Told ? 1 : 0);
+            }
             return checksum.Value;
         }
     }
