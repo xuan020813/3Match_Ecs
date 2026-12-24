@@ -23,6 +23,7 @@ namespace Match3.Game
             .Add<Passage>()
             .Add<ExitCollect>()
             .Add<Climb>()
-            .Add<Belt>();
+            .Add<Belt>()
+            .Add<Spread>();
     }
 }

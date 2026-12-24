@@ -8,7 +8,7 @@ namespace Match3.Tests
 {
     /// <summary>
     /// 会自己动的棋子用的盘面，写法和 <see cref="TestBoard"/> 一样，多几个字符：<c>T</c> 是乌龟，<c>F</c> 是跳跳蛙，<c>W</c> 是小鸟，<c>r</c> 是羽毛（红的），
-    /// <c>H</c> 是桥洞，<c>Z</c> 是按钮：点一下只花一步，别的什么也不发生。覆盖层上 <c>l</c> 是树叶，<c>j</c> 是跟着走的冰，<c>J</c> 是奖杯。
+    /// <c>M</c> 是竹子，<c>H</c> 是桥洞，<c>Z</c> 是按钮：点一下只花一步，别的什么也不发生。覆盖层上 <c>l</c> 是树叶，<c>j</c> 是跟着走的冰，<c>J</c> 是奖杯。
     /// 地面层上 <c>^</c> <c>v</c> <c>&lt;</c> <c>&gt;</c> 是朝着四边的传送带，<c>A</c> <c>V</c> <c>(</c> <c>)</c> 是朝着四边的奖杯架，只容得下奖杯。
     /// </summary>
     static class MovingBoard
@@ -34,6 +34,8 @@ namespace Match3.Tests
             ('^', new PieceDef("belt", "传送带", new Blueprint(C.Value<PieceGroup>(), C.Value<PieceDirection>(), C.Value<Belt>()), Layer.Ground)),
             ('A', new PieceDef("rack", "奖杯架", new Blueprint(C.Value<PieceGroup>(), C.Value<PieceDirection>(),
                 C.Value(new Belt { Only = PieceRef.To(TestBoard.Pieces.Count + 8) })), Layer.Ground)),   // 前面第二个，奖杯
+            ('M', new PieceDef("bamboo", "竹子", new Blueprint(
+                C.Value(new Health { Max = 1, Takes = DamageKinds.Splash | DamageKinds.Explosion }), C.Value<Passage>(), C.Value<Spread>()))),
         };
 
         /// <summary>同一种棋子，朝向不同就写成不同的字符。</summary>

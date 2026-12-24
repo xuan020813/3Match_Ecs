@@ -85,6 +85,7 @@ namespace Match3.Content
 
             bool simple = piece.Layer == Layer.Main && piece.Width == 1 && piece.Height == 1;
             if (!simple && piece.Components.Has(GameComponents.All.Get<Swappable>())) file.Error("「可交换」现在只支持棋子层上占 1x1 的棋子");
+            if (!simple && piece.Components.Has(GameComponents.All.Get<Spread>())) file.Error("「蔓延」只支持棋子层上占 1x1 的棋子，因为它要换掉旁边那一颗");
             if ((piece.Layer != Layer.Main || piece.Width * piece.Height > 2) && piece.Components.Has(GameComponents.All.Get<Fallable>()))
                 file.Error("「可下落」现在只支持棋子层上占 1x1、1x2、2x1 的棋子");
 
