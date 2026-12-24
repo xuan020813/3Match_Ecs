@@ -44,6 +44,8 @@ namespace Match3.Game
         internal List<Entity> JustMade { get; } = new List<Entity>();
         /// <summary>正在结算的这一次攻击里，不再接着挨打的：剩下的格都作废的，和刚从壳里露出来的。每次攻击开始时清空，不算局面。</summary>
         internal List<Entity> HitEnough { get; } = new List<Entity>();
+        /// <summary>因为交换才触发的，交换的另一格是哪一格。它发起的攻击带不带水，两格都要看，见 <see cref="AttackStart"/>。下落之前清空，不算局面。</summary>
+        internal List<(Entity Entity, int Other)> SetOffBySwap { get; } = new List<(Entity, int)>();
         /// <summary>开局已经算完。在那以前发生的不报数，见 <see cref="Counts"/>。不算局面。</summary>
         internal bool Opened { get; set; }
         /// <summary>已经开始过几批动作，见 <see cref="BoardActions.NewBatch"/>。只给画面认哪些是同时的，不算局面。</summary>
@@ -52,6 +54,13 @@ namespace Match3.Game
         internal int Reports { get; set; }
         /// <summary>这一步里发生的事。</summary>
         public EventLog<GameEvent> Events { get; } = new EventLog<GameEvent>();
+
+        /// <summary>它是因为交换才触发的，就是交换的另一格；不是就是 −1。</summary>
+        internal int OtherCellOf(Entity entity)
+        {
+            foreach (var (swapped, other) in SetOffBySwap) if (swapped == entity) return other;
+            return -1;
+        }
 
         /// <summary>盘面校验码：状态完全一样时才相同。</summary>
         public ulong Checksum()

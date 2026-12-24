@@ -85,7 +85,7 @@ namespace Match3.Game
             state.Events.Add(GameEvent.Merged(b, to, to));
             Lifecycle.Leave(state, a);
             Lifecycle.Leave(state, b);
-            TriggerSystem.SetOff(state, Lifecycle.Spawn(state, product, to, axis));
+            TriggerSystem.SetOff(state, Lifecycle.Spawn(state, product, to, axis), from);
             return true;
         }
 

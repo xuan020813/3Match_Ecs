@@ -79,8 +79,8 @@ namespace Match3.Content
         }
 
         static string GoalOf(Goal goal, IReadOnlyList<PieceDef> pieces)
-            => "{ \"棋子\": " + FieldCodec.Quote(pieces[goal.Piece].Id) + (goal.Colors == Colors.None ? "" : ", \"颜色\": " + FieldCodec.Write(goal.Colors, typeof(Colors)))
-                + ", \"计\": " + FieldCodec.Write(goal.Kind, typeof(CountKind)) + ", \"数量\": " + (goal.IsAll ? FieldCodec.Quote(LevelReader.All) : FieldCodec.Write(goal.Count, typeof(int))) + " }";
+            => (goal.OfCells ? "{ " : "{ \"棋子\": " + FieldCodec.Quote(pieces[goal.Piece].Id) + ", ") + (goal.Colors == Colors.None ? "" : "\"颜色\": " + FieldCodec.Write(goal.Colors, typeof(Colors)) + ", ")
+                + "\"计\": " + FieldCodec.Write(goal.Kind, typeof(CountKind)) + ", \"数量\": " + (goal.IsAll ? FieldCodec.Quote(LevelReader.All) : FieldCodec.Write(goal.Count, typeof(int))) + " }";
 
         static string GroupOf(GroupGoal group, IReadOnlyList<PieceDef> pieces)
         {

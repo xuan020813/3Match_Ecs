@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Match3.Ecs;
 
 namespace Match3.Game
@@ -61,6 +62,29 @@ namespace Match3.Game
                     if (board.Exists(board.Cell(column, row))) cells[count++] = board.Cell(column, row);
                 }
             return count;
+        }
+
+        /// <summary>
+        /// 一直打到边的形状，是从中心一格一格往外走的几条：先横着的，从上到下，再竖着的，从左到右，两头各一条，都从中心那一格走起。
+        /// 别的形状一条也没有，它们一下打一整片。
+        /// </summary>
+        /// <returns>第一格，走一步加多少，一共走几格。不存在的格也数在里面。</returns>
+        internal IEnumerable<(int First, int Step, int Count)> Arms(Board board, int cell, int width, int height, Axes axis)
+        {
+            if (Shape != AreaShape.Line && Shape != AreaShape.LineCross) yield break;
+            int x = board.X(cell), y = board.Y(cell);
+            bool cross = Shape == AreaShape.LineCross;
+            int wider = cross ? (Size - width) / 2 : 0, taller = cross ? (Size - height) / 2 : 0;
+            for (int row = Math.Max(0, y - taller); (cross || axis == Axes.Horizontal) && row < Math.Min(board.Height, y + height + taller); row++)
+            {
+                yield return (board.Cell(x + width - 1, row), -1, x + width);
+                yield return (board.Cell(x, row), 1, board.Width - x);
+            }
+            for (int column = Math.Max(0, x - wider); (cross || axis == Axes.Vertical) && column < Math.Min(board.Width, x + width + wider); column++)
+            {
+                yield return (board.Cell(column, y + height - 1), -board.Width, y + height);
+                yield return (board.Cell(column, y), board.Width, board.Height - y);
+            }
         }
 
         public override string ToString()

@@ -13,8 +13,9 @@ namespace Match3.Game
             Span<int> cells = stackalloc int[state.Board.CellCount];
             var axis = Traits.Of(state.World, entity).Axis;
             int count = explosion.Area.Cells(state.Board, unit.Cell, unit.Width, unit.Height, axis, cells);
+            var start = new AttackStart(explosion.Area, axis, unit.Width, unit.Height, state.OtherCellOf(entity));
             // 几遍连着排，被它引爆的都排在后面。
-            for (int i = 0; i < explosion.Count; i++) state.Attacks.Enqueue(new Attack(entity, DamageKinds.Explosion, explosion.Damage, unit.Cell, axis: axis), cells.Slice(0, count));
+            for (int i = 0; i < explosion.Count; i++) state.Attacks.Enqueue(new Attack(entity, DamageKinds.Explosion, explosion.Damage, unit.Cell, axis: axis, start: start), cells.Slice(0, count));
         }
     }
 }

@@ -11,6 +11,7 @@ namespace Match3.Content
     /// 占多格的棋子写在左上角，其余几格写 <c>.</c>。「覆盖」是盖在上面的另一张，「地面」是铺在下面的另一张，都可以不写。
     /// 「出口」「出生格」「有水」是给格子做的标记，各是一样大的一张，<c>#</c> 是有，<c>.</c> 是没有，也都可以不写。
     /// 「目标」一行一条：<c>{ "棋子": "a", "颜色": ["红"], "计": "消除", "数量": 20 }</c>，「颜色」可以不写，「数量」可以写 <c>"全部"</c>。
+    /// 铺满草地的不看棋子，只有一种写法：<c>{ "计": "铺满草地", "数量": "全部" }</c>。
     /// </summary>
     static class LevelReader
     {
@@ -56,7 +57,7 @@ namespace Match3.Content
             var random = new List<int>();
             var taken = Place(file, level, legend, pieces, main, Layer.Main, placements, random);
             if (cover != null) Place(file, level, legend, pieces, cover, Layer.Cover, placements, random);
-            if (ground != null) Place(file, level, legend, pieces, ground, Layer.Ground, placements, random);
+            var floored = ground == null ? null : Place(file, level, legend, pieces, ground, Layer.Ground, placements, random);
             foreach (int cell in random) if (taken[cell]) file.Error(At(level, cell) + "被占多格的棋子盖住了，要写成 .");
             if (random.Count > 0 && level.Spawns.Count == 0) file.Error("棋盘里有 ?，「补充」就不能是空的");
             var all = placements.SelectMany(p => WithInside(p.Piece, p.Openings)).ToList();
@@ -68,6 +69,8 @@ namespace Match3.Content
             level.ExitCells = ReadMarks(file, level, Exits, exits);
             level.BirthCells = ReadMarks(file, level, Births, births);
             level.WaterCells = ReadMarks(file, level, Waters, waters);
+            foreach (int cell in level.WaterCells)
+                if (floored != null && floored[cell]) file.Error("「" + Waters + "」标在了" + At(level, cell) + "，那里地面上已经铺了棋子，两样只能留一样");
             var numbers = all.SelectMany(p => p.Openings).Where(opening => opening.Field.Component.Type == typeof(PieceGroup)).Select(opening => (int)opening.Value).ToList();
             foreach (var group in level.Groups)
                 if (!numbers.Contains(group.Group)) file.Error("「组」里写了组号 " + group.Group + "，盘面上没有哪颗棋子是这个组号");
@@ -98,6 +101,15 @@ namespace Match3.Content
             var goals = new List<Goal>();
             foreach (var row in rows)
             {
+                if (row.Peek("计") is JToken kinds && FieldCodec.TryRead(kinds, typeof(CountKind), out object counted, out _) && (CountKind)counted == CountKind.Watered)
+                {
+                    row.Take("计");
+                    if (ReadCount(row) > 0) row.Error("草地要铺满全盘才算完成，「数量」只能写 \"" + All + "\"");
+                    row.Done();
+                    if (goals.Any(other => other.OfCells)) row.Error(Repeated);
+                    goals.Add(Goal.AllWatered);
+                    continue;
+                }
                 string id = row.Text("棋子");
                 object colors = Colors.None, kind = null;
                 foreach (var (name, type) in new[] { ("颜色", typeof(Colors)), ("计", typeof(CountKind)) })
@@ -115,11 +127,13 @@ namespace Match3.Content
                 var goal = new Goal(piece, (CountKind)kind, count, (Colors)colors);
                 string wrong = WhyNever(goal, pieces[piece], level);
                 if (wrong != null) row.Error(wrong);
-                if (goals.Any(other => other.Piece == goal.Piece && other.Kind == goal.Kind && other.Colors == goal.Colors)) row.Error("和前面的重复了，留一条就够");
+                if (goals.Any(other => other.Piece == goal.Piece && other.Kind == goal.Kind && other.Colors == goal.Colors)) row.Error(Repeated);
                 goals.Add(goal);
             }
             return goals;
         }
+
+        const string Repeated = "和前面的重复了，留一条就够";
 
         /// <returns>写错了就是 −1。</returns>
         static int ReadCount(Reader row)
