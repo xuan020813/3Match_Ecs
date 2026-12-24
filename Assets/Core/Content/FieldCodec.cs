@@ -10,13 +10,13 @@ using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，「十字 3」这样的范围，排好先后的「终点规则」，还有棋子的编号，没有选就是 null。</summary>
+    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，「十字 3」这样的范围，排好先后的「终点规则」，每种颜色各几次，棋子的编号，没有选就是 null，还有一串棋子的编号。</summary>
     static class FieldCodec
     {
         /// <summary>读不出来时返回 false，<paramref name="problem"/> 说明应该怎么写。</summary>
         /// <param name="one">可以多选的枚举，在这里只能选一个。</param>
         /// <param name="except">枚举里不能选的那一项。</param>
-        /// <param name="ids">全部棋子的编号，<see cref="PieceRef"/> 照它找。</param>
+        /// <param name="ids">全部棋子的编号，<see cref="PieceRef"/> 和 <see cref="PieceSet"/> 照它找。</param>
         public static bool TryRead(JToken token, Type type, out object value, out string problem, int min = int.MinValue, int max = int.MaxValue, bool one = false, int except = Labels.All, IReadOnlyList<string> ids = null)
         {
             value = null;
@@ -47,9 +47,22 @@ namespace Match3.Content
             }
             if (type == typeof(PieceRef))
             {
-                int at = token.Type == JTokenType.String ? ids.ToList().IndexOf((string)token) : -1;
+                int at = IndexOf(token, ids);
                 if (at >= 0 || token.Type == JTokenType.Null) { value = PieceRef.To(at); return true; }
                 problem = "没有「" + token + "」这个棋子。不选就写 null，能选的有：" + string.Join("、", ids);
+                return false;
+            }
+            if (type == typeof(PieceSet))
+            {
+                var chosen = (token as JArray)?.Select(id => IndexOf(id, ids)).ToList();
+                if (chosen != null && chosen.Count > 0 && !chosen.Contains(-1) && chosen.Distinct().Count() == chosen.Count) { value = PieceSet.Of(chosen.Select(PieceRef.To)); return true; }
+                problem = "要写成一串棋子的编号，至少一个，每个最多写一次，能选的有：" + string.Join("、", ids);
+                return false;
+            }
+            if (type == typeof(ColorCounts))
+            {
+                if (token is JObject counts && TryReadCounts(counts, out var read)) { value = read; return true; }
+                problem = "要写成 { \"红\": 2, \"蓝\": 1 } 这样，至少一种，次数不小于 1，能选的有：" + string.Join("、", Labels.Of(typeof(Colors)).Select(l => l.Name));
                 return false;
             }
             if (type.IsEnum)
@@ -111,6 +124,19 @@ namespace Match3.Content
             return true;
         }
 
+        static bool TryReadCounts(JObject json, out ColorCounts counts)
+        {
+            counts = default;
+            foreach (var one in json.Properties())
+            {
+                if (!TryReadNames(new JToken[] { one.Name }, Labels.Of(typeof(Colors)), out int color) || !TryReadInt(one.Value, 1, int.MaxValue, out int count)) return false;
+                counts[(Colors)color] = count;
+            }
+            return json.Count > 0;
+        }
+
+        static int IndexOf(JToken id, IReadOnlyList<string> ids) => id.Type == JTokenType.String ? ids.ToList().IndexOf((string)id) : -1;
+
         static bool TryReadPositive(string text, out int value)
             => int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out value) && value > 0;
 
@@ -134,6 +160,13 @@ namespace Match3.Content
             if (type == typeof(Area)) return Quote(value.ToString());
             if (type == typeof(SeekOrder)) return "[" + string.Join(", ", ((SeekOrder)value).ToList().Select(rule => Write(rule, typeof(SeekRule)))) + "]";
             if (type == typeof(PieceRef)) return ((PieceRef)value).IsNone ? "null" : Quote(ids[((PieceRef)value).Index]);
+            // 照编号排，不照第几个：给的棋子列表不一样时，写出来的也一样。
+            if (type == typeof(PieceSet)) return "[" + string.Join(", ", ((PieceSet)value).ToList().Select(at => ids[at]).OrderBy(id => id, StringComparer.Ordinal).Select(Quote)) + "]";
+            if (type == typeof(ColorCounts))
+            {
+                var counts = (ColorCounts)value;
+                return "{ " + string.Join(", ", Labels.Of(typeof(Colors)).Where(l => counts[(Colors)l.Value] > 0).Select(l => Quote(l.Name) + ": " + Write(counts[(Colors)l.Value], typeof(int)))) + " }";
+            }
             if (type.IsEnum)
             {
                 int bits = (int)value;

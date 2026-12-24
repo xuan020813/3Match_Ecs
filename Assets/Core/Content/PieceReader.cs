@@ -41,7 +41,7 @@ namespace Match3.Content
                 object component = type.NewBoxed();
                 foreach (var field in type.Fields)
                 {
-                    var token = card.Take(field.Name);
+                    var token = card.Take(field.Name, required: !field.Optional);
                     if (token == null) continue;
                     if (FieldCodec.TryRead(token, field.Type, out object value, out string problem, field.Min, field.Max, field.One, field.Except, ids)) field.Set(component, value);
                     else card.Error("「" + field.Name + "」" + problem);
@@ -52,9 +52,17 @@ namespace Match3.Content
             return new Blueprint(values);
         }
 
+        /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall };
+
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
         public static void CheckReferences(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            foreach (var check in ReferenceChecks) check(piece, pieces, error);
+        }
+
+        static void CheckColorBall(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
         {
             if (!piece.Components.TryGet(out ColorBall ball) || ball.Into.IsNone) return;
             var into = pieces[ball.Into.Index];
@@ -72,9 +80,11 @@ namespace Match3.Content
             foreach (var type in new[] { GameComponents.All.Get<Swappable>(), GameComponents.All.Get<Fallable>() })
                 if (!simple && piece.Components.Has(type)) file.Error("「" + type.Name + "」现在只支持棋子层上占 1x1 的棋子");
 
-            if (piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes
-                && piece.Components.TryGet(out Health health) && (health.Takes & DamageKinds.Match) == 0)
-                file.Error("「颜色」勾了「可匹配」，「血量」的「吃哪类伤害」就要选「匹配」，不然它不会参与匹配");
+            if (piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes && piece.Components.TryGet(out Health health))
+            {
+                if ((health.Takes & DamageKinds.Match) == 0) file.Error("「颜色」勾了「可匹配」，「血量」的「吃哪类伤害」就要选「匹配」，不然它不会参与匹配");
+                if (health.KeepsHealth == YesNo.Yes) file.Error("「颜色」勾了「可匹配」，「血量」就不能勾「不扣血」，不然连成形状以后消不掉，会一直匹配下去");
+            }
 
             if (piece.Layer == Layer.Ground)
             {

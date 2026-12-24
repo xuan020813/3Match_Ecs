@@ -39,22 +39,38 @@ namespace Match3.Ecs
         public bool One { get; set; }
         /// <summary>枚举里不能在这里选的那一项。不写就是都能选。</summary>
         public int Except { get; set; } = Labels.All;
+        /// <summary>
+        /// 内容文件里可以不写，那就是 0、否、空。给已有的组件加参数时都要标：旧的文件照样读得进，
+        /// 是默认值时不写出来，也不算进校验码，所以旧的内容、版本号和录像都不变。
+        /// </summary>
+        public bool Optional { get; set; }
     }
 
     /// <summary>
     /// 标在运行时状态上：同一种的每一个，开始时可以单独设这一项。没有单独设的，照平常由系统填。
-    /// 只能是 int，从 1 到上限；或者 int 的多选枚举，从允许的里面选一个。
+    /// 可以是 int，不小于 1；枚举，从标了名字的里面选一个；或者实现了 <see cref="IOpeningValue"/> 的结构。
     /// </summary>
     [AttributeUsage(AttributeTargets.Field)]
     public sealed class OpeningAttribute : Attribute
     {
-        /// <param name="limit">同一个组件里的哪个参数管着它：整数是上限，枚举是可以选哪些。</param>
+        /// <param name="limit">同一个组件里的哪个参数管着它：整数是上限，枚举是可以选哪些，结构见 <see cref="IOpeningValue.LimitType"/>。</param>
         /// <param name="otherwise">没有单独设时是什么样，写给策划看。</param>
         public OpeningAttribute(string name, string limit, string otherwise) { Name = name; Limit = limit; Otherwise = otherwise; }
+        /// <summary>没有参数管着它，怎么设都行。</summary>
+        public OpeningAttribute(string name, string otherwise) : this(name, null, otherwise) { }
         /// <summary>内容文件和编辑器里都用这个名字，全部组件里不能重复。</summary>
         public string Name { get; }
         public string Limit { get; }
         public string Otherwise { get; }
+    }
+
+    /// <summary>可以单独设的状态，不是 int 也不是枚举的，由它自己说能不能这样设。</summary>
+    public interface IOpeningValue
+    {
+        /// <summary>管着它的参数是什么类型。</summary>
+        Type LimitType { get; }
+        /// <param name="limit">管着它的参数，没有就是 null。</param>
+        bool Fits(object limit);
     }
 
     /// <summary>枚举选项的名字，用在内容文件和编辑器里；也可以标在画面组件和它的参数上，只给编辑器显示。</summary>

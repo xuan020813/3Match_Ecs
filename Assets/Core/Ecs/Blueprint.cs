@@ -63,7 +63,7 @@ namespace Match3.Ecs
             return item != null && opening.Field.Allows(item.Boxed, opening.Value);
         }
 
-        /// <summary>单独设好几项开局状态的一份。设不了的跳过。</summary>
+        /// <summary>单独设好几项开局状态的一份。没有那个组件的跳过；值在不在限制里不管，要先用 <see cref="Allows"/> 问过。</summary>
         public Blueprint With(IReadOnlyList<Opening> openings)
         {
             if (openings.Count == 0) return this;
@@ -71,7 +71,7 @@ namespace Match3.Ecs
             foreach (var opening in openings)
             {
                 int at = changed.FindIndex(item => item.Type == opening.Field.Component);
-                if (at < 0 || !Allows(opening)) continue;
+                if (at < 0) continue;
                 object component = changed[at].Boxed;   // 每次都是新装箱的，改它不影响原来那份
                 opening.Field.Set(component, opening.Value);
                 changed[at] = changed[at].Type.ToValue(component);

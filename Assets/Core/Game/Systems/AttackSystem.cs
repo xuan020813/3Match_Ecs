@@ -97,7 +97,7 @@ namespace Match3.Game
             ref var health = ref state.World.Get<Health>(entity);
             int before = health.Current;
             if (health.Current == 0) return;   // 打空了还留着的
-            health.Current = Math.Max(0, health.Current - attack.Damage);
+            if (health.KeepsHealth == YesNo.No) health.Current = Math.Max(0, health.Current - attack.Damage);
             state.Events.Add(GameEvent.Damaged(entity, cell, health.Current, kind));
             int lost = before - health.Current;
             Counts.Report(state, CountKind.Struck, entity, cell: cell);

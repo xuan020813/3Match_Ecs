@@ -142,8 +142,9 @@ key 是一串文字，由关卡外面决定带不带，核心不管它是什么�
 
 ## 加一种新玩法
 
-1. 在 `Assets/Core/Game/Components` 写组件，只放数据，字段只能是 `int`、枚举、开关 `YesNo`、选一种棋子的 `PieceRef`，或由它们组成的结构；标上 `[Serializable]` 和 `[Component("名字", "该组件允许……")]`，后面那句话会显示在卡片上；在 `GameComponents` 末尾登记，在 [组件字典](docs/components.md) 里补一段。
-   - 运行时状态想让关卡每颗单独设，就标 `[Opening("名字", nameof(管着它的参数), "没设时怎样")]`。关卡文件和关卡编辑器会自己多出这一项；写系统时，上场时已经有值的就不要再改。
+1. 在 `Assets/Core/Game/Components` 写组件，只放数据，字段只能是 `int`、枚举、开关 `YesNo`、选一种棋子的 `PieceRef`、选几种的 `PieceSet`，或由它们组成的结构；标上 `[Serializable]` 和 `[Component("名字", "该组件允许……")]`，后面那句话会显示在卡片上；在 `GameComponents` 末尾登记，在 [组件字典](docs/components.md) 里补一段。
+   - 运行时状态想让关卡每颗单独设，就标 `[Opening("名字", nameof(管着它的参数), "没设时怎样")]`，没有参数管着就不写中间那个。可以是整数、是或否、选一个的枚举、每种颜色几次的 `ColorCounts`、选一种棋子的 `PieceRef`。关卡文件和关卡编辑器会自己多出这一项；写系统时，上场时已经有值的就不要再改。
+   - 给已有的组件加参数，要标 `Optional = true`：旧的棋子文件照样读得进，内容版本和录像都不变。
 2. 在 `Assets/Authoring/Cards` 给它写一个卡片文件。面板默认按参数自动画，想要专门的控件就重写 `DrawInspector`。有 `PieceRef` 的要自己存选了哪个棋子资产，照 `ColorBallCard` 写。
 3. 在 `Assets/Core/Game/Systems` 写系统，实现关心的时刻；在 `GameSystems` 末尾登记。有哪些时刻、各能做什么，都写在 `Reactions.cs`：
    - 一个棋子的：上场、点击、交换、挨打前（打不打得动）、挨打后、打空时（要不要留下）、死亡。

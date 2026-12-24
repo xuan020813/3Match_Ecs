@@ -17,9 +17,11 @@ namespace Match3.Ecs
     {
         public T[] Data;
         readonly bool hasData;
+        readonly bool[] optional;
 
-        public Pool(ComponentType type, int capacity) : base(type)
+        public Pool(ComponentType<T> type, int capacity) : base(type)
         {
+            optional = type.Optional;
             Data = new T[capacity];
             hasData = typeof(T).GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public
                                           | System.Reflection.BindingFlags.NonPublic).Length > 0;
@@ -31,7 +33,15 @@ namespace Match3.Ecs
         {
             if (!hasData) return;
             var ints = MemoryMarshal.Cast<T, int>(new ReadOnlySpan<T>(Data, slot, 1));
-            for (int i = 0; i < ints.Length; i++) checksum.Add(ints[i]);
+            for (int i = 0; i < ints.Length; i++)
+            {
+                if (optional[i])
+                {
+                    if (ints[i] == 0) continue;   // 没有用到后来加的参数，校验码就和加它以前一样
+                    checksum.Add(i);
+                }
+                checksum.Add(ints[i]);
+            }
         }
     }
 }

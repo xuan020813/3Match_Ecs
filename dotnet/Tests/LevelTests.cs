@@ -63,7 +63,7 @@ namespace Match3.Tests
             var errors = new List<string>();
             var read = LevelFile.Read(LevelFile.Write(level, new[] { many }), "many", new[] { many }, errors);
             Assert.Empty(errors);
-            Assert.Equal(Enumerable.Range(1, 100), read.Placements.Select(p => p.Openings.Single().Value));
+            Assert.Equal(Enumerable.Range(1, 100), read.Placements.Select(p => (int)p.Openings.Single().Value));
         }
 
         /// <summary>说清楚哪里不对；读得出来的照样给，关卡编辑器才能打开它来修。</summary>
