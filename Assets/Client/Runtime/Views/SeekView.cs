@@ -83,10 +83,14 @@ namespace Match3.Client
 
         GameObject FlyerOf(Axes axis) => flyerByAxis.Or(axis, flyer);
 
-        internal void PlayHit(FxPool fx, Axes axis, Vector3 at)
+        /// <summary>落地。返回放出来的特效，没有配就是 null。</summary>
+        internal GameObject PlayHit(FxPool fx, Axes axis, Vector3 at)
         {
             var shown = hitByAxis.Or(axis, hit);
-            if (shown != null) fx.Play(shown, hitSpeed, at);
+            if (shown == null) return null;
+            var played = fx.Play(shown, hitSpeed, at);
+            BlastView.Shoot(played);
+            return played;
         }
 
         public override void PrepareFx(FxPool pool, int each)

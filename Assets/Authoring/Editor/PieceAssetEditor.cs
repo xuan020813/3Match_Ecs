@@ -122,6 +122,7 @@ namespace Match3.Authoring.Editor
             var needs = component.Requires.ToList();
             object value = card.ToValue(null).Boxed;
             if (component.Fields.Any(field => field.Type == typeof(Area) && ((Area)field.Get(value)).NeedsAxis)) needs.Add(GameComponents.All.Get<PieceAxis>());
+            if (component.Fields.Any(field => field.Type == typeof(Area) && ((Area)field.Get(value)).NeedsDirection)) needs.Add(GameComponents.All.Get<PieceDirection>());
             if (needs.Count > 0) parts.Add("需要：" + Names(needs));
             var dependents = piece.DependentsOf(component);
             if (dependents.Count > 0) parts.Add("被依赖：" + Names(dependents));
