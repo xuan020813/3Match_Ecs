@@ -19,8 +19,10 @@ namespace Match3.Game
             new ColorBallSystem(),
             new DirectionSystem(),
             new GoalSystem(),
+            // 下面几个在「第一次下落结束」时会动棋盘，先后已经定死：往上走 → 传送 → 到出口收集。
             new ClimbSystem(),
-            new ExitSystem(),   // 排在会自己动的后面：走上了出口的，当时就收
+            new BeltSystem(),
+            new ExitSystem(),
         };
     }
 }

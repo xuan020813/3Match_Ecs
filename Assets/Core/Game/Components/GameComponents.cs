@@ -22,6 +22,7 @@ namespace Match3.Game
             .Add<LooseCover>()
             .Add<Passage>()
             .Add<ExitCollect>()
-            .Add<Climb>();
+            .Add<Climb>()
+            .Add<Belt>();
     }
 }

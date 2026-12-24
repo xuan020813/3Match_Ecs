@@ -49,14 +49,17 @@ namespace Match3.Game
             return Entity.None;
         }
 
-        /// <summary>走一格。上面盖着东西的，空着也不进去。</summary>
+        /// <summary>走一格。上面盖着东西的、只容得下指定棋子的，空着也不进去。</summary>
         static void Step(GameState state, Entity entity)
         {
             int to = state.World.Get<Unit>(entity).Cell - state.Board.Width;
             while (to >= 0 && FallsThrough(state, to)) to -= state.Board.Width;
             if (to < 0) return;
             var above = state.Board.Top(to);
-            if (above.IsNone) BoardActions.Move(state, stackalloc[] { (entity, to) });
+            if (above.IsNone)
+            {
+                if (!BeltSystem.KeepsOut(state, to)) BoardActions.Move(state, stackalloc[] { (entity, to) });
+            }
             else if (ActionSystem.CanSwap(state, above)) BoardActions.Exchange(state, entity, above);
         }
 

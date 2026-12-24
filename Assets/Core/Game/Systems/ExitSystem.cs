@@ -87,7 +87,8 @@ namespace Match3.Game
         /// </summary>
         static int RankOf(GameState state, int cell)
         {
-            if (state.Board.At(Layer.Main, cell).IsNone || BoardActions.CanBeReplaced(state, cell)) return 0;
+            if (state.Board.At(Layer.Main, cell).IsNone) return BeltSystem.KeepsOut(state, cell) ? Never : 0;
+            if (BoardActions.CanBeReplaced(state, cell)) return 0;
             var top = state.Board.Top(cell);
             if (!ActionSystem.CanSwap(state, top)) return Never;
             if (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes) return 1;
