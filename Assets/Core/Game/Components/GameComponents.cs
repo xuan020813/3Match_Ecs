@@ -23,6 +23,10 @@ namespace Match3.Game
             .Add<Passage>()
             .Add<ClearTogether>()
             .Add<Chain>()
-            .Add<PieceGoal>();
+            .Add<PieceGoal>()
+            .Add<Shield>()
+            .Add<Regen>()
+            .Add<ColorHit>()
+            .Add<Container>();
     }
 }

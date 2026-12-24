@@ -37,12 +37,24 @@ namespace Match3.Game
             for (int y = 0; y < def.Height; y++)
                 for (int x = 0; x < def.Width; x++)
                 {
-                    var old = state.Board.At(def.Layer, to + state.Board.Cell(x, y));
-                    if (!old.IsNone) Lifecycle.Die(state, old, batch);
+                    int at = to + state.Board.Cell(x, y);
+                    // 顶替的是壳，里面的会露出来，也一起顶替掉。
+                    for (var old = state.Board.At(def.Layer, at); !old.IsNone; old = state.Board.At(def.Layer, at)) Lifecycle.Die(state, old, batch);
                 }
             var entity = Lifecycle.Create(state, piece, to, traits);
             state.Events.Add(GameEvent.Released(entity, source, from, to, piece, Traits.Of(state.World, entity), batch));
             return entity;
+        }
+
+        /// <summary>壳死了，把装在里面的 <paramref name="held"/> 放到它那一格。同一次攻击打不到它，下一次就打得到。</summary>
+        public static void Reveal(GameState state, Entity shell, Entity held)
+        {
+            int cell = state.World.Get<Unit>(shell).Cell;
+            ref var unit = ref state.World.Get<Unit>(held);
+            unit.Cell = cell;
+            Lifecycle.Put(state, held, unit);
+            state.HitEnough.Add(held);
+            state.Events.Add(GameEvent.Released(held, shell, cell, cell, unit.Piece, Traits.Of(state.World, held), NewBatch(state)));
         }
 
         /// <summary>原地变成另一种，颜色和方向能沿用的沿用。原来的是离场，不是死亡，自己的效果不会发生。</summary>

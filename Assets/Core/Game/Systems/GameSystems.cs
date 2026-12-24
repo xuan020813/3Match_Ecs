@@ -22,6 +22,10 @@ namespace Match3.Game
             new ClearTogetherSystem(),
             new ChainSystem(),
             new PieceGoalSystem(),
+            new ShieldSystem(),
+            new RegenSystem(),
+            new ColorHitSystem(),
+            new ContainerSystem(),
         };
     }
 }

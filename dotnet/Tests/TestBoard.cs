@@ -227,7 +227,7 @@ namespace Match3.Tests
             return rows;
         }
 
-        static char LetterOf(GameState state, Entity e) => state.World.Get<Unit>(e).Piece <= Extra.Length ? Extra[state.World.Get<Unit>(e).Piece - 1].Letter : '?';
+        static char LetterOf(GameState state, Entity e) => state.World.Get<Unit>(e).Piece is var piece && piece < Pieces.Count ? Extra[piece - 1].Letter : '?';
 
         static int ColorIndex(Colors color) => System.Numerics.BitOperations.TrailingZeroCount((int)color);
 
@@ -239,5 +239,12 @@ namespace Match3.Tests
         }
 
         public static int HealthAt(GameState state, int x, int y) => state.World.Get<Health>(state.Board.Top(state.Board.Cell(x, y))).Current;
+
+        /// <summary>写成 <c>?</c> 的那几颗，在关卡里单独设过这几项。</summary>
+        public static GameConfig Set(this GameConfig config, params Opening[] openings)
+        {
+            config.Level.Placements = config.Level.Placements.Select(p => p.Piece == Pieces.Count ? new Placement(p.Piece, p.Cell, openings) : p).ToArray();
+            return config;
+        }
     }
 }

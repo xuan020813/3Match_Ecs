@@ -17,6 +17,7 @@ namespace Match3.Game
         }
 
         public GameConfig Config { get; }
+        /// <summary>全部棋子，也有不在棋盘上的，见 <see cref="Unit.OnBoard"/>。</summary>
         public World World { get; }
         public Board Board { get; }
         /// <summary>这一局用哪些反应系统。开局以后不变，不算局面。</summary>
@@ -39,6 +40,8 @@ namespace Match3.Game
         internal EventQueue<SeekShot> Seeks { get; } = new EventQueue<SeekShot>();
         /// <summary>这一轮刚合成出来的：下落之前什么伤害都不受，免得刚生成就被引爆。自己触发不算受伤。一步走完时总是空的。</summary>
         internal List<Entity> JustMade { get; } = new List<Entity>();
+        /// <summary>正在结算的这一次攻击里，不再接着挨打的：剩下的格都作废的，和刚从壳里露出来的。每次攻击开始时清空，不算局面。</summary>
+        internal List<Entity> HitEnough { get; } = new List<Entity>();
         /// <summary>开局已经算完。在那以前发生的不报数，见 <see cref="Counts"/>。不算局面。</summary>
         internal bool Opened { get; set; }
         /// <summary>已经开始过几批动作，见 <see cref="BoardActions.NewBatch"/>。只给画面认哪些是同时的，不算局面。</summary>

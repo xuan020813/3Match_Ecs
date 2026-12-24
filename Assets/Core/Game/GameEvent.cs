@@ -38,6 +38,7 @@ namespace Match3.Game
         Spawned,
         /// <summary>
         /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了。
+        /// 装在壳里的露出来也是这一条，Other 是刚死亡的壳。
         /// Piece 是它的种类，Traits 是它的颜色和方向，Value 是批号：批号相同的同时放出。
         /// </summary>
         Released,
@@ -57,6 +58,8 @@ namespace Match3.Game
         /// Entity 是那一组里编号最小的一颗，在 To 格；同组的都一样变了，见 <see cref="PieceGoal"/>。
         /// </summary>
         Collected,
+        /// <summary>To 格的 Entity 挨了这一下，用掉了一次颜色：Traits 是哪种颜色，Value 是这种颜色还剩几次。紧跟在那一条 <see cref="Damaged"/> 后面。</summary>
+        ColorSpent,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -105,6 +108,7 @@ namespace Match3.Game
         internal static GameEvent GoalChanged(int goal, int left, Entity entity, int cell) => new GameEvent(EventKind.GoalChanged, entity, goal, cell, value: left);
         internal static GameEvent Collected(Entity member, int cell, Entity cleared, int from, int left, in Collect collect)
             => new GameEvent(EventKind.Collected, member, cell, from, cleared, left, piece: collect.Piece, traits: new Traits(collect.Color));
+        internal static GameEvent ColorSpent(Entity entity, int cell, Colors color, int left) => new GameEvent(EventKind.ColorSpent, entity, cell, value: left, traits: color);
 
         /// <summary>同一件事，只是接着落到了更下面。</summary>
         internal GameEvent Onto(int to) => new GameEvent(Kind, Entity, to, From, Other, Value, Damage, Piece, Traits);
@@ -126,6 +130,7 @@ namespace Match3.Game
                 case EventKind.Recolored: return "换色 " + Entity + " @" + To + " " + Traits;
                 case EventKind.GoalChanged: return "目标 第 " + To + " 条还差 " + Value + "，因为 " + Entity + " @" + From;
                 case EventKind.Collected: return "收集 " + Other + " @" + From + " 给 " + Entity + " @" + To + " 棋子 " + Piece + " " + Traits + " 还差 " + Value;
+                case EventKind.ColorSpent: return "用掉颜色 " + Entity + " @" + To + " " + Traits + " 剩 " + Value;
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

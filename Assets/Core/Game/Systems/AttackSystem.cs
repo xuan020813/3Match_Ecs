@@ -34,6 +34,7 @@ namespace Match3.Game
             while (count-- > 0 && state.Attacks.TryDequeue(out var attack, out var cells))
             {
                 state.Events.Add(GameEvent.Attacked(attack));
+                state.HitEnough.Clear();
                 FindTargets(state, attack, cells);
                 int newest = state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
                 for (int i = 0; i < targets.Count; i++)   // 打的时候后面还会添上
@@ -95,9 +96,10 @@ namespace Match3.Game
         /// <summary>这一格上只是换成别的棋子，不算挨打，碰不到地面；换不了的照常挨打，也就照常碰到。</summary>
         static bool OnlyConverts(GameState state, in Attack attack, Entity top) => !attack.Into.IsNone && (top.IsNone || CanConvert(state, top));
 
-        /// <summary>能不能换成别的棋子：棋子层上占一格的，没有勾「不会被换掉」。</summary>
+        /// <summary>能不能换成别的棋子：棋子层上占一格的，没有勾「不会被换掉」，里面没有装着东西。</summary>
         static bool CanConvert(GameState state, Entity entity)
-            => BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece]) && (!state.World.TryGet(entity, out PieceColor color) || color.Irreplaceable == YesNo.No);
+            => BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece]) && !state.World.Has<Container>(entity)
+                && (!state.World.TryGet(entity, out PieceColor color) || color.Irreplaceable == YesNo.No);
 
         static DamageKinds KindAt(in Attack attack, int cells, int i) => i < cells - attack.Splash ? attack.Kind : DamageKinds.Splash;
 
@@ -124,12 +126,12 @@ namespace Match3.Game
             return false;
         }
 
-        /// <summary>这一格原来的已经不在了，再找一遍，添在最后。刚放出来的不算；地面原来就打得到的，早就在里面了。</summary>
+        /// <summary>这一格原来的已经不在了，再找一遍，添在最后。刚放出来的、刚从壳里露出来的不算；地面原来就打得到的，早就在里面了。</summary>
         /// <param name="newest">这次攻击开始时最新的实体编号。</param>
         void LookAgain(GameState state, in Attack attack, in Target gone, int newest)
         {
             Entity top = state.Board.Top(gone.Cell), ground = state.Board.At(Layer.Ground, gone.Cell);
-            if (top.Id > newest || (StruckBefore(targets.Count, top) && state.World.Get<Unit>(top).IsSingleCell)) return;   // 挨过了才走进来的，也不再算
+            if (top.Id > newest || state.HitEnough.Contains(top) || (StruckBefore(targets.Count, top) && state.World.Get<Unit>(top).IsSingleCell)) return;   // 挨过了才走进来的，也不再算
             Find(state, attack, top, gone.Cell, gone.Kind);
             if (!OnlyConverts(state, attack, top) && ReachesGround(state, gone.Cell) && !Found(ground, gone.Cell)) Find(state, attack, ground, gone.Cell, gone.Kind);
         }
@@ -146,7 +148,7 @@ namespace Match3.Game
         {
             ref var health = ref state.World.Get<Health>(entity);
             int before = health.Current;
-            if (health.Current == 0) return;   // 打空了还留着的
+            if (health.Current == 0 || state.HitEnough.Contains(entity)) return;   // 打空了还留着的；这次攻击里挨够了的
             if (health.KeepsHealth == YesNo.No) health.Current = Math.Max(0, health.Current - attack.Damage);
             state.Events.Add(GameEvent.Damaged(entity, cell, health.Current, kind));
             int lost = before - health.Current;

@@ -53,7 +53,7 @@ namespace Match3.Content
         }
 
         /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
-        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether };
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer };
 
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
@@ -87,6 +87,13 @@ namespace Match3.Content
             else if (!kind.Components.Has(GameComponents.All.Get<PieceGroup>())) error("「同组消除」的「哪种棋子」选了" + kind.Name + "，它没有「编号」，不会和谁一组");
         }
 
+        static void CheckContainer(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            if (!piece.Components.TryGet(out Container container)) return;
+            foreach (int inside in container.Allowed.ToList())
+                if (!BoardRules.CanMake(pieces[inside])) error("「内含物」的「能装哪几种」只能选棋子层上占 1x1 的棋子，" + pieces[inside].Name + "不行，它没法在原地出现");
+        }
+
         static void Check(Reader file, PieceDef piece)
         {
             foreach (var (component, missing) in piece.Components.MissingRequirements())
@@ -113,6 +120,32 @@ namespace Match3.Content
             {
                 if ((health.Takes & DamageKinds.Match) == 0) file.Error("「颜色」勾了「可匹配」，「血量」的「吃哪类伤害」就要选「匹配」，不然它不会参与匹配");
                 if (health.KeepsHealth == YesNo.Yes) file.Error("「颜色」勾了「可匹配」，「血量」就不能勾「不扣血」，不然连成形状以后消不掉，会一直匹配下去");
+            }
+
+            if (piece.Components.TryGet(out Shield shield) && piece.Components.TryGet(out health))
+            {
+                if ((shield.Takes & ~health.Takes) != 0) file.Error("「护盾」的「前几点血吃哪类伤害」，要都在「血量」的「吃哪类伤害」里，不然那一类还是打不动它");
+                if (shield.Count >= health.Max) file.Error("「护盾」的「前几点血」要比「血量」的「最大值」小，不然护盾一直都在。想让它从头到尾只吃这几类，直接改「血量」");
+                if (health.KeepsHealth == YesNo.Yes) file.Error("加了「护盾」，「血量」就不能勾「不扣血」，不然护盾永远打不掉");
+            }
+
+            if (piece.Components.TryGet(out ColorHit hit) && piece.Components.TryGet(out health))
+            {
+                bool colored = piece.Components.Has(GameComponents.All.Get<PieceColor>());
+                if (hit.Kind == ColorHitKind.Fixed && colored) file.Error("「颜色受击」选了「固定颜色」，就不要再加「颜色」：它的颜色在关卡里每颗单独写");
+                if (hit.Kind == ColorHitKind.Changing && !colored) file.Error("「颜色受击」选了「回合结束时变换」，就需要「颜色」，现在是哪一种存在那里");
+                if ((health.Takes & (DamageKinds.Match | DamageKinds.Splash)) == 0) file.Error("「颜色受击」只管匹配和溅射，「血量」的「吃哪类伤害」至少要选其中一个");
+            }
+
+            if (piece.Components.TryGet(out Container container))
+            {
+                if (!simple) file.Error("「内含物」现在只支持棋子层上占 1x1 的棋子，里面的要在它那一格出现");
+                if (container.Matches == YesNo.Yes)
+                {
+                    if (color.Matchable == YesNo.Yes) file.Error("「内含物」勾了「里面的参与匹配」，自己的「颜色」就不能勾「可匹配」，不然分不清是谁在匹配");
+                    if (piece.Components.TryGet(out health) && health.KeepsHealth == YesNo.Yes && (health.Takes & DamageKinds.Match) != 0)
+                        file.Error("「内含物」勾了「里面的参与匹配」，「血量」勾了「不扣血」就不能再吃「匹配」，不然会一直匹配下去");
+                }
             }
 
             if (piece.Layer == Layer.Ground)
