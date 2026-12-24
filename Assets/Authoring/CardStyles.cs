@@ -12,7 +12,8 @@ namespace Match3.Authoring
         /// <summary>窗口的底色，比卡片深一点，卡片里嵌的列表也用它。</summary>
         public static Color Window => Gray(0.22f, 0.78f);
         static Color Back => Gray(0.25f, 0.83f);
-        static Color Bar => Gray(0.295f, 0.89f);
+        /// <summary>标题条，列表里的目录也用它。</summary>
+        public static Color Bar => Gray(0.295f, 0.89f);
         public static Color Border => Gray(0.137f, 0.62f);
         public static Color Divider => Gray(0.17f, 0.70f);
         /// <summary>选中的那一行。</summary>
@@ -24,15 +25,18 @@ namespace Match3.Authoring
             return new Color(value, value, value);
         }
 
-        static GUIStyle frame, body, title, fold, about, note, tip, hint, remove, add;
+        static GUIStyle frame, body, title, fold, about, note, warning, tip, hint, slot, remove, add;
         public static GUIStyle Frame => frame ??= new GUIStyle { margin = new RectOffset(3, 3, 0, 8) };
         public static GUIStyle Body => body ??= new GUIStyle { padding = new RectOffset(10, 10, 5, 8) };
         public static GUIStyle Title => title ??= new GUIStyle(EditorStyles.boldLabel) { alignment = TextAnchor.MiddleLeft, padding = new RectOffset(2, 0, 0, 0), margin = new RectOffset() };
         public static GUIStyle Fold => fold ??= new GUIStyle(EditorStyles.foldout) { fontStyle = FontStyle.Bold, padding = new RectOffset(16, 0, 0, 0), alignment = TextAnchor.MiddleLeft };
         public static GUIStyle About => about ??= new GUIStyle(EditorStyles.wordWrappedMiniLabel) { margin = new RectOffset(3, 3, 0, 5) };
         public static GUIStyle Note => note ??= new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleRight, clipping = TextClipping.Ellipsis };
+        public static GUIStyle Warning => warning ??= new GUIStyle(Note) { normal = { textColor = EditorGUIUtility.isProSkin ? new Color(0.95f, 0.76f, 0.32f) : new Color(0.55f, 0.38f, 0f) } };
         public static GUIStyle Tip => tip ??= new GUIStyle(Note) { alignment = TextAnchor.MiddleLeft };
         public static GUIStyle Hint => hint ??= new GUIStyle(EditorStyles.centeredGreyMiniLabel) { alignment = TextAnchor.MiddleLeft };
+        /// <summary>空格子里的提示。</summary>
+        public static GUIStyle Slot => slot ??= new GUIStyle(EditorStyles.objectField) { normal = { textColor = EditorStyles.centeredGreyMiniLabel.normal.textColor }, clipping = TextClipping.Ellipsis };
         public static GUIStyle Remove => remove ??= new GUIStyle(EditorStyles.iconButton) { fixedWidth = 0f, fixedHeight = 0f, fontSize = 14, alignment = TextAnchor.MiddleCenter, padding = new RectOffset() };
         public static GUIStyle Add => add ??= new GUIStyle(EditorStyles.label) { alignment = TextAnchor.MiddleCenter };
 

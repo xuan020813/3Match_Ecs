@@ -8,7 +8,7 @@ using Object = UnityEngine.Object;
 namespace Match3.Authoring.Editor
 {
     /// <summary>
-    /// 棋子的缩略图。用预览的棋盘只摆这一个棋子，画一张存下来，所以和右边棋盘上看到的一样，没有选预制体的也一样。
+    /// 棋子的缩略图。用预览的棋盘只摆这一个棋子，画一张存下来，所以和右边棋盘上看到的一样，没有配图的也一样。
     /// 改了数据或预制体就重画，画好之前先用旧的。
     /// </summary>
     sealed class PiecePictures : IDisposable
@@ -62,6 +62,6 @@ namespace Match3.Authoring.Editor
         /// <summary>数据和预制体一共改过几次。</summary>
         public static int VersionOf(PieceAsset piece)
             => EditorUtility.GetDirtyCount(piece) + (piece.Prefab == null ? 0
-                : piece.Prefab.GetComponentsInChildren<Component>(true).Where(component => component != null).Sum(EditorUtility.GetDirtyCount));
+                : EditorUtility.GetDirtyCount(piece.Prefab) + piece.Prefab.GetComponentsInChildren<Component>(true).Where(component => component != null).Sum(EditorUtility.GetDirtyCount));
     }
 }

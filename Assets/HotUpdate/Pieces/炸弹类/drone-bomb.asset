@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: drone-bomb
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u65E0\u4EBA\u673A+\u70B8\u5F39"
+  width: 1
+  height: 1
+  layer: 0
+  prefab: {fileID: 4265454480976049378, guid: 9883d6fa7e758754d95bba24e2f6b128, type: 3}
+  cards:
+  - rid: 2936638855388594733
+  - rid: 2936638855388594734
+  - rid: 2936638855388594735
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638855388594733
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 4
+    - rid: 2936638855388594734
+      type: {class: ExplosionCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Area:
+            Shape: 2
+            Size: 3
+          Damage: 1
+    - rid: 2936638855388594735
+      type: {class: SeekCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Order:
+            First: 1
+            Second: 2
+            Third: 3
+            Fourth: 4
+          Count: 1
+          Kind: 4
+          Area:
+            Shape: 1
+            Size: 5
+          Damage: 1

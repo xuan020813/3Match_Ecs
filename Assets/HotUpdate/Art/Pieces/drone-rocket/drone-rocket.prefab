@@ -1,0 +1,106 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &1709915221435854069
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 1005127000249515104, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_Name
+      value: drone-rocket
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7141611868896305211, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1005127000249515104, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 84165210529110553}
+  m_SourcePrefab: {fileID: 100100000, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+--- !u!1 &1893829046898331797 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1005127000249515104, guid: 0ca949c2aa6e928459bbb06bbfd3e814, type: 3}
+  m_PrefabInstance: {fileID: 1709915221435854069}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &84165210529110553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1893829046898331797}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98185d0cda3ce6d4eacb86238bc83e38, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.AxisView
+  sprites:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
+  outlines:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
+  bodies:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
+  rests:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
+  mades:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
+  lands:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
+  blasts:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
+  flyers:
+    horizontal: {fileID: 3609515326408454748, guid: 1b840ecd26347ac409f4fcc0a3f99919, type: 3}
+    vertical: {fileID: 4363942233183682997, guid: deeccbdbab90a8049b683fcbf68e8d29, type: 3}
+  hits:
+    horizontal: {fileID: 9100691364209642680, guid: 939bf21428617d649830d40c9bcda851, type: 3}
+    vertical: {fileID: 1458425773754908959, guid: 456a4831be325134e84792d8c73bd770, type: 3}

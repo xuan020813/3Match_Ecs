@@ -11,7 +11,7 @@ namespace Match3.Game
             if (!state.World.TryGet(entity, out Explosion explosion)) return;
             var unit = state.World.Get<Unit>(entity);
             Span<int> cells = stackalloc int[state.Board.CellCount];
-            int count = explosion.Area.Cells(state.Board, unit.Cell, unit.Width, unit.Height, cells);
+            int count = explosion.Area.Cells(state.Board, unit.Cell, unit.Width, unit.Height, Traits.Of(state.World, entity).Axis, cells);
             state.Attacks.Enqueue(new Attack(entity, DamageKinds.Explosion, explosion.Damage, unit.Cell), cells.Slice(0, count));
         }
     }

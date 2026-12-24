@@ -97,10 +97,21 @@ namespace Match3.Tests
         public void Painting_waits_for_the_next_move_to_match()
         {
             var sandbox = Board("...G", "RRBY");
-            sandbox.Paint(6, Colors.Red);
+            sandbox.Change(6, Colors.Red);
             Assert.Equal(new[] { "...G", "RRRY" }, TestBoard.Draw(sandbox.State));
             sandbox.Destroy(7);
             Assert.Equal(new[] { "....", "...G" }, TestBoard.Draw(sandbox.State));
+        }
+
+        [Fact]
+        public void Only_what_a_piece_can_be_is_changed()
+        {
+            var sandbox = Board("R-*");
+            sandbox.Change(1, Axes.Vertical);
+            sandbox.Change(1, Colors.Red);
+            sandbox.Change(0, Axes.Vertical);
+            sandbox.Change(2, new Traits(Colors.Red, Axes.Vertical));
+            Assert.Equal(new[] { "R|*" }, TestBoard.Draw(sandbox.State));
         }
     }
 }

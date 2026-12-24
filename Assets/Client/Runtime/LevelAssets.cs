@@ -13,8 +13,8 @@ namespace Match3.Client
     /// <summary>玩一关要用的东西：读好的内容，和每种棋子的预制体。</summary>
     public sealed class LevelAssets
     {
-        const string ContentTag = "content", ContentFolder = "Content/";
-        /// <summary>没有选预制体的棋子用它，只有边框和名字。</summary>
+        const string ContentTag = "content", ContentFolder = "Content/", PieceTag = "piece";
+        /// <summary>没有预制体的棋子用它，也就是什么都没有配的底板，只有边框和名字。</summary>
         public const string Fallback = "Art/Pieces/Common/Fallback/Fallback.prefab";
 
         LevelAssets(GameConfig config, IReadOnlyList<PieceView> views) { Config = config; Views = views; }
@@ -34,12 +34,15 @@ namespace Match3.Client
                 files.Add(name, (await assets.LoadAsync<TextAsset>(path)).text);
             }
             var config = new ContentPack(files).Level(level);
-            return new LevelAssets(config, await Task.WhenAll(config.Pieces.Select(piece => LoadView(assets, piece.Id))));
+            var places = new Dictionary<string, string>();   // 棋子资产按目录放，只有文件名是编号
+            foreach (var path in assets.Tagged(PieceTag)) places[Path.GetFileNameWithoutExtension(path)] = path;
+            return new LevelAssets(config, await Task.WhenAll(config.Pieces.Select(piece => LoadView(assets, piece.Id, places))));
         }
 
-        static async Task<PieceView> LoadView(GameAssets assets, string id)
+        static async Task<PieceView> LoadView(GameAssets assets, string id, IReadOnlyDictionary<string, string> places)
         {
-            var piece = await assets.LoadAsync<PieceAsset>("Pieces/" + id + ".asset");
+            if (!places.TryGetValue(id, out string place)) throw new InvalidOperationException("找不到棋子 " + id + " 的资产。");
+            var piece = await assets.LoadAsync<PieceAsset>(place);
             var prefab = piece.Prefab != null ? piece.Prefab : await assets.LoadAsync<GameObject>(Fallback);
             if (prefab.TryGetComponent(out PieceView view)) return view;
             throw new InvalidOperationException("棋子 " + id + " 的预制体 " + prefab.name + " 上没有 PieceView。");

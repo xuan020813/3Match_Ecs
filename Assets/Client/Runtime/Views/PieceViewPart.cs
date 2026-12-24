@@ -1,15 +1,29 @@
 using System;
+using System.Linq;
+using System.Reflection;
 using Match3.Game;
 using UnityEngine;
 
 namespace Match3.Client
 {
-    /// <summary>这个画面组件表现的是哪个数据组件。编辑器靠它提示预制体上还缺什么。</summary>
+    /// <summary>这个画面组件表现的是哪个数据组件。编辑器照着它往预制体上增减；棋子没有那个数据组件，它就不响应。</summary>
     [AttributeUsage(AttributeTargets.Class)]
     public sealed class ViewOfAttribute : Attribute
     {
         public ViewOfAttribute(Type component) { Component = component; }
         public Type Component { get; }
+    }
+
+    /// <summary>这一格不填也行，只给编辑器显示。</summary>
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class CanBeEmptyAttribute : Attribute { }
+
+    /// <summary>同一个棋子还有那个画面组件，这一格才用得上，只给编辑器显示。</summary>
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class OnlyWithAttribute : Attribute
+    {
+        public OnlyWithAttribute(Type part) { Part = part; }
+        public Type Part { get; }
     }
 
     /// <summary>
@@ -27,11 +41,21 @@ namespace Match3.Client
             OnAttached();
         }
 
+        /// <summary>棋子有它要表现的数据组件。</summary>
+        internal bool Serves(PieceDef piece)
+        {
+            var view = GetType().GetCustomAttribute<ViewOfAttribute>();
+            return view == null || piece.Components.Values.Any(value => value.Type.Type == view.Component);
+        }
+
+        /// <summary>有它就看得见这个棋子，不用再显示边框和名字。图不用管，<see cref="PieceView"/> 自己会看。</summary>
+        public virtual bool GivesLook => false;
+
         /// <summary>只在刚创建时调用一次，适合登记动画。</summary>
         protected virtual void OnAttached() { }
 
         /// <summary>上场。棋子物体会重复使用，每次上场都要把上一次的样子换掉。</summary>
-        public virtual void OnShow(PieceDef piece, Colors color) { }
+        public virtual void OnShow(PieceDef piece, Traits traits) { }
         /// <summary>直接出现在格子里，例如合成出来的。在 <see cref="OnShow"/> 之后；开局摆好的和从上面掉下来的没有这一步。</summary>
         public virtual void OnMade() { }
         public virtual void OnSwap(Vector3 direction) { }
@@ -39,6 +63,8 @@ namespace Match3.Client
         public virtual void OnBlocked(Vector3 direction) { }
         public virtual void OnDrop() { }
         public virtual void OnLand() { }
+        /// <summary>死亡之前要先演一段的，返回演多久，演完才算死亡；没有就是 0。</summary>
+        public virtual float OnDying(FxPool fx) => 0f;
         /// <summary>死亡。放了特效就返回 true，棋子立刻不见；否则由棋盘缩小它。</summary>
         public virtual bool OnDied(FxPool fx) => false;
 

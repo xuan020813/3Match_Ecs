@@ -47,7 +47,7 @@ namespace Match3.Content
             if (cover != null) Place(file, level, legend, pieces, cover, Layer.Cover, placements, random, taken);
             foreach (int cell in random) if (taken[(int)Layer.Main, cell]) file.Error(At(level, cell) + "被占多格的棋子盖住了，要写成 .");
             if (random.Count > 0 && level.Spawns.Count == 0) file.Error("棋盘里有 ?，「补充」就不能是空的");
-            foreach (int piece in placements.Where(p => p.Color == Colors.None).Select(p => p.Piece).Concat(level.Spawns.Select(s => s.Piece)).Distinct())
+            foreach (int piece in placements.Where(p => p.Traits.Color == Colors.None).Select(p => p.Piece).Concat(level.Spawns.Select(s => s.Piece)).Distinct())
                 if (pieces[piece].Components.TryGet(out PieceColor color) && (color.Options & level.Colors) == 0)
                     file.Error("这一关开放的颜色里，没有一种是" + pieces[piece].Name + "能用的");
             level.Placements = placements;
@@ -55,7 +55,7 @@ namespace Match3.Content
             return level;
         }
 
-        static void Place(Reader file, LevelDef level, Dictionary<char, (int Piece, Colors Color)> legend, IReadOnlyList<PieceDef> pieces,
+        static void Place(Reader file, LevelDef level, Dictionary<char, (int Piece, Traits Traits)> legend, IReadOnlyList<PieceDef> pieces,
             string[] grid, Layer layer, List<Placement> placements, List<int> random, bool[,] taken)
         {
             for (int cell = 0; cell < level.Exists.Length; cell++)
@@ -67,7 +67,7 @@ namespace Match3.Content
                 var piece = pieces[item.Piece];
                 if (piece.Layer != layer) { file.Error(At(level, cell) + "的" + piece.Name + "不在这一层"); continue; }
                 if (!Take(level, piece, cell, taken)) { file.Error(At(level, cell) + "放不下" + piece.Name + "：出了棋盘，或和别的棋子重叠"); continue; }
-                placements.Add(new Placement(item.Piece, cell, item.Color));
+                placements.Add(new Placement(item.Piece, cell, item.Traits));
             }
         }
 
@@ -107,10 +107,10 @@ namespace Match3.Content
             return spawns;
         }
 
-        /// <summary>图例：<c>"B": "bomb"</c>，或指定颜色 <c>"r": { "棋子": "fruit", "颜色": "红" }</c>。</summary>
-        static Dictionary<char, (int Piece, Colors Color)> ReadLegend(Reader list, IReadOnlyList<PieceDef> pieces)
+        /// <summary>图例：<c>"B": "bomb"</c>，或指定颜色 <c>"r": { "棋子": "fruit", "颜色": "红" }</c>，「方向」也这样写。</summary>
+        static Dictionary<char, (int Piece, Traits Traits)> ReadLegend(Reader list, IReadOnlyList<PieceDef> pieces)
         {
-            var legend = new Dictionary<char, (int, Colors)>();
+            var legend = new Dictionary<char, (int, Traits)>();
             if (list == null) return legend;
             foreach (var key in list.Keys)
             {
@@ -121,26 +121,25 @@ namespace Match3.Content
                     continue;
                 }
                 var color = Colors.None;
+                var axis = Axes.None;
                 string id;
                 if (list.Take(key) is JObject)
                 {
                     var entry = list.Child(key);
                     id = entry.Text("棋子");
-                    var name = entry.Take("颜色");
+                    var tint = entry.Take("颜色", required: false);
+                    var way = entry.Take("方向", required: false);
                     entry.Done();
-                    if (name != null)
-                    {
-                        if (FieldCodec.TryRead(new JArray(name), typeof(Colors), out object value, out _)) color = (Colors)value;
-                        else entry.Error("「颜色」要写一种颜色的名字");
-                    }
+                    if (tint != null && !FieldCodec.TryReadOne(tint, out color, out string problem)) entry.Error("「颜色」" + problem);
+                    if (way != null && !FieldCodec.TryReadOne(way, out axis, out problem)) entry.Error("「方向」" + problem);
                 }
                 else id = list.Text(key);
                 if (id == null) continue;
                 int piece = Find(list, pieces, id);
                 if (piece < 0) continue;
-                if (color != Colors.None && !(pieces[piece].Components.TryGet(out PieceColor own) && (own.Options & color) != 0))
-                    list.Error(pieces[piece].Name + "没有这种颜色");
-                else legend[key[0]] = (piece, color);
+                if (!new Traits(color).Suits(pieces[piece])) list.Error(pieces[piece].Name + "没有这种颜色");
+                else if (!new Traits(axis: axis).Suits(pieces[piece])) list.Error(pieces[piece].Name + "没有这种方向");
+                else legend[key[0]] = (piece, new Traits(color, axis));
             }
             return legend;
         }

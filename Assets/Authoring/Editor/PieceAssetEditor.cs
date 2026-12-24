@@ -54,7 +54,7 @@ namespace Match3.Authoring.Editor
                 EditorGUILayout.PropertyField(name, new GUIContent("名字"));
                 CardGui.Size("占格", serializedObject.FindProperty("width"), serializedObject.FindProperty("height"));
                 CardGui.Choice("层", serializedObject.FindProperty("layer"), typeof(Layer));
-                if (!InWindow && GUILayout.Button("在棋子窗口里配预制体")) PieceWindow.Open(piece);
+                if (!InWindow && GUILayout.Button("在棋子窗口里配画面")) PieceWindow.Open(piece);
                 DrawMentions();
             }
         }
@@ -87,7 +87,7 @@ namespace Match3.Authoring.Editor
         {
             var component = card.Component;
             bool folds = component.Fields.Count > 0;
-            using (var box = new CardScope(component.Name, Links(component), component.About, folds ? !property.isExpanded : (bool?)null, "移除「" + component.Name + "」"))
+            using (var box = new CardScope(component.Name, Links(card), component.About, folds ? !property.isExpanded : (bool?)null, "移除「" + component.Name + "」"))
             {
                 if (folds)
                 {
@@ -98,10 +98,14 @@ namespace Match3.Authoring.Editor
             }
         }
 
-        string Links(ComponentType component)
+        string Links(ComponentCard card)
         {
+            var component = card.Component;
             var parts = new List<string>();
-            if (component.Requires.Count > 0) parts.Add("需要：" + Names(component.Requires));
+            var needs = component.Requires.ToList();
+            object value = card.ToValue().Boxed;
+            if (component.Fields.Any(field => field.Type == typeof(Area) && ((Area)field.Get(value)).NeedsAxis)) needs.Add(GameComponents.All.Get<PieceAxis>());
+            if (needs.Count > 0) parts.Add("需要：" + Names(needs));
             var dependents = piece.DependentsOf(component);
             if (dependents.Count > 0) parts.Add("被依赖：" + Names(dependents));
             return string.Join("　", parts);
@@ -128,6 +132,7 @@ namespace Match3.Authoring.Editor
             Undo.RegisterCompleteObjectUndo(piece, name);
             change();
             EditorUtility.SetDirty(piece);
+            PiecePrefab.Sync(piece, undoable: true);
             serializedObject.Update();
         }
 
@@ -135,7 +140,7 @@ namespace Match3.Authoring.Editor
         {
             string path = AssetDatabase.GetAssetPath(piece);
             if (path != "" && !PieceExport.IsPiece(path))
-                EditorGUILayout.HelpBox("这个棋子要放在 " + PieceAsset.PathOf(piece.name) + "，放在别处游戏读不到。", MessageType.Warning);
+                EditorGUILayout.HelpBox("这个棋子要放在 " + PieceAsset.Folder + " 或它的子文件夹里，放在别处游戏读不到。", MessageType.Warning);
             foreach (var problem in PieceExport.Problems(piece))
                 EditorGUILayout.HelpBox(problem, MessageType.Error);
         }

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Match3.Client
 {
     /// <summary>下落和落地的动画。</summary>
-    [DisallowMultipleComponent, ViewOf(typeof(Fallable))]
+    [DisallowMultipleComponent, Label("下落"), ViewOf(typeof(Fallable))]
     public sealed class FallView : PieceViewPart
     {
         [SerializeField, Label("下落")] ViewClip drop = new ViewClip();

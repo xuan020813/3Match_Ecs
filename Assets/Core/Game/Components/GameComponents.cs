@@ -14,6 +14,7 @@ namespace Match3.Game
             .Add<Fallable>()
             .Add<Trigger>()
             .Add<Explosion>()
-            .Add<Seek>();
+            .Add<Seek>()
+            .Add<PieceAxis>();
     }
 }

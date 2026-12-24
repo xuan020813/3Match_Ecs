@@ -82,7 +82,8 @@ namespace Match3.Tests
             string[] main = { "?SSSYP..RG", "..SxSB..xt", "..SSSP..BY" };
             Assert.Equal(new[] { 8, 9, 18, 19, 28, 29 }, Ends(main, custom: TestBoard.Seeker(wide, SeekRule.Obstacle)));
             Assert.Equal(new[] { 8, 9, 28, 29 }, Ends(main, custom: TestBoard.Seeker(wide, SeekRule.Obstacle, SeekRule.LowestHealth)));
-            Assert.Equal(new[] { 13, 15, 18, 19 }, Ends(main, custom: TestBoard.Seeker(new Area(AreaShape.Row), SeekRule.Obstacle)));   // 打整行，落在这一行哪里都一样
+            Assert.Equal(new[] { 13, 15, 18, 19 }, Ends(main, custom: TestBoard.Seeker(new Area(AreaShape.Line), Axes.Horizontal, SeekRule.Obstacle)));   // 打横着的一整排，落在这一行哪里都一样
+            Assert.Equal(new[] { 8, 9, 13, 18, 19, 28, 29 }, Ends(main, custom: TestBoard.Seeker(new Area(AreaShape.Line), Axes.Vertical, SeekRule.Obstacle)));
         }
 
         /// <summary>只看最上层，而且要吃这类伤害：罩子只吃溅射，盖着的箱子就选不到。</summary>

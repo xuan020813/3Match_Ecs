@@ -24,6 +24,8 @@ namespace Match3.Authoring.Editor
             public bool mirror;
             /// <summary>空的就是只消除。</summary>
             public PieceAsset product;
+            /// <summary>生成的是横是竖。None 是随机，不分横竖的棋子也是它。</summary>
+            public Axes axis;
             public bool trigger;
         }
 
@@ -53,7 +55,8 @@ namespace Match3.Authoring.Editor
                 string where = "匹配第 " + (i + 1) + " 行：";
                 int product = MatchRule.Nothing;
                 if (!IsUnset(row.product)) product = Find(row.product, pieces, where + "生成的棋子", problems, toMake: true);
-                try { made.Add(new MatchRule(new MatchShape(row.shape, row.rotate, row.mirror), product, product >= 0 && row.trigger)); }
+                try { made.Add(new MatchRule(new MatchShape(row.shape, row.rotate, row.mirror), product, product >= 0 && row.trigger,
+                    product >= 0 ? row.axis & AxesOf(row.product) : Axes.None)); }
                 catch (ArgumentException e) { problems.Add(where + e.Message); }
             }
 
@@ -69,6 +72,9 @@ namespace Match3.Authoring.Editor
             }
             return new BoardRules(made, combined);
         }
+
+        /// <summary>这个棋子可以是哪几个方向，不分横竖就是 None。</summary>
+        public static Axes AxesOf(PieceAsset piece) => piece != null && piece.ToDef().Components.TryGet(out PieceAxis axis) ? axis.Options : Axes.None;
 
         /// <summary>从来没有选过。选过以后又被删掉的不算，那是一个问题。</summary>
         public static bool IsUnset(PieceAsset piece) => piece == null && (ReferenceEquals(piece, null) || piece.GetInstanceID() == 0);

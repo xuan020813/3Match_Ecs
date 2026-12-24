@@ -9,6 +9,7 @@ namespace Match3.Tests
     /// <summary>
     /// 用文字摆盘面。大写字母是水果（R 红 Y 黄 G 绿 B 蓝 P 紫 K 粉），<c>.</c> 是空格，空格字符是没有格子。
     /// <c>*</c> 是炸弹，<c>n</c> 是不吃爆炸的炸弹，<c>d</c> 是无人机，<c>D</c> 是双无人机，<c>m</c> 是寻路造成「匹配」伤害的。其他棋子只在测试里有，都是用现成的组件拼的：<c>S</c> 石头，<c>o</c> 2×2 障碍，<c>c</c> 按格受伤的 2×2 障碍，<c>g</c> 不可匹配的绿色障碍，
+    /// <c>-</c> 是横火箭，<c>|</c> 是竖火箭，<c>/</c> 是没有指定方向的；<c>+</c> 是火箭+火箭，<c>#</c> 是火箭+炸弹，<c>~</c>、<c>!</c> 是横着、竖着的无人机+火箭。
     /// <c>x</c> 吃溅射的箱子，<c>t</c> 只吃爆炸的铁块，<c>q</c> 吃溅射的绿箱子；覆盖层上 <c>i</c> 是冰，<c>w</c> 是 2×2 的冰，<c>b</c> 是吃溅射的罩子。
     /// </summary>
     static class TestBoard
@@ -38,6 +39,12 @@ namespace Match3.Tests
         public static PieceDef Seeker(Area area, params SeekRule[] order)
             => new PieceDef("seeker", "寻路", new Blueprint(Fragile, C.Value(new Trigger { OnClick = YesNo.Yes }), Fly(1, area: area, order: order)));
 
+        /// <summary>同上，它朝着一个方向。</summary>
+        public static PieceDef Seeker(Area area, Axes axis, params SeekRule[] order)
+            => new PieceDef("seeker", "寻路", new Blueprint(Fragile, C.Value(new Trigger { OnClick = YesNo.Yes }), Ways(axis), Fly(1, area: area, order: order)));
+
+        static ComponentValue Ways(Axes axes = Axes.Horizontal | Axes.Vertical) => C.Value(new PieceAxis { Options = axes });
+
         /// <summary>和内容里的无人机一样。</summary>
         public static readonly SeekRule[] Usual = { SeekRule.Cover, SeekRule.Obstacle, SeekRule.ExplosionOnly, SeekRule.LowestHealth };
 
@@ -63,6 +70,18 @@ namespace Match3.Tests
             ('i', new PieceDef("ice", "冰", new Blueprint(
                 C.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Cover)),
             ('w', new PieceDef("wide-ice", "大冰", new Blueprint(Thin), Layer.Cover, 2, 2)),
+            ('/', new PieceDef("rocket", "火箭", new Blueprint(
+                Fragile, C.Value<Swappable>(), C.Value<Fallable>(), ClickOrSwap, Blast(AreaShape.Line, 1), Ways()))),
+            ('+', new PieceDef("rocket-rocket", "火箭+火箭", new Blueprint(Fragile, Blast(AreaShape.LineCross, 1)))),
+            ('#', new PieceDef("rocket-bomb", "火箭+炸弹", new Blueprint(Fragile, Blast(AreaShape.LineCross, 3)))),
+            ('~', new PieceDef("drone-rocket", "无人机+火箭", new Blueprint(
+                Fragile, Blast(AreaShape.Cross, 3), Fly(1, area: new Area(AreaShape.Line), order: Usual), Ways()))),
+        };
+
+        /// <summary>同一种棋子，方向不同就写成不同的字符。</summary>
+        static readonly (char Letter, char Piece, Axes Axis)[] Directed =
+        {
+            ('-', '/', Axes.Horizontal), ('|', '/', Axes.Vertical), ('!', '~', Axes.Vertical), ('~', '~', Axes.Horizontal),
         };
 
         public static readonly IReadOnlyList<PieceDef> Pieces = new[] { Fruit }.Concat(Extra.Select(e => e.Piece)).ToArray();
@@ -83,6 +102,20 @@ namespace Match3.Tests
             new MatchRule(new MatchShape(new[] { "###" })),
         }, new[] { new CombineRule(IndexOf("drone"), IndexOf("drone"), IndexOf("drones")) });
 
+        /// <summary>横着四个生成竖火箭，竖着四个生成横火箭，加上火箭的三种组合。</summary>
+        public static readonly BoardRules RocketRules = new BoardRules(new[]
+        {
+            new MatchRule(new MatchShape(new[] { "####" }, rotate: false), IndexOf("rocket"), axis: Axes.Vertical),
+            new MatchRule(new MatchShape(new[] { "#", "#", "#", "#" }, rotate: false), IndexOf("rocket"), axis: Axes.Horizontal),
+            new MatchRule(new MatchShape(new[] { "##", "##" }), IndexOf("drone")),
+            new MatchRule(new MatchShape(new[] { "###" })),
+        }, new[]
+        {
+            new CombineRule(IndexOf("rocket"), IndexOf("rocket"), IndexOf("rocket-rocket")),
+            new CombineRule(IndexOf("rocket"), IndexOf("bomb"), IndexOf("rocket-bomb")),
+            new CombineRule(IndexOf("drone"), IndexOf("rocket"), IndexOf("drone-rocket")),
+        });
+
         public static GameConfig Config(string[] main, string[] cover = null, bool refill = false, int moves = 10, BoardRules rules = null, PieceDef custom = null)
         {
             int width = main[0].Length, height = main.Length;
@@ -94,9 +127,11 @@ namespace Match3.Tests
                         char letter = grid[y][x];
                         if (letter == '.' || letter == ' ') continue;
                         int color = ColorLetters.IndexOf(letter);
+                        var directed = Directed.FirstOrDefault(d => d.Letter == letter);
+                        if (directed.Axis != Axes.None) letter = directed.Piece;
                         placements.Add(color >= 0
                             ? new Placement(0, y * width + x, (Colors)(1 << color))
-                            : new Placement(letter == '?' ? Pieces.Count : 1 + Array.FindIndex(Extra, e => e.Letter == letter), y * width + x));
+                            : new Placement(letter == '?' ? Pieces.Count : 1 + Array.FindIndex(Extra, e => e.Letter == letter), y * width + x, directed.Axis));
                     }
             return new GameConfig(custom == null ? Pieces : Pieces.Append(custom).ToArray(), rules ?? Rules, new LevelDef
             {
@@ -137,10 +172,13 @@ namespace Match3.Tests
                     rows[y] += !board.Exists(cell) ? ' '
                         : e.IsNone ? '.'
                         : state.World.TryGet(e, out PieceColor color) ? ColorLetters[ColorIndex(color.Value)]
-                        : Extra[state.World.Get<Unit>(e).Piece - 1].Letter;
+                        : state.World.TryGet(e, out PieceAxis axis) ? Directed.First(d => d.Piece == LetterOf(state, e) && d.Axis == axis.Value).Letter
+                        : LetterOf(state, e);
                 }
             return rows;
         }
+
+        static char LetterOf(GameState state, Entity e) => Extra[state.World.Get<Unit>(e).Piece - 1].Letter;
 
         static int ColorIndex(Colors color) => System.Numerics.BitOperations.TrailingZeroCount((int)color);
 

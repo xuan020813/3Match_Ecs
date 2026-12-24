@@ -152,20 +152,24 @@ namespace Match3.Authoring.Editor
             var sandbox = Replay(moves);
             int kind = pieces.IndexOf(piece);
             if (kind < 0 || !sandbox.Fits(kind, cell)) return -1;
-            var events = sandbox.Place(kind, cell, ColorsOf(piece).FirstOrDefault());
+            var events = sandbox.Place(kind, cell, LooksOf(piece).FirstOrDefault());
             var placed = events.First(e => e.Kind == EventKind.Spawned).Entity;
             foreach (var e in events)
                 if (e.Kind == EventKind.Fell && e.Entity == placed) return e.To;
             return cell;
         }
 
-        /// <summary>这个棋子可以是哪些颜色，没有颜色就是空的。</summary>
-        public List<Colors> ColorsOf(PieceAsset piece) => ColorsOf(config.Pieces[pieces.IndexOf(piece)]);
+        /// <summary>这个棋子可以是哪些样子：每种颜色配上每种方向。</summary>
+        public List<Traits> LooksOf(PieceAsset piece) => LooksOf(config.Pieces[pieces.IndexOf(piece)]);
 
-        static List<Colors> ColorsOf(PieceDef def)
-            => def.Components.TryGet(out PieceColor options)
-                ? Labels.Of(typeof(Colors)).Select(label => (Colors)label.Value).Where(one => (options.Options & one) != 0).ToList()
-                : new List<Colors>();
+        static List<Traits> LooksOf(PieceDef def)
+        {
+            var colors = def.Components.TryGet(out PieceColor color) ? Each<Colors>((int)color.Options) : new List<Colors> { Colors.None };
+            var axes = def.Components.TryGet(out PieceAxis axis) ? Each<Axes>((int)axis.Options) : new List<Axes> { Axes.None };
+            return colors.SelectMany(one => axes, (one, way) => new Traits(one, way)).ToList();
+
+            static List<T> Each<T>(int options) => Labels.Of(typeof(T)).Where(label => (options & label.Value) != 0).Select(label => (T)Enum.ToObject(typeof(T), label.Value)).ToList();
+        }
 
         /// <summary>这一格最上面的棋子是哪一个，没有就是 null。</summary>
         public PieceAsset PieceAt(Sandbox sandbox, int cell)
@@ -178,7 +182,7 @@ namespace Match3.Authoring.Editor
         {
             var sandbox = new Sandbox(config);
             focused = Entity.None;
-            if (FocusFits) Apply(sandbox, PreviewMove.Place(pieces[focusKind], FocusCell, Colors.None), ref focused);
+            if (FocusFits) Apply(sandbox, PreviewMove.Place(pieces[focusKind], FocusCell, default), ref focused);
             foreach (var move in moves) Apply(sandbox, move, ref focused);
             return sandbox;
         }
@@ -191,16 +195,15 @@ namespace Match3.Authoring.Editor
                 case PreviewMove.Kinds.Swap: return sandbox.Swap(move.Cell, move.To).Reject;
                 case PreviewMove.Kinds.Destroy: return sandbox.Destroy(move.Cell).Reject;
                 case PreviewMove.Kinds.Hit: return sandbox.Hit(move.Cell, move.Damage) ? Reject.None : Reject.NotClickable;
-                case PreviewMove.Kinds.Paint:
-                    var painted = PieceAt(sandbox, move.Cell);
-                    if (painted != null && ColorsOf(painted).Contains(move.Color)) sandbox.Paint(move.Cell, move.Color);
+                case PreviewMove.Kinds.Change:
+                    sandbox.Change(move.Cell, move.Traits);
                     return Reject.None;
                 default:
                     int kind = pieces.IndexOf(move.Piece);   // 可能已经删掉了
                     if (kind < 0 || !sandbox.Fits(kind, move.Cell)) return Reject.NoCell;
                     bool adopt = kind == focusKind && !sandbox.State.World.IsAlive(focused);
-                    var colors = ColorsOf(config.Pieces[kind]);
-                    var events = sandbox.Place(kind, move.Cell, colors.Contains(move.Color) ? move.Color : colors.FirstOrDefault());
+                    var looks = LooksOf(config.Pieces[kind]);
+                    var events = sandbox.Place(kind, move.Cell, looks.Contains(move.Traits) ? move.Traits : looks.FirstOrDefault());
                     if (adopt) focused = events.First(e => e.Kind == EventKind.Spawned).Entity;
                     return Reject.None;
             }

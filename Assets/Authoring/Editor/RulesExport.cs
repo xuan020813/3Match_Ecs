@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Match3.Content;
+using Match3.Ecs;
+using Match3.Game;
 using UnityEditor;
 using UnityEngine;
 
@@ -48,7 +50,7 @@ namespace Match3.Authoring.Editor
             var rules = Asset;
             if (rules == null) yield break;
             foreach (var row in rules.Matches)
-                if (row.product == piece) yield return (row.shape, row.trigger ? "合成，并立即触发" : "合成");
+                if (row.product == piece) yield return (row.shape, "合成" + AxisText(row.axis & BoardRulesAsset.AxesOf(piece)) + (row.trigger ? "，并立即触发" : ""));
             foreach (var row in rules.Combines)
             {
                 if (row.first == null || row.second == null || row.product == null) continue;
@@ -56,6 +58,8 @@ namespace Match3.Authoring.Editor
                 if (row.first == piece) yield return (null, "和" + row.second.DisplayName + "组合成" + row.product.DisplayName);
                 else if (row.second == piece) yield return (null, "和" + row.first.DisplayName + "组合成" + row.product.DisplayName);
             }
+
+            static string AxisText(Axes axis) => axis == Axes.None ? "" : "（" + Labels.Of(typeof(Axes)).Find(label => label.Value == (int)axis).Name + "）";
         }
     }
 }

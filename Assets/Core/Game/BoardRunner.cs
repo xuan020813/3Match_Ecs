@@ -63,10 +63,10 @@ namespace Match3.Game
         }
 
         /// <summary>凭空放一个棋子，算到盘面稳定。不算一步，只给 <see cref="Sandbox"/> 用。</summary>
-        internal void Place(GameState state, int piece, int cell, Colors color)
+        internal void Place(GameState state, int piece, int cell, Traits traits)
         {
             state.Events.Clear();
-            lifecycle.Spawn(state, piece, cell, color);
+            lifecycle.Spawn(state, piece, cell, traits);
             Settle(state);
         }
 

@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Match3.Client
 {
     /// <summary>交换时，和对面换不动时的动画。</summary>
-    [DisallowMultipleComponent, ViewOf(typeof(Swappable))]
+    [DisallowMultipleComponent, Label("交换"), ViewOf(typeof(Swappable))]
     public sealed class SwapView : PieceViewPart
     {
         [SerializeField, Label("交换")] ViewClips4 swap = new ViewClips4();

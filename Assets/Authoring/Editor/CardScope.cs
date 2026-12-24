@@ -19,10 +19,11 @@ namespace Match3.Authoring.Editor
         public bool Removed { get; }
 
         /// <param name="note">标题右边的灰字，放不下就省略，鼠标停上去看全。</param>
+        /// <param name="warn">灰字改成黄的，提醒人来处理。</param>
         /// <param name="about">内容的第一行，折叠时也看得到。</param>
         /// <param name="open">现在是不是展开的；空着就是不能折叠。</param>
         /// <param name="remove">移除按钮的提示；空着就没有这个按钮。</param>
-        public CardScope(string title, string note = "", string about = "", bool? open = null, string remove = null)
+        public CardScope(string title, string note = "", string about = "", bool? open = null, string remove = null, bool warn = false)
         {
             hierarchyMode = EditorGUIUtility.hierarchyMode;
             EditorGUIUtility.hierarchyMode = false;   // 在 Unity 自己的 Inspector 里，折叠箭头会往左伸到卡片外面
@@ -41,7 +42,7 @@ namespace Match3.Authoring.Editor
             }
             var name = new GUIContent(title);
             float taken = CardStyles.Title.CalcSize(name).x + (open == null ? 0f : 16f) + 10f;
-            if (note.Length > 0) GUI.Label(new Rect(row.x + taken, row.y, Mathf.Max(0f, row.width - taken), row.height), new GUIContent(note, note), CardStyles.Note);
+            if (note.Length > 0) GUI.Label(new Rect(row.x + taken, row.y, Mathf.Max(0f, row.width - taken), row.height), new GUIContent(note, note), warn ? CardStyles.Warning : CardStyles.Note);
 
             if (open is bool was) Open = EditorGUI.Foldout(new Rect(row.x, row.y + (row.height - 18f) / 2f, row.width, 18f), was, name, true, CardStyles.Fold);
             else

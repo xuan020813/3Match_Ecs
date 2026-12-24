@@ -5,18 +5,18 @@ using UnityEngine;
 namespace Match3.Client
 {
     /// <summary>死亡时放的特效，可以每种颜色不一样。</summary>
-    [DisallowMultipleComponent, ViewOf(typeof(Health))]
+    [DisallowMultipleComponent, Label("死亡"), ViewOf(typeof(Health))]
     public sealed class DeathView : PieceViewPart
     {
-        [SerializeField, Label("死亡特效")] GameObject fx;
+        [SerializeField, Label("死亡特效"), CanBeEmpty] GameObject fx;
         [SerializeField, Label("按颜色（没配的用上面那个）")] ByColor<GameObject> fxByColor;
         [SerializeField, Label("速度"), Min(0.01f)] float speed = 1f;
 
         GameObject shown;
 
-        public override void OnShow(PieceDef piece, Colors color)
+        public override void OnShow(PieceDef piece, Traits traits)
         {
-            shown = fxByColor[color];
+            shown = fxByColor[traits.Color];
             if (shown == null) shown = fx;
         }
 

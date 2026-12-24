@@ -31,6 +31,15 @@ namespace Match3.Client
         }
     }
 
+    /// <summary>横竖各一份。没有配的是空的。</summary>
+    [Serializable]
+    public struct ByAxis<T> where T : UnityEngine.Object
+    {
+        [SerializeField] T horizontal, vertical;
+
+        public T this[Axes axis] => axis == Axes.Horizontal ? horizontal : axis == Axes.Vertical ? vertical : null;
+    }
+
     /// <summary>一个动画和它的播放速度。片段都是 1 秒长，速度 4 就是 0.25 秒播完。</summary>
     [Serializable]
     public sealed class ViewClip

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Match3.Client
 {
-    /// <summary>只在 Fallback 预制体上用：没有选预制体的棋子，照占格大小画一个边框，中间写名字。</summary>
+    /// <summary>在底板上，每个棋子都有：还没有配图的，照占格大小画一个边框，中间写名字；有图就不显示。</summary>
     [DisallowMultipleComponent]
     public sealed class FallbackView : PieceViewPart
     {
@@ -16,8 +16,13 @@ namespace Match3.Client
         [SerializeField, Label("边框")] SpriteRenderer border;
         [SerializeField, Label("名字")] TextMesh title;
 
-        public override void OnShow(PieceDef piece, Colors color)
+        public override void OnShow(PieceDef piece, Traits traits)
         {
+            bool needed = !View.HasLook;
+            border.gameObject.SetActive(needed);
+            title.gameObject.SetActive(needed);
+            if (!needed) return;
+
             // 占多格的棋子，自己的位置是左上角那一格。
             var center = new Vector3((piece.Width - 1) / 2f, -(piece.Height - 1) / 2f, 0f);
             border.transform.localPosition = title.transform.localPosition = center;

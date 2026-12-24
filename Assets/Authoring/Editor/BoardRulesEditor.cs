@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Match3.Ecs;
+using Match3.Game;
 using UnityEditor;
 using UnityEditorInternal;
 using UnityEngine;
@@ -12,7 +14,7 @@ namespace Match3.Authoring.Editor
     public sealed class BoardRulesEditor : UnityEditor.Editor
     {
         const int Side = 5;   // 形状最多涂 5×5
-        const float Line = 20f, CheckWidth = 60f, ProductWidth = 190f, Gap = 8f;
+        const float Line = 20f, CheckWidth = 60f, ProductWidth = 170f, AxisWidth = 58f, Gap = 8f;
         static readonly Color EmptyDot = new Color(0.5f, 0.5f, 0.5f, 0.25f);
 
         ReorderableList matches, combines;
@@ -81,10 +83,11 @@ namespace Match3.Authoring.Editor
             row.FindPropertyRelative("rotate").boolValue = true;
             row.FindPropertyRelative("mirror").boolValue = false;
             row.FindPropertyRelative("product").objectReferenceValue = null;
+            row.FindPropertyRelative("axis").intValue = 0;
             row.FindPropertyRelative("trigger").boolValue = false;
         }
 
-        /// <summary>一行里各栏的位置：形状、可旋转、可镜像、生成棋子、立即触发。</summary>
+        /// <summary>一行里各栏的位置：形状、可旋转、可镜像、生成棋子、方向、立即触发。</summary>
         static Rect[] Columns(Rect row)
         {
             float x = row.x;
@@ -94,14 +97,14 @@ namespace Match3.Authoring.Editor
                 x += width + Gap;
                 return column;
             }
-            return new[] { Next(Side * CardGui.DotStep), Next(CheckWidth), Next(CheckWidth), Next(ProductWidth), Next(CheckWidth) };
+            return new[] { Next(Side * CardGui.DotStep), Next(CheckWidth), Next(CheckWidth), Next(ProductWidth), Next(AxisWidth), Next(CheckWidth) };
         }
 
         static void DrawMatchHeader(Rect rect)
         {
             const float Handle = 14f;   // 和下面每一行的把手对齐
             var columns = Columns(new Rect(rect.x + Handle, rect.y, rect.width, rect.height));
-            string[] titles = { "形状", "可旋转", "可镜像", "生成棋子", "立即触发" };
+            string[] titles = { "形状", "可旋转", "可镜像", "生成棋子", "方向", "立即触发" };
             for (int i = 0; i < titles.Length; i++) GUI.Label(columns[i], titles[i], EditorStyles.miniLabel);
         }
 
@@ -114,8 +117,22 @@ namespace Match3.Authoring.Editor
             Check(columns[2], row.FindPropertyRelative("mirror"));
             var product = row.FindPropertyRelative("product");
             ChoosePiece(columns[3], product, "不生成，只消除");
-            if (IsUnset(product)) GUI.Label(columns[4], "—", EditorStyles.centeredGreyMiniLabel);
-            else Check(columns[4], row.FindPropertyRelative("trigger"));
+            ChooseAxis(columns[4], row.FindPropertyRelative("axis"), product.objectReferenceValue as PieceAsset);
+            if (IsUnset(product)) Nothing(columns[5]);
+            else Check(columns[5], row.FindPropertyRelative("trigger"));
+        }
+
+        static void Nothing(Rect rect) => GUI.Label(rect, "—", EditorStyles.centeredGreyMiniLabel);
+
+        /// <summary>生成的棋子分横竖才能选，只列它有的那几种。</summary>
+        static void ChooseAxis(Rect rect, SerializedProperty property, PieceAsset product)
+        {
+            var own = BoardRulesAsset.AxesOf(product);
+            if (own == Axes.None) { Nothing(rect); return; }
+            var options = Labels.Of(typeof(Axes)).Where(option => (option.Value & (int)own) != 0).Prepend(("随机", 0)).ToList();
+            int now = Mathf.Max(0, options.FindIndex(option => option.Item2 == property.intValue));
+            int next = EditorGUI.Popup(rect, now, options.Select(option => option.Item1).ToArray());
+            if (next != now) property.intValue = options[next].Item2;
         }
 
         static void Check(Rect rect, SerializedProperty property)

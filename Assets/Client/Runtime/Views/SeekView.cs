@@ -8,7 +8,7 @@ namespace Match3.Client
     /// 寻路：棋子死亡以后，从原地飞出去的是什么、怎么飞、落地放什么特效。
     /// 飞的时候棋子已经不在了，所以这些都从预制体上读。
     /// </summary>
-    [DisallowMultipleComponent, ViewOf(typeof(Seek))]
+    [DisallowMultipleComponent, Label("寻路"), ViewOf(typeof(Seek))]
     public sealed class SeekView : PieceViewPart
     {
         [SerializeField, Label("飞行的样子")] GameObject flyer;
@@ -55,30 +55,33 @@ namespace Match3.Client
         }
 
         /// <summary>飞出去一个。没有配样子，或者就在原地，就返回 null，直接落地。</summary>
+        /// <param name="axis">这一颗的方向，横竖可以有不同的样子。</param>
         /// <param name="toLeft">往前进方向的左边弯，不是就往右。</param>
         /// <param name="atLeast">至少飞这么久。</param>
-        internal Flight Launch(FxPool fx, Vector3 from, Vector3 to, bool toLeft, float atLeast, out float seconds)
+        internal Flight Launch(FxPool fx, Axes axis, Vector3 from, Vector3 to, bool toLeft, float atLeast, out float seconds)
         {
             seconds = 0f;
             float distance = Vector3.Distance(from, to);
-            if (flyer == null || distance < 0.01f) return null;
+            var shown = AxisView.Pick(this, axis, view => view.Flyers, flyer);
+            if (shown == null || distance < 0.01f) return null;
             var corner = CornerOf(from, to, toLeft);
             seconds = (Vector3.Distance(from, corner) + Vector3.Distance(corner, to)) / Mathf.Lerp(slowest, fastest, distance / farthest);
             seconds = Mathf.Max(seconds, atLeast);
             float across = from.x - to.x;
             float turn = Mathf.Abs(across) < 0.01f ? 0f : Mathf.Sign(across) * Mathf.Max(leastTilt, Mathf.Abs(across) * tilt);
-            return new Flight(this, fx.Play(flyer, 1f, from, seconds), from, corner, to, toLeft, turn, seconds);
+            return new Flight(this, fx.Play(shown, 1f, from, seconds), from, corner, to, toLeft, turn, seconds);
         }
 
-        internal void PlayHit(FxPool fx, Vector3 at)
+        internal void PlayHit(FxPool fx, Axes axis, Vector3 at)
         {
-            if (hit != null) fx.Play(hit, hitSpeed, at);
+            var shown = AxisView.Pick(this, axis, view => view.Hits, hit);
+            if (shown != null) fx.Play(shown, hitSpeed, at);
         }
 
         public override void PrepareFx(FxPool pool, int each)
         {
-            if (flyer != null) pool.Prepare(flyer, 1f, each);
-            if (hit != null) pool.Prepare(hit, hitSpeed, each);
+            foreach (var one in AxisView.Choices(this, view => view.Flyers, flyer)) pool.Prepare(one, 1f, each);
+            foreach (var one in AxisView.Choices(this, view => view.Hits, hit)) pool.Prepare(one, hitSpeed, each);
         }
     }
 }

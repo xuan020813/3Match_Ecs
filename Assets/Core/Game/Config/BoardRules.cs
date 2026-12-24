@@ -8,11 +8,12 @@ namespace Match3.Game
         /// <summary>只消除，不生成棋子。</summary>
         public const int Nothing = -1;
 
-        public MatchRule(MatchShape shape, int product = Nothing, bool trigger = false)
+        public MatchRule(MatchShape shape, int product = Nothing, bool trigger = false, Axes axis = Axes.None)
         {
             Shape = shape;
             Product = product;
             Trigger = trigger;
+            Axis = axis;
         }
 
         public MatchShape Shape { get; }
@@ -20,6 +21,8 @@ namespace Match3.Game
         public int Product { get; }
         /// <summary>生成以后立刻触发。</summary>
         public bool Trigger { get; }
+        /// <summary>生成的棋子是横是竖。没有指定就是 None，照平常随机。</summary>
+        public Axes Axis { get; }
     }
 
     /// <summary>组合表的一行：玩家把 A 和 B 互换（谁拖谁都一样），变成 Product 并立刻触发。</summary>

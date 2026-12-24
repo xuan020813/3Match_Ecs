@@ -44,7 +44,7 @@ namespace Match3.Tests.EditMode
             Edit("matches.Array.data[0].product", product => product.objectReferenceValue = null);
             CollectionAssert.IsEmpty(Problems());
             var made = rules.ToRules(PieceLibrary.All(), new List<string>());
-            Assert.IsTrue(made.Matches.All(rule => rule.Product == MatchRule.Nothing));
+            Assert.AreEqual(MatchRule.Nothing, made.Matches[0].Product);
         }
 
         /// <summary>没填好的一行不挡别的行：预览照样能用，但是不导出。</summary>
@@ -53,7 +53,7 @@ namespace Match3.Tests.EditMode
         {
             Edit("matches.Array.data[0].shape", shape => shape.arraySize = 0);
             StringAssert.StartsWith("匹配第 1 行：形状至少要有两格", Problems().Single());
-            Assert.AreEqual(1, rules.ToRules(PieceLibrary.All(), new List<string>()).Matches.Count);
+            Assert.AreEqual(rules.Matches.Count() - 1, rules.ToRules(PieceLibrary.All(), new List<string>()).Matches.Count);
 
             Edit("combines.Array.data[0].second", second => second.objectReferenceValue = null);
             Assert.AreEqual("组合第 1 行：三个棋子都要选", Problems()[1]);
@@ -72,10 +72,11 @@ namespace Match3.Tests.EditMode
         public void A_piece_knows_where_the_rules_mention_it()
         {
             var mentions = RulesExport.MentionsOf(Piece("drone")).ToList();
-            CollectionAssert.AreEqual(new[] { "合成", "和无人机组合成双无人机" }, mentions.Select(one => one.Text));
-            Assert.IsNotNull(mentions[0].Shape);
+            CollectionAssert.IsSubsetOf(new[] { "合成", "和无人机组合成双无人机" }, mentions.Select(one => one.Text));
+            Assert.IsNotNull(mentions.First(one => one.Text == "合成").Shape);
             CollectionAssert.AreEqual(new[] { "由无人机和无人机组合成" }, RulesExport.MentionsOf(Piece("double-drone")).Select(one => one.Text));
             Assert.IsEmpty(RulesExport.MentionsOf(Piece("fruit")));
+            CollectionAssert.IsSubsetOf(new[] { "合成（竖）", "合成（横）" }, RulesExport.MentionsOf(Piece("rocket")).Select(one => one.Text));
         }
     }
 }

@@ -164,7 +164,7 @@ namespace Match3.Authoring.Editor
                     now.Use();
                     break;
                 case EventType.ScrollWheel when inside:
-                    Recolor(under, now.delta.y > 0f ? 1 : -1);
+                    Turn(under, now.delta.y > 0f ? 1 : -1);
                     now.Use();
                     break;
                 case EventType.DragUpdated when inside:
@@ -180,7 +180,7 @@ namespace Match3.Authoring.Editor
                     if (now.type == EventType.DragPerform && landing >= 0)
                     {
                         DragAndDrop.AcceptDrag();
-                        Do(PreviewMove.Place(dragged, under, NextColor(dragged)));
+                        Do(PreviewMove.Place(dragged, under, NextLook(dragged)));
                     }
                     if (now.type == EventType.DragPerform) hovered = landing = -1;
                     now.Use();
@@ -194,26 +194,25 @@ namespace Match3.Authoring.Editor
 
         bool Adjacent(int a, int b) => Mathf.Abs(a % width - b % width) + Mathf.Abs(a / width - b / width) == 1;
 
-        /// <summary>新放的棋子轮着用各种颜色，免得一放上去就连成线。</summary>
-        Colors NextColor(PieceAsset placed)
+        /// <summary>新放的棋子轮着用各种颜色和方向，免得一放上去就连成线。</summary>
+        Traits NextLook(PieceAsset placed)
         {
-            var colors = stage.ColorsOf(placed);
-            return colors.Count == 0 ? Colors.None : colors[(DoneSoFar.Count(move => move.Kind == PreviewMove.Kinds.Place) + 1) % colors.Count];
+            var looks = stage.LooksOf(placed);
+            return looks.Count == 0 ? default : looks[(DoneSoFar.Count(move => move.Kind == PreviewMove.Kinds.Place) + 1) % looks.Count];
         }
 
-        /// <summary>滚轮：换成下一种颜色。</summary>
-        void Recolor(int cell, int step)
+        /// <summary>滚轮：换成下一种颜色、方向。</summary>
+        void Turn(int cell, int step)
         {
             var sandbox = stage.Replay(DoneSoFar);
             var target = stage.PieceAt(sandbox, cell);
             if (target == null) return;
-            var colors = stage.ColorsOf(target);
-            if (colors.Count < 2) return;
-            var state = sandbox.State;
-            int at = colors.IndexOf(state.World.Get<PieceColor>(state.Board.Top(cell)).Value);
-            var next = PreviewMove.Paint(cell, colors[(at + step + colors.Count) % colors.Count]);
+            var looks = stage.LooksOf(target);
+            if (looks.Count < 2) return;
+            int at = looks.IndexOf(Traits.Of(sandbox.State.World, sandbox.State.Board.Top(cell)));
+            var next = PreviewMove.Change(cell, looks[(at + step + looks.Count) % looks.Count]);
             KeepGesture();
-            if (done.Count > 0 && done[done.Count - 1].Kind == PreviewMove.Kinds.Paint && done[done.Count - 1].Cell == cell) done.RemoveAt(done.Count - 1);
+            if (done.Count > 0 && done[done.Count - 1].Kind == PreviewMove.Kinds.Change && done[done.Count - 1].Cell == cell) done.RemoveAt(done.Count - 1);
             done.Add(next);
             time = 0f;
             playing = false;
@@ -347,7 +346,7 @@ namespace Match3.Authoring.Editor
         {
             string hint = !stage.FocusFits ? "棋盘太小，放不下这个棋子。"
                 : !stage.FocusAlive ? "本棋子已经没了。点「重置」，或从最左边再拖一个上来。"
-                : "从最左边把棋子拖上来，它只作参考。\n拖向旁边是交换，拖向空格是换不动。\n点一下是销毁，也可以在上面选一种伤害来打。\n滚轮换颜色。";
+                : "从最左边把棋子拖上来，它只作参考。\n拖向旁边是交换，拖向空格是换不动。\n点一下是销毁，也可以在上面选一种伤害来打。\n滚轮换颜色、横竖。";
             GUI.Label(body, hint, EditorStyles.wordWrappedMiniLabel);
         }
 

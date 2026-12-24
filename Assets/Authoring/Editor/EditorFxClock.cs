@@ -12,6 +12,7 @@ namespace Match3.Authoring.Editor
         {
             public FxClipPlayer[] Clips;
             public ParticleSystem[] Particles;
+            public FxSortingOrder[] Orders;
             public HashSet<ParticleSystem> Started = new HashSet<ParticleSystem>();
         }
 
@@ -30,15 +31,19 @@ namespace Match3.Authoring.Editor
             for (int at = 0; at < active.Count; at++)
             {
                 var instance = active[at];
-                if (!known.TryGetValue(instance, out var item)) known[instance] = item = Prepare(instance);
+                bool isPiece = at >= effects.Count;
+                if (!known.TryGetValue(instance, out var item)
+                    || isPiece && item.Clips.Length != instance.GetComponentsInChildren<FxClipPlayer>(true).Length)   // 有的本体用到时才创建
+                    known[instance] = item = Prepare(instance);
                 bool started = running.Add(instance);
                 if (started) Rewind(item);
                 foreach (var player in item.Clips)
                 {
                     if (player.Clip == null) continue;
-                    if (at < effects.Count) player.Time = started ? 0f : player.Time + seconds * player.Speed;
+                    if (!isPiece) player.Time = started ? 0f : player.Time + seconds * player.Speed;
                     player.Clip.SampleAnimation(player.gameObject, player.Clip.isLooping ? Mathf.Repeat(player.Time, player.Clip.length) : Mathf.Min(player.Time, player.Clip.length));
                 }
+                foreach (var order in item.Orders) order.Apply();
                 foreach (var system in item.Particles) Advance(item, system, seconds);
             }
         }
@@ -58,7 +63,12 @@ namespace Match3.Authoring.Editor
 
         static Item Prepare(GameObject instance)
         {
-            var item = new Item { Clips = instance.GetComponentsInChildren<FxClipPlayer>(true), Particles = instance.GetComponentsInChildren<ParticleSystem>(true) };
+            var item = new Item
+            {
+                Clips = instance.GetComponentsInChildren<FxClipPlayer>(true),
+                Particles = instance.GetComponentsInChildren<ParticleSystem>(true),
+                Orders = instance.GetComponentsInChildren<FxSortingOrder>(true),
+            };
             uint seed = 1;
             foreach (var system in item.Particles)
             {

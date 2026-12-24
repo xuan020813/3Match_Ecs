@@ -27,7 +27,10 @@ namespace Match3.Content
             var lines = Enumerable.Range(0, shape.Height).Select(y =>
                 FieldCodec.Quote(string.Concat(Enumerable.Range(0, shape.Width).Select(x => shape.Cells.Contains((x, y)) ? '#' : '.'))));
             string text = "\"形状\": [" + string.Join(", ", lines) + "], \"可旋转\": " + Flag(rule.Shape.Rotate) + ", \"可镜像\": " + Flag(rule.Shape.Mirror);
-            return rule.Product == MatchRule.Nothing ? text : text + ", \"生成\": " + Id(rule.Product, pieces) + ", \"立即触发\": " + Flag(rule.Trigger);
+            if (rule.Product == MatchRule.Nothing) return text;
+            text += ", \"生成\": " + Id(rule.Product, pieces);
+            if (rule.Axis != Axes.None) text += ", \"方向\": " + FieldCodec.Write(rule.Axis, typeof(Axes), one: true);
+            return text + ", \"立即触发\": " + Flag(rule.Trigger);
         }
 
         static string Combine(in CombineRule rule, IReadOnlyList<PieceDef> pieces)

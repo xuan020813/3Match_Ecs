@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -17,15 +18,17 @@ namespace Match3.Authoring.Editor
         public const string ContentRoot = "Assets/HotUpdate/Content";
         public const string Output = ContentRoot + "/pieces";
 
-        public static bool IsPiece(string path) => path == PieceAsset.PathOf(Path.GetFileNameWithoutExtension(path));
+        public static bool IsPiece(string path) => path.StartsWith(PieceAsset.Folder + "/", StringComparison.Ordinal) && path.EndsWith(".asset", StringComparison.Ordinal);
 
         public static string OutputOf(string assetPath) => Output + "/" + Path.GetFileNameWithoutExtension(assetPath) + ".json";
 
         public static string TextOf(PieceAsset piece) => PieceFile.Write(piece.ToDef());
 
-        /// <summary>没有选预制体不算问题，游戏里用 Fallback；选了一个不能用的才算。</summary>
+        /// <summary>没有预制体、没有配图都不算问题，游戏里显示边框和名字；预制体不能当棋子用才算。</summary>
         public static IReadOnlyList<string> Problems(PieceAsset piece)
         {
+            var same = PieceAsset.PathsOf(piece.name);
+            if (same.Length > 1) return new[] { "编号 " + piece.name + " 有 " + same.Length + " 个棋子在用，改掉多余的：" + string.Join("、", same) };
             if (piece.HasBrokenCards) return new[] { piece.name + "：有组件读不出来" };
             var problems = PieceFile.Check(TextOf(piece), piece.name).ToList();
             if (piece.Prefab != null && !piece.Prefab.TryGetComponent<PieceView>(out _)) problems.Add(piece.name + "：预制体 " + piece.Prefab.name + " 的根上没有 PieceView");
@@ -36,7 +39,12 @@ namespace Match3.Authoring.Editor
         {
             foreach (var path in imported.Concat(moved).Where(IsPiece)) Export(path);
             foreach (var path in deleted.Concat(movedFrom).Where(IsPiece))
-                if (!File.Exists(path) && File.Exists(OutputOf(path))) AssetDatabase.DeleteAsset(OutputOf(path));
+            {
+                // 只是换了目录，或者还有一个同编号的，内容文件就要留着。
+                string left = PieceAsset.PathOf(Path.GetFileNameWithoutExtension(path));
+                if (left != null) Export(left);
+                else if (File.Exists(OutputOf(path))) AssetDatabase.DeleteAsset(OutputOf(path));
+            }
             if (imported.Concat(moved).Concat(deleted).Any(path => IsPiece(path) || path == BoardRulesAsset.Path)) RulesExport.Export();
         }
 
@@ -64,9 +72,7 @@ namespace Match3.Authoring.Editor
         [InitializeOnLoadMethod]
         static void SaveBeforePlay() => EditorApplication.playModeStateChanged += change =>
         {
-            if (change != PlayModeStateChange.ExitingEditMode) return;
-            foreach (var piece in PieceLibrary.All()) AssetDatabase.SaveAssetIfDirty(piece);
-            if (RulesExport.Asset != null) AssetDatabase.SaveAssetIfDirty(RulesExport.Asset);
+            if (change == PlayModeStateChange.ExitingEditMode) PieceLibrary.Save();
         };
     }
 }

@@ -37,5 +37,15 @@ namespace Match3.Ecs
                 if (unchecked((uint)product) >= skip) return (int)(product >> 32);
             }
         }
+
+        /// <summary>从 <paramref name="bits"/> 里是 1 的那几位里，等可能地取一位；一位也没有就是 0。可以多选的枚举用它来抽一种。</summary>
+        public int PickBit(int bits)
+        {
+            int count = 0;
+            for (int rest = bits; rest != 0; rest &= rest - 1) count++;
+            if (count == 0) return 0;
+            for (int skip = Range(count); skip > 0; skip--) bits &= bits - 1;
+            return bits & -bits;
+        }
     }
 }

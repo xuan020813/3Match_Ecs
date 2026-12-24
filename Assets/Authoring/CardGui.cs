@@ -80,7 +80,7 @@ namespace Match3.Authoring
             Choice(field.Name, Property(member), field.Type, field.Except);
         }
 
-        /// <summary>形状和大小各一行，下面画出盖住哪些格子，中间橙色的是中心。</summary>
+        /// <summary>形状和大小各一行，下面画出盖住哪些格子，中间橙色的是中心。「整排」横竖都画，因为要看那一颗的方向。</summary>
         /// <param name="label">第一行叫什么，不写就用 [Field] 上的名字。</param>
         public void AreaGrid(string member, string label = null)
         {
@@ -90,19 +90,29 @@ namespace Match3.Authoring
             var size = property.FindPropertyRelative(nameof(Area.Size));
             Choice(label ?? Info(member).Name, shape, typeof(AreaShape));
             var area = new Area((AreaShape)shape.intValue, size.intValue);
-            if (area.HasSize) Number(new GUIContent("大小", "宽和高是几格"), size, 1, int.MaxValue);
+            bool lines = area.Shape == AreaShape.LineCross;
+            if (area.HasSize) Number(lines ? new GUIContent("宽", "横竖两条，各有几格宽") : new GUIContent("大小", "宽和高是几格"), size, 1, int.MaxValue);
             if (area.Shape == AreaShape.Cell) return;
 
-            int side = Mathf.Min(area.HasSize ? area.Size : Longest, MaxDrawn);
-            int columns = area.Shape == AreaShape.Column ? 1 : side, rows = area.Shape == AreaShape.Row ? 1 : side;
-            var space = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(false, rows * DotStep), new GUIContent(" "));
-            for (int y = 0; y < rows; y++)
-                for (int x = 0; x < columns; x++)
-                {
-                    bool middleX = x == columns / 2, middleY = y == rows / 2;
-                    if (area.Shape == AreaShape.Cross && !middleX && !middleY) continue;
-                    EditorGUI.DrawRect(DotAt(space, x, y), middleX && middleY ? new Color(0.95f, 0.60f, 0.20f) : DotColor);
-                }
+            // 到头的画得比那一条宽一些，看得出是十字。
+            int side = Mathf.Min(area.Shape == AreaShape.Line ? Longest : lines ? Mathf.Max(Longest - 1 + area.Size % 2, area.Size + 2) : area.Size, MaxDrawn);
+            var space = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(false, side * DotStep), new GUIContent(" "));
+            if (area.Shape != AreaShape.Line)
+            {
+                int arm = area.Shape == AreaShape.Cross ? 1 : area.Size, from = side / 2 - arm / 2;
+                Dots(0, side, side, (x, y) => area.Shape == AreaShape.Square || x >= from && x < from + arm || y >= from && y < from + arm);
+                return;
+            }
+            Dots(0, side, side, (x, y) => y == side / 2);
+            GUI.Label(new Rect(space.x + side * DotStep, space.y + side / 2 * DotStep - 4f, 2f * DotStep, 16f), "或", EditorStyles.centeredGreyMiniLabel);
+            Dots(side + 2, 1, side, (x, y) => true);
+
+            void Dots(int left, int columns, int rows, System.Func<int, int, bool> has)
+            {
+                for (int y = 0; y < rows; y++)
+                    for (int x = 0; x < columns; x++)
+                        if (has(x, y)) EditorGUI.DrawRect(DotAt(space, left + x, y), x == columns / 2 && y == rows / 2 ? new Color(0.95f, 0.60f, 0.20f) : DotColor);
+            }
         }
 
         /// <summary>用小格子画形状时，一格占多大。</summary>

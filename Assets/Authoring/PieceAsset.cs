@@ -7,16 +7,15 @@ using UnityEngine;
 namespace Match3.Authoring
 {
     /// <summary>
-    /// 一种棋子，在 Inspector 里编辑。全部直接放在 <see cref="Folder"/> 里，不分子文件夹，文件名就是棋子的编号。
+    /// 一种棋子，在 Inspector 里编辑。都放在 <see cref="Folder"/> 里，子文件夹随便分，只是为了好找；文件名就是棋子的编号，全部棋子里不能重复。
     /// 预制体、图、特效不放在这里，在 Assets/HotUpdate/Art/Pieces。
     /// <para>玩法数据只在这里改：保存时自动导出成内容文件，游戏和后端读的都是导出的那份。
-    /// 游戏运行时只从这里取预制体，没有选就用 Fallback。</para>
+    /// 游戏运行时只从这里取预制体。预制体由编辑器自动建好，见 PiecePrefab。</para>
     /// </summary>
     [CreateAssetMenu(menuName = "Match3/棋子", fileName = "piece")]
     public sealed class PieceAsset : ScriptableObject
     {
         public const string Folder = "Assets/HotUpdate/Pieces";
-        public static string PathOf(string id) => Folder + "/" + id + ".asset";
 
         [SerializeField] string displayName = "";
         [SerializeField, Min(1)] int width = 1;
@@ -33,6 +32,17 @@ namespace Match3.Authoring
         public PieceDef ToDef() => new PieceDef(name, displayName, new Blueprint(cards.Select(card => card.ToValue())), layer, width, height);
 
 #if UNITY_EDITOR
+        /// <summary>编号是 <paramref name="id"/> 的资产在哪里，不管在哪个子文件夹。没有就是空的，多于一个就是重复了。</summary>
+        public static string[] PathsOf(string id)
+        {
+            if (!System.IO.Directory.Exists(Folder)) return new string[0];
+            return System.IO.Directory.GetFiles(Folder, id + ".asset", System.IO.SearchOption.AllDirectories)
+                .Select(path => path.Replace('\\', '/')).OrderBy(path => path, System.StringComparer.Ordinal).ToArray();
+        }
+
+        /// <summary>同上，没有就是 null。</summary>
+        public static string PathOf(string id) => PathsOf(id).FirstOrDefault();
+
         /// <summary>有卡片的代码被删掉或改了名，读不出来了。</summary>
         public bool HasBrokenCards => cards.Contains(null);
 

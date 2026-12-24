@@ -44,6 +44,9 @@ namespace Match3.Client
             while (kind.Spares.Count < count) kind.Spares.Push(Create(kind));
         }
 
+        /// <summary>按特效上写的时长，要放多久。</summary>
+        public float SecondsOf(GameObject prefab, float speed) => KindOf(prefab, speed).Seconds;
+
         /// <param name="seconds">放多久。不写就按特效上写的时长。</param>
         public GameObject Play(GameObject prefab, float speed, Vector3 localPosition, float? seconds = null)
         {

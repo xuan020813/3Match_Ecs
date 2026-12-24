@@ -5,12 +5,12 @@ namespace Match3.Game
     /// <summary>开局时放在某一格的棋子。</summary>
     public readonly struct Placement
     {
-        public Placement(int piece, int cell, Colors color = Colors.None) { Piece = piece; Cell = cell; Color = color; }
+        public Placement(int piece, int cell, Traits traits = default) { Piece = piece; Cell = cell; Traits = traits; }
         public readonly int Piece;
         /// <summary>占多格时是左上角那一格。</summary>
         public readonly int Cell;
-        /// <summary>指定颜色；None 就照平常随机。</summary>
-        public readonly Colors Color;
+        /// <summary>指定颜色、方向；没有指定的照平常随机。</summary>
+        public readonly Traits Traits;
     }
 
     /// <summary>补充棋子时，某种棋子占多少份。</summary>

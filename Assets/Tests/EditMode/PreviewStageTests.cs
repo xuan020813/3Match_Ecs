@@ -155,6 +155,47 @@ namespace Match3.Tests.EditMode
             Assert.IsEmpty(stage.Others);
         }
 
+        /// <summary>炸弹+炸弹：先演完前摇才爆炸，周围的离得越远死得越晚。</summary>
+        [Test]
+        public void A_double_bomb_winds_up_and_then_blows_up_outwards()
+        {
+            stage.Dispose();
+            stage = new PreviewStage(AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("bomb-bomb")), 5, 4, new BoardTiming());
+            var timeline = Show(PreviewMove.Destroy(Focus), Fruit(Right), Fruit(15));
+            CollectionAssert.AreEqual(new[] { "前摇特效", "死亡特效" }, Names(timeline.Own));
+            var windUp = timeline.Own[0].Spans.Single();
+            Assert.AreEqual(windUp.End, timeline.DiedAt, Frame);
+            float spread = new BoardTiming().Spread;
+            Assert.AreEqual(timeline.DiedAt + spread, StartOf("右边的棋子"), Frame * 1.5f);
+            Assert.AreEqual(timeline.DiedAt + spread * 2f, StartOf("左2的棋子"), Frame * 1.5f);
+            stage.Seek(timeline.Length);
+            Assert.IsEmpty(stage.Others);
+
+            float StartOf(string name) => timeline.Others.Single(row => row.Name == name).Spans.Single().Start;
+        }
+
+        /// <summary>火箭从中间往两头打，竖着的不碰左右的。换横竖不演什么，只是换了方向。</summary>
+        [Test]
+        public void A_rocket_flies_along_the_direction_it_was_turned_to()
+        {
+            stage.Dispose();
+            stage = new PreviewStage(AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("rocket")), 5, 4, new BoardTiming());
+            float spread = new BoardTiming().Spread;
+            var lying = Show(PreviewMove.Destroy(Focus), Fruit(Right), Fruit(15), Fruit(Above), PreviewMove.Change(Focus, Axes.Horizontal));
+            CollectionAssert.AreEqual(new[] { "死亡特效" }, Names(lying.Own));
+            Assert.AreEqual(lying.DiedAt + spread, StartOf(lying, "右边的棋子"), Frame * 1.5f);
+            Assert.AreEqual(lying.DiedAt + spread * 2f, StartOf(lying, "左2的棋子"), Frame * 1.5f);
+            stage.Seek(lying.Length);
+            Assert.AreEqual(1, stage.Others.Count(), "上面那个只是掉下来");
+
+            var upright = Show(PreviewMove.Destroy(Focus), Fruit(Right), Fruit(15), Fruit(Above), PreviewMove.Change(Focus, Axes.Vertical));
+            Assert.AreEqual(upright.DiedAt + spread, StartOf(upright, "上面的棋子"), Frame * 1.5f);
+            stage.Seek(upright.Length);
+            Assert.AreEqual(2, stage.Others.Count());
+
+            float StartOf(PreviewTimeline timeline, string name) => timeline.Others.Single(row => row.Name == name).Spans.Single(span => span.Name == "死亡").Start;
+        }
+
         [Test]
         public void The_next_piece_of_the_same_kind_takes_over_after_the_focused_one_is_gone()
         {
@@ -166,9 +207,9 @@ namespace Match3.Tests.EditMode
         [Test]
         public void Painting_changes_the_color_without_playing_anything()
         {
-            stage.Show(new[] { PreviewMove.Paint(Focus, Colors.Green) }, null);
+            stage.Show(new[] { PreviewMove.Change(Focus, Colors.Green) }, null);
             Assert.AreEqual(0f, stage.Timeline.Length);
-            var state = stage.Replay(new[] { PreviewMove.Paint(Focus, Colors.Green) }).State;
+            var state = stage.Replay(new[] { PreviewMove.Change(Focus, Colors.Green) }).State;
             Assert.AreEqual(Colors.Green, state.World.Get<PieceColor>(state.Board.Top(Focus)).Value);
         }
 

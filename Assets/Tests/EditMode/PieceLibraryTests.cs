@@ -1,28 +1,33 @@
 using System.IO;
+using System.Linq;
 using Match3.Authoring;
 using Match3.Authoring.Editor;
 using Match3.Client;
 using Match3.Game;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Match3.Tests.EditMode
 {
     public class PieceLibraryTests
     {
         const string Id = "test-only-piece";
-        static readonly string Asset = PieceAsset.PathOf(Id), Exported = PieceExport.OutputOf(Asset);
+        const string Folder = "test-only-folder", Renamed = "test-only-renamed";
+        static readonly string Asset = PieceAsset.Folder + "/" + Id + ".asset", Exported = PieceExport.OutputOf(Asset);
 
         [TearDown]
         public void CleanUp()
         {
-            AssetDatabase.DeleteAsset(Asset);
+            foreach (var path in PieceAsset.PathsOf(Id)) AssetDatabase.DeleteAsset(path);
+            foreach (var folder in new[] { Folder, Renamed }) AssetDatabase.DeleteAsset(PieceAsset.Folder + "/" + folder);
             AssetDatabase.DeleteAsset(Exported);
-            AssetDatabase.DeleteAsset(Path.GetDirectoryName(PieceLibrary.PrefabPathOf(Id)).Replace('\\', '/'));
+            AssetDatabase.DeleteAsset(Path.GetDirectoryName(PiecePrefab.PathOf(Id)).Replace('\\', '/'));
         }
 
         [Test]
-        public void A_new_piece_is_exported_without_a_prefab_and_leaves_nothing_behind()
+        public void A_new_piece_is_exported_and_leaves_nothing_behind()
         {
             var piece = PieceLibrary.Create(Id, "测试用");
             CollectionAssert.Contains(PieceLibrary.All(), piece);
@@ -34,20 +39,105 @@ namespace Match3.Tests.EditMode
             Assert.IsFalse(File.Exists(Exported));
         }
 
+        /// <summary>数据改了，或者预制体改了，都算没有存盘；存一次两边都写进硬盘。</summary>
+        [Test]
+        public void Saving_writes_the_piece_and_its_prefab()
+        {
+            Assume.That(PieceLibrary.All().Any(PieceLibrary.IsUnsaved), Is.False, "有别的棋子还没存盘，先不替你存");
+            var piece = PieceLibrary.Create(Id, "测试用");
+            piece.Add(GameComponents.All.Get<Fallable>());
+            PiecePrefab.Sync(piece, undoable: false);
+            PieceLibrary.Save();
+            Assert.IsFalse(PieceLibrary.IsUnsaved(piece));
+
+            Set(piece.Prefab.GetComponent<PieceView>(), "holdSeconds", field => field.floatValue = 0.375f);
+            Assert.IsTrue(PieceLibrary.IsUnsaved(piece), "只改了预制体");
+            Set(piece, "displayName", field => field.stringValue = "测试用二");
+            StringAssert.DoesNotContain("测试用二", File.ReadAllText(Exported));
+
+            PieceLibrary.Save();
+            Assert.IsFalse(PieceLibrary.IsUnsaved(piece));
+            StringAssert.Contains("测试用二", File.ReadAllText(Exported));
+            StringAssert.Contains("0.375", File.ReadAllText(PiecePrefab.PathOf(Id)));
+
+            void Set(Object target, string name, System.Action<SerializedProperty> change)
+            {
+                var data = new SerializedObject(target);
+                change(data.FindProperty(name));
+                data.ApplyModifiedProperties();
+            }
+        }
+
+        /// <summary>目录只是为了好找：换目录、改目录名，导出的内容一个字也不变，引用也不断。</summary>
+        [Test]
+        public void Moving_a_piece_between_folders_changes_nothing_else()
+        {
+            string inner = PieceLibrary.CreateFolder(PieceLibrary.CreateFolder("", Folder), "内层");
+            Assert.AreEqual(Folder + "/内层", inner);
+            CollectionAssert.IsSubsetOf(new[] { Folder, inner }, PieceLibrary.Folders());
+
+            var piece = PieceLibrary.Create(Id, "测试用", inner);
+            Assert.AreEqual(inner, PieceLibrary.FolderOf(piece));
+            string text = File.ReadAllText(Exported), guid = AssetDatabase.AssetPathToGUID(AssetDatabase.GetAssetPath(piece));
+            StringAssert.Contains(PieceLibrary.NameOf(inner), PieceLibrary.ProblemWithId(Id), "别的目录里也不能重复，并说明在哪里");
+
+            string renamed = PieceLibrary.RenameFolder(Folder, Renamed);
+            Assert.AreEqual(Renamed + "/内层", PieceLibrary.FolderOf(piece));
+            AssertSame();
+            PieceLibrary.Move(piece, "");
+            Assert.AreEqual(Asset, AssetDatabase.GetAssetPath(piece));
+            AssertSame();
+
+            Assert.Throws<System.ArgumentException>(() => PieceLibrary.DeleteFolder(renamed), "里面还有子目录");
+            PieceLibrary.DeleteFolder(renamed + "/内层");
+            PieceLibrary.DeleteFolder(renamed);
+            CollectionAssert.DoesNotContain(PieceLibrary.Folders(), renamed);
+
+            void AssertSame()
+            {
+                Assert.AreEqual(text, File.ReadAllText(Exported));
+                Assert.AreEqual(guid, AssetDatabase.AssetPathToGUID(PieceAsset.PathOf(Id)));
+                CollectionAssert.IsEmpty(PieceExport.Problems(piece));
+            }
+        }
+
+        /// <summary>在 Project 窗口里能复制出同编号的，这时两个都不导出，留着上一份；去掉一个就好了。</summary>
+        [Test]
+        public void Two_pieces_with_the_same_id_are_a_problem_until_one_is_gone()
+        {
+            var piece = PieceLibrary.Create(Id, "测试用");
+            string text = File.ReadAllText(Exported), copy = PieceAsset.Folder + "/" + PieceLibrary.CreateFolder("", Folder) + "/" + Id + ".asset";
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("棋子没有导出"));
+            Assert.IsTrue(AssetDatabase.CopyAsset(Asset, copy));
+            StringAssert.Contains(copy, PieceExport.Problems(piece).Single());
+
+            AssetDatabase.DeleteAsset(copy);
+            CollectionAssert.IsEmpty(PieceExport.Problems(piece));
+            Assert.AreEqual(text, File.ReadAllText(Exported));
+        }
+
+        [TestCase("")]
+        [TestCase("a/b")]
+        [TestCase("a:b")]
+        [TestCase(".a")]
+        [TestCase("a~")]
+        public void A_folder_name_that_cannot_be_used_is_refused(string name) => Assert.IsNotNull(PieceLibrary.ProblemWithFolder("", name));
+
         [Test]
         public void A_new_prefab_is_a_variant_of_the_base_with_a_view_for_every_component()
         {
             var piece = PieceLibrary.Create(Id, "测试用");
             piece.Add(GameComponents.All.Get<Health>());
-            var prefab = PieceLibrary.CreatePrefab(piece);
-            Assert.AreEqual(PieceLibrary.BasePrefab, AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(prefab)));
+            var prefab = piece.Prefab;
+            Assert.AreEqual(PiecePrefab.Base, AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(prefab)));
+            PiecePrefab.Sync(piece, undoable: false);
             Assert.IsTrue(prefab.TryGetComponent<DeathView>(out _));
-            Assert.AreSame(prefab, PieceLibrary.CreatePrefab(piece), "已经有了就用原来的");
+            Assert.AreSame(prefab, PiecePrefab.Create(Id, piece), "已经有了就用原来的");
 
             piece.Add(GameComponents.All.Get<PieceColor>());
-            CollectionAssert.AreEqual(new[] { typeof(ColorView) }, PieceLibrary.MissingParts(piece, prefab));
-            PieceLibrary.AddPart(prefab, typeof(ColorView));
-            CollectionAssert.IsEmpty(PieceLibrary.MissingParts(piece, AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(PieceLibrary.PrefabPathOf(Id))));
+            CollectionAssert.AreEqual(new[] { typeof(ColorView) }, PiecePrefab.MissingParts(piece, prefab));
+            PiecePrefab.Sync(piece, undoable: false);
+            CollectionAssert.IsEmpty(PiecePrefab.MissingParts(piece, AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(PiecePrefab.PathOf(Id))));
         }
 
         [Test]

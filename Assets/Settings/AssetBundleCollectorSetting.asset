@@ -40,7 +40,7 @@ MonoBehaviour:
         UserData: 
     - GroupName: Pieces
       GroupDesc: "\u68CB\u5B50\u8D44\u4EA7\uFF0C\u4E00\u4E2A\u8D44\u4EA7\u4E00\u4E2A\u8D44\u6E90\u5305"
-      AssetTags: 
+      AssetTags: piece
       ActiveRuleName: EnableGroup
       Collectors:
       - CollectPath: Assets/HotUpdate/Pieces

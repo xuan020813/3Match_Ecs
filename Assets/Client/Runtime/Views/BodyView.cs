@@ -14,23 +14,40 @@ namespace Match3.Client
         [SerializeField, Label("播放器")] FxClipPlayer player;
         [Tooltip("停在它的最后一帧，要把别的片段改过的都还原")]
         [SerializeField, Label("平常")] AnimationClip rest;
-        [SerializeField, Label("生成")] AnimationClip made;
-        [SerializeField, Label("落地")] AnimationClip land;
+        [SerializeField, Label("生成"), CanBeEmpty] AnimationClip made;
+        [SerializeField, Label("落地"), CanBeEmpty] AnimationClip land;
 
-        public override void OnShow(PieceDef piece, Colors color)
+        public override bool GivesLook => player != null;
+
+        public override void OnShow(PieceDef piece, Traits traits)
         {
-            if (rest != null) player.Play(rest, rest.length);
+            player.gameObject.SetActive(!(View.TryGetComponent(out AxisView axis) && axis.HasBody(traits.Axis)));   // 有的方向用自己的
+            Clips.Rest();
         }
 
-        public override void OnMade()
+        public override void OnMade() => Clips.Made();
+        public override void OnLand() => Clips.Land();
+
+        BodyClips Clips => new BodyClips(player, rest, made, land);
+    }
+
+    /// <summary>会动的本体，在各个时刻播哪一段。</summary>
+    readonly struct BodyClips
+    {
+        readonly FxClipPlayer player;
+        readonly AnimationClip rest, made, land;
+
+        public BodyClips(FxClipPlayer player, AnimationClip rest, AnimationClip made, AnimationClip land)
         {
-            if (made != null) player.Play(made);
+            this.player = player;
+            this.rest = rest;
+            this.made = made;
+            this.land = land;
         }
 
+        public void Rest() { if (rest != null) player.Play(rest, rest.length); }
+        public void Made() { if (made != null) player.Play(made); }
         /// <summary>刚生成就掉下来的，让生成的动画播完。</summary>
-        public override void OnLand()
-        {
-            if (land != null && (player.Clip != made || player.Finished)) player.Play(land);
-        }
+        public void Land() { if (land != null && (player.Clip != made || player.Finished)) player.Play(land); }
     }
 }

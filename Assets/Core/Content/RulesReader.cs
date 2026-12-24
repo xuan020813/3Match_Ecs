@@ -26,8 +26,11 @@ namespace Match3.Content
                 var lines = row.Lines("形状");
                 bool rotate = row.Flag("可旋转", true), mirror = row.Flag("可镜像", false), trigger = row.Flag("立即触发", false);
                 var product = row.Take("生成", required: false);
+                var axis = ReadAxis(row);
                 int piece = product == null ? MatchRule.Nothing : FindProduct(row, product, pieces, trigger);
                 if (product == null && trigger) row.Error("没有「生成」棋子，就不能「立即触发」");
+                if (axis != Axes.None && product == null) row.Error("没有「生成」棋子，就不能写「方向」");
+                if (piece >= 0 && !new Traits(axis: axis).Suits(pieces[piece])) row.Error(pieces[piece].Name + "不能写这个「方向」，它的「方向-横竖」里没有");
                 row.Done();
                 if (lines == null) continue;
                 MatchShape shape;
@@ -35,10 +38,19 @@ namespace Match3.Content
                 catch (System.ArgumentException e) { row.Error(e.Message); continue; }
                 int above = rules.FindIndex(rule => shape.AlwaysHas(rule.Shape));
                 if (above >= 0) row.Error("永远轮不到：有这个形状的地方，一定先符合第 " + numbers[above] + " 行。把它排到第 " + numbers[above] + " 行上面");
-                rules.Add(new MatchRule(shape, piece, trigger));
+                rules.Add(new MatchRule(shape, piece, trigger, axis));
                 numbers.Add(i + 1);
             }
             return rules;
+        }
+
+        /// <summary>生成的棋子是横是竖。可以不写，那就随机。</summary>
+        static Axes ReadAxis(Reader row)
+        {
+            var token = row.Take("方向", required: false);
+            if (token == null) return Axes.None;
+            if (!FieldCodec.TryReadOne(token, out Axes axis, out string problem)) row.Error("「方向」" + problem);
+            return axis;
         }
 
         static List<CombineRule> ReadCombines(List<Reader> rows, IReadOnlyList<PieceDef> pieces)

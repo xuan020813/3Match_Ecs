@@ -56,6 +56,14 @@ namespace Match3.Content
             throw new NotSupportedException("还没有写 " + type.Name + " 类型的参数怎么读。");
         }
 
+        /// <summary>可以多选的枚举，在这里只写一种。</summary>
+        public static bool TryReadOne<T>(JToken token, out T value, out string problem) where T : Enum
+        {
+            bool read = TryRead(token, typeof(T), out object boxed, out problem, one: true);
+            value = read ? (T)boxed : default;
+            return read;
+        }
+
         /// <summary>只认整数：带小数点的、超出范围的都不算。</summary>
         public static bool TryReadInt(JToken token, int min, int max, out int value)
         {
@@ -73,7 +81,7 @@ namespace Match3.Content
             return parts.Length == 2 && TryReadPositive(parts[0], out width) && TryReadPositive(parts[1], out height);
         }
 
-        /// <summary>形状的名字，方形和十字后面再空一格写大小。</summary>
+        /// <summary>形状的名字，有大小的后面再空一格写大小。</summary>
         static bool TryReadArea(string text, out Area area)
         {
             var parts = text.Split(' ');

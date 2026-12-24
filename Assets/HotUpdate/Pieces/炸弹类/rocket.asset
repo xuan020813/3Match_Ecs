@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: rocket
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u706B\u7BAD"
+  width: 1
+  height: 1
+  layer: 0
+  prefab: {fileID: 7871181275946729102, guid: 8dca498cf47f0834d881a74d918aa945, type: 3}
+  cards:
+  - rid: 2936638855388594845
+  - rid: 2936638855388594846
+  - rid: 2936638855388594847
+  - rid: 2936638855388594848
+  - rid: 2936638855388594849
+  - rid: 2936638855388594850
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638855388594845
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 4
+    - rid: 2936638855388594846
+      type: {class: SwappableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638855388594847
+      type: {class: FallableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638855388594848
+      type: {class: TriggerCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          OnClick: 1
+          OnSwap: 1
+    - rid: 2936638855388594849
+      type: {class: ExplosionCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Area:
+            Shape: 3
+            Size: 1
+          Damage: 1
+    - rid: 2936638855388594850
+      type: {class: PieceAxisCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Options: 3

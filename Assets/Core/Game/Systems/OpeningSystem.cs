@@ -11,7 +11,7 @@ namespace Match3.Game
         public void Run(GameState state)
         {
             var level = state.Config.Level;
-            foreach (var placement in level.Placements) lifecycle.Spawn(state, placement.Piece, placement.Cell, placement.Color);
+            foreach (var placement in level.Placements) lifecycle.Spawn(state, placement.Piece, placement.Cell, placement.Traits);
             foreach (int cell in level.RandomCells)
                 AvoidMatch(state, lifecycle.Spawn(state, RefillSystem.PickPiece(state), cell), cell);
         }
@@ -24,7 +24,7 @@ namespace Match3.Game
             var left = ColorSystem.Allowed(state, color) & ~first;
             while (left != Colors.None)
             {
-                color.Value = ColorSystem.Pick(ref state.Rng, left);
+                color.Value = (Colors)state.Rng.PickBit((int)left);
                 if (!MatchSystem.MatchesAt(state, cell)) return;
                 left &= ~color.Value;
             }

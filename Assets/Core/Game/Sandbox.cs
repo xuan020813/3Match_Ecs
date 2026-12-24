@@ -4,7 +4,7 @@ using Match3.Ecs;
 namespace Match3.Game
 {
     /// <summary>
-    /// 编辑器里试棋子用的一局。规则和正式的一样，另外多了几件玩家做不到的事：放一个棋子、直接打掉一个棋子、对一格造成一次伤害、换颜色。
+    /// 编辑器里试棋子用的一局。规则和正式的一样，另外多了几件玩家做不到的事：放一个棋子、直接打掉一个棋子、对一格造成一次伤害、换颜色和方向。
     /// 正式对局和录像里没有这些。
     /// </summary>
     public sealed class Sandbox
@@ -34,9 +34,9 @@ namespace Match3.Game
         }
 
         /// <summary>放一个棋子，算到盘面稳定：下面空着就会掉下去。要先用 <see cref="Fits"/> 确认放得下。</summary>
-        public IReadOnlyList<GameEvent> Place(int piece, int cell, Colors color)
+        public IReadOnlyList<GameEvent> Place(int piece, int cell, Traits traits)
         {
-            runner.Place(State, piece, cell, color);
+            runner.Place(State, piece, cell, traits);
             return State.Events;
         }
 
@@ -65,11 +65,11 @@ namespace Match3.Game
             return true;
         }
 
-        /// <summary>换一种颜色。不会马上连线，要等下一次操作。</summary>
-        public void Paint(int cell, Colors color)
+        /// <summary>换一种颜色或方向，它要能是这个样子。不会马上连线，要等下一次操作。</summary>
+        public void Change(int cell, Traits traits)
         {
             var entity = State.Board.Top(cell);
-            if (!entity.IsNone && State.World.Has<PieceColor>(entity)) State.World.Get<PieceColor>(entity).Value = color;
+            if (!entity.IsNone && traits.Suits(State.Config.Pieces[State.World.Get<Unit>(entity).Piece])) traits.Write(State.World, entity);
         }
     }
 }

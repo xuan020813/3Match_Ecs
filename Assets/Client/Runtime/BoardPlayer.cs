@@ -16,6 +16,8 @@ namespace Match3.Client
         [Label("换不动")] Blocked,
         [Label("下落")] Drop,
         [Label("落地")] Land,
+        /// <summary>死亡之前先演的一段。</summary>
+        [Label("前摇")] WindUp,
         [Label("死亡")] Die,
         [Label("离场")] Leave,
         /// <summary>滑过去和别的合成一个。</summary>
@@ -50,11 +52,20 @@ namespace Match3.Client
         readonly Dictionary<int, PieceView> seekers = new Dictionary<int, PieceView>();  // 这一步里会寻路的实体 → 它死亡时的画面
         readonly Dictionary<int, float> arrivals = new Dictionary<int, float>();         // 已经飞出去的：第几个事件 → 什么时候落地
         readonly List<Flight> flights = new List<Flight>();
+        readonly List<Death> deaths = new List<Death>();   // 核心里已经死亡，画面上还没有轮到的
         GameState state;
         CellHolds holds;
         Transform cells;
         IEnumerator steps;
+        int blast;           // 正在播的这次爆炸从哪一格开始，不是爆炸就是 −1
         float now, merged;   // merged：滑过去合成的，最晚什么时候到
+
+        struct Death
+        {
+            public GameEvent Event;
+            public float At;
+            public bool WoundUp;   // 前摇已经演过，或者没有
+        }
 
         /// <param name="root">棋子、格子、特效都放在它下面。</param>
         /// <param name="prefabs">每种棋子的预制体，和内容里的棋子一一对应。</param>
@@ -95,6 +106,7 @@ namespace Match3.Client
             tweens.Clear();
             Fx.Stop();
             flights.Clear();
+            deaths.Clear();
             falls.Clear();
             pieces.Clear();
             foreach (var piece in kinds.Keys)
@@ -110,8 +122,7 @@ namespace Match3.Client
             {
                 var entity = state.World.At(i);
                 var unit = state.World.Get<Unit>(entity);
-                state.World.TryGet(entity, out PieceColor color);
-                Appear(entity, unit.Piece, color.Value, PositionOf(unit.Cell), made: false);
+                Appear(entity, unit.Piece, Traits.Of(state.World, entity), PositionOf(unit.Cell), made: false);
             }
         }
 
@@ -122,6 +133,7 @@ namespace Match3.Client
             for (int i = flights.Count - 1; i >= 0; i--)
                 if (!flights[i].Advance(deltaTime)) flights.RemoveAt(i);
             Fx.Advance(deltaTime);
+            StartDeaths();
             Continue();
         }
 
@@ -162,6 +174,7 @@ namespace Match3.Client
         IEnumerator PlayEvents(IReadOnlyList<GameEvent> events)
         {
             LookAhead(events);
+            blast = -1;
             for (int i = 0; i < events.Count; i++)
             {
                 var e = events[i];
@@ -172,26 +185,29 @@ namespace Match3.Client
                         while (tweens.Busy) yield return null;
                         break;
                     case EventKind.Attacked:
-                        if (e.Damage != DamageKinds.Explosion) break;
-                        for (float until = now + timing.Chain; now < until;) yield return null;
+                        while (IsDying(e.Entity)) yield return null;
+                        blast = e.Damage == DamageKinds.Explosion ? e.To : -1;
                         break;
                     case EventKind.Died:
+                        Die(e);
+                        break;
                     case EventKind.Left:
                         Vanish(e);
                         break;
                     case EventKind.Flew:
+                        while (IsDying(e.Entity)) yield return null;
                         if (!arrivals.ContainsKey(i))
                         {
                             for (float until = now + (SeekOf(e) != null ? SeekOf(e).Delay : 0f); now < until;) yield return null;
                             Launch(events, i);
                         }
                         while (now < arrivals[i]) yield return null;
-                        if (SeekOf(e) != null) SeekOf(e).PlayHit(Fx, PositionOf(e.To));
+                        if (SeekOf(e) != null) SeekOf(e).PlayHit(Fx, e.Traits.Axis, PositionOf(e.To));
                         Acted?.Invoke(seekers[e.Entity.Id], PieceAct.Hit, 0f);
                         break;
                     case EventKind.Spawned when !Falls(e):
                         while (now < merged) yield return null;
-                        Appear(e.Entity, e.Piece, e.Color, PositionOf(e.To), made: true);
+                        Appear(e.Entity, e.Piece, e.Traits, PositionOf(e.To), made: true);
                         break;
                     case EventKind.Fell:
                     case EventKind.Spawned:
@@ -202,7 +218,7 @@ namespace Match3.Client
                         break;
                 }
             }
-            while (tweens.Busy || now < holds.Last) yield return null;
+            while (tweens.Busy || deaths.Count > 0 || now < holds.Last) yield return null;
             CheckAgainstState();
         }
 
@@ -240,7 +256,7 @@ namespace Match3.Client
                     Vector3 from = PositionOf(e.From), to = PositionOf(e.To);
                     bool toLeft = arrivals.Count % 2 == 0;   // 轮着往两边弯；会弯到棋盘外面的，就换另一边
                     if (!OnBoard(seek.CornerOf(from, to, toLeft)) && OnBoard(seek.CornerOf(from, to, !toLeft))) toLeft = !toLeft;
-                    var flight = seek.Launch(Fx, from, to, toLeft, atLeast, out seconds);
+                    var flight = seek.Launch(Fx, e.Traits.Axis, from, to, toLeft, atLeast, out seconds);
                     if (flight != null) flights.Add(flight);
                     Acted?.Invoke(seekers[e.Entity.Id], PieceAct.Fly, 0f);
                 }
@@ -289,7 +305,7 @@ namespace Match3.Client
         void StartFall(in GameEvent e)
         {
             var to = PositionOf(e.To);
-            if (e.Kind == EventKind.Spawned) Appear(e.Entity, e.Piece, e.Color, new Vector3(to.x, -e.From, 0f), made: false);   // −1 是顶上一格，往上依次排
+            if (e.Kind == EventKind.Spawned) Appear(e.Entity, e.Piece, e.Traits, new Vector3(to.x, -e.From, 0f), made: false);   // −1 是顶上一格，往上依次排
             var piece = pieces[e.Entity.Id];
             piece.PlayDrop();
             float seconds = timing.Fall(piece.transform.localPosition.y - to.y);
@@ -305,31 +321,70 @@ namespace Match3.Client
         }
 
         /// <param name="made">直接出现在格子里，例如合成出来的。</param>
-        void Appear(Entity entity, int kind, Colors color, Vector3 position, bool made)
+        void Appear(Entity entity, int kind, Traits traits, Vector3 position, bool made)
         {
             var piece = spares[kind].Count > 0 ? spares[kind].Pop() : Object.Instantiate(prefabs[kind], root);
             piece.Prepare();
             piece.transform.localPosition = position;
             piece.transform.localScale = prefabs[kind].transform.localScale;
             piece.gameObject.SetActive(true);
-            piece.Show(state.Config.Pieces[kind], color);
+            piece.Show(state.Config.Pieces[kind], traits);
             if (made) piece.PlayMade();
             pieces.Add(entity.Id, piece);
             kinds[piece] = kind;
             if (Busy) Acted?.Invoke(piece, PieceAct.Appear, 0f);   // 开局摆上去的不算
         }
 
+        /// <summary>被爆炸波及的，离得越远越晚死。格子先占住，等它真的死亡了，上面的才能掉过来。</summary>
+        void Die(in GameEvent e)
+        {
+            float at = now + (blast < 0 ? 0f : timing.Spread * Vector3.Distance(PositionOf(blast), PositionOf(e.To)));
+            Hold(e, at + pieces[e.Entity.Id].HoldSeconds);
+            deaths.Add(new Death { Event = e, At = at });
+            StartDeaths();
+        }
+
+        bool IsDying(Entity entity) => deaths.Exists(death => death.Event.Entity == entity);
+
+        /// <summary>轮到的开始死亡；要先演前摇的，演完再说。</summary>
+        void StartDeaths()
+        {
+            for (int i = 0; i < deaths.Count; i++)
+            {
+                var death = deaths[i];
+                if (now < death.At) continue;
+                if (!death.WoundUp)
+                {
+                    var piece = pieces[death.Event.Entity.Id];
+                    float seconds = piece.PlayDying(Fx);
+                    if (seconds > 0f)
+                    {
+                        deaths[i] = new Death { Event = death.Event, At = now + seconds, WoundUp = true };
+                        Acted?.Invoke(piece, PieceAct.WindUp, 0f);
+                        continue;
+                    }
+                }
+                deaths.RemoveAt(i--);
+                Vanish(death.Event);
+            }
+        }
+
+        void Hold(in GameEvent e, float until)
+        {
+            var def = state.Config.Pieces[kinds[pieces[e.Entity.Id]]];
+            for (int y = 0; y < def.Height; y++)
+                for (int x = 0; x < def.Width; x++) holds.Hold(e.To + state.Board.Cell(x, y), until);
+        }
+
         /// <summary>要合成的滑过去再不见。其余的，死亡时放特效，棋子立刻不见；没有配特效的，或只是离场的，缩小消失。</summary>
         void Vanish(in GameEvent e)
         {
             var piece = pieces[e.Entity.Id];
-            pieces.Remove(e.Entity.Id);
             if (seekers.ContainsKey(e.Entity.Id)) seekers[e.Entity.Id] = piece;
             bool died = e.Kind == EventKind.Died, merging = merges.TryGetValue(e.Entity.Id, out int target);
             float free = now + (merging ? timing.Merge : died ? piece.HoldSeconds : timing.Shrink);
-            var def = state.Config.Pieces[kinds[piece]];
-            for (int y = 0; y < def.Height; y++)
-                for (int x = 0; x < def.Width; x++) holds.Hold(e.To + state.Board.Cell(x, y), free);
+            Hold(e, free);
+            pieces.Remove(e.Entity.Id);
             if (merging)
             {
                 merged = free;

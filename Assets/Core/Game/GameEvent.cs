@@ -18,11 +18,11 @@ namespace Match3.Game
         Left,
         /// <summary>From 格的 Entity 合成到了 To 格，它自己已经死亡或马上离场。同一批都记完以后，To 格出现新棋子。</summary>
         Merged,
-        /// <summary>寻路：已经死亡的 Entity 从 From 飞到 To，紧接着在那里结算一次攻击。Piece 是它的种类。</summary>
+        /// <summary>寻路：已经死亡的 Entity 从 From 飞到 To，紧接着在那里结算一次攻击。Piece 是它的种类，Traits 是它的颜色和方向。</summary>
         Flew,
         /// <summary>Entity 从 From 掉到 To。</summary>
         Fell,
-        /// <summary>新棋子 Entity 出现在 To 格。From 是它在顶上排第几个：−1 是第一个，−2 是第二个；直接出现在格子里的是 0。Piece、Color 是它的样子。</summary>
+        /// <summary>新棋子 Entity 出现在 To 格。From 是它在顶上排第几个：−1 是第一个，−2 是第二个；直接出现在格子里的是 0。Piece 是它的种类，Traits 是它的颜色和方向。</summary>
         Spawned,
     }
 
@@ -37,10 +37,10 @@ namespace Match3.Game
         public readonly int Value;
         public readonly DamageKinds Damage;
         public readonly int Piece;
-        public readonly Colors Color;
+        public readonly Traits Traits;
 
         GameEvent(EventKind kind, Entity entity, int to, int from = 0, Entity other = default, int value = 0,
-            DamageKinds damage = DamageKinds.None, int piece = 0, Colors color = Colors.None)
+            DamageKinds damage = DamageKinds.None, int piece = 0, Traits traits = default)
         {
             Kind = kind;
             Entity = entity;
@@ -50,7 +50,7 @@ namespace Match3.Game
             Value = value;
             Damage = damage;
             Piece = piece;
-            Color = color;
+            Traits = traits;
         }
 
         internal static GameEvent Swapped(Entity a, Entity b, int from, int to) => new GameEvent(EventKind.Swapped, a, to, from, b);
@@ -60,10 +60,10 @@ namespace Match3.Game
         internal static GameEvent Died(Entity entity, int cell) => new GameEvent(EventKind.Died, entity, cell);
         internal static GameEvent Left(Entity entity, int cell) => new GameEvent(EventKind.Left, entity, cell);
         internal static GameEvent Merged(Entity entity, int from, int to) => new GameEvent(EventKind.Merged, entity, to, from);
-        internal static GameEvent Flew(Entity entity, int piece, int from, int to) => new GameEvent(EventKind.Flew, entity, to, from, piece: piece);
+        internal static GameEvent Flew(Entity entity, int piece, Traits traits, int from, int to) => new GameEvent(EventKind.Flew, entity, to, from, piece: piece, traits: traits);
         internal static GameEvent Fell(Entity entity, int from, int to) => new GameEvent(EventKind.Fell, entity, to, from);
-        internal static GameEvent Spawned(Entity entity, int from, int to, int piece, Colors color)
-            => new GameEvent(EventKind.Spawned, entity, to, from, piece: piece, color: color);
+        internal static GameEvent Spawned(Entity entity, int from, int to, int piece, Traits traits)
+            => new GameEvent(EventKind.Spawned, entity, to, from, piece: piece, traits: traits);
 
         public override string ToString()
         {
@@ -75,7 +75,7 @@ namespace Match3.Game
                 case EventKind.Merged: return "合成 " + Entity + " " + From + "→" + To;
                 case EventKind.Flew: return "寻路 " + Entity + " " + From + "→" + To;
                 case EventKind.Fell: return "下落 " + Entity + " " + From + "→" + To;
-                case EventKind.Spawned: return "补充 " + Entity + " →" + To + " 棋子 " + Piece + " " + Color;
+                case EventKind.Spawned: return "补充 " + Entity + " →" + To + " 棋子 " + Piece + " " + Traits;
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

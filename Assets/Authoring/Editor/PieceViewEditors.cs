@@ -11,37 +11,89 @@ namespace Match3.Authoring.Editor
     [CustomEditor(typeof(PieceViewPart), true)]
     public class PieceViewPartEditor : UnityEditor.Editor
     {
-        /// <summary>不在这里画的参数。</summary>
-        internal string Hidden { get; set; }
+        public override void OnInspectorGUI() => Draw(serializedObject);
 
-        public override void OnInspectorGUI()
+        /// <param name="hidden">不在这里画的参数。</param>
+        internal static void Draw(SerializedObject data, params string[] hidden)
         {
-            serializedObject.Update();
-            var property = serializedObject.GetIterator();
+            data.Update();
+            var property = data.GetIterator();
             for (bool first = true; property.NextVisible(first); first = false)
             {
-                if (property.name == "m_Script" || property.name == Hidden) continue;
-                var label = target.GetType().GetField(property.name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)?.GetCustomAttribute<LabelAttribute>();
-                EditorGUILayout.PropertyField(property, new GUIContent(label?.Name ?? property.displayName), true);
+                if (property.name == "m_Script" || System.Array.IndexOf(hidden, property.name) >= 0) continue;
+                var field = data.targetObject.GetType().GetField(property.name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                var with = field?.GetCustomAttribute<OnlyWithAttribute>();
+                if (with != null && !((Component)data.targetObject).TryGetComponent(with.Part, out _)) continue;
+                var label = new GUIContent(field?.GetCustomAttribute<LabelAttribute>()?.Name ?? property.displayName, property.tooltip);
+                if (property.propertyType != SerializedPropertyType.ObjectReference) { EditorGUILayout.PropertyField(property, label, true); continue; }
+                var rect = EditorGUILayout.GetControlRect(true, EditorGUI.GetPropertyHeight(property, label));
+                Slot.Field(rect, label, property, field?.IsDefined(typeof(CanBeEmptyAttribute)) == true ? Slot.Optional : "");
             }
-            serializedObject.ApplyModifiedProperties();
+            data.ApplyModifiedProperties();
         }
     }
 
-    /// <summary>多一栏「默认图」，也就是主图上的图：没有颜色的棋子靠它显示。</summary>
+    /// <summary>放资源的格子，空着的时候写着该拖什么进来。</summary>
+    static class Slot
+    {
+        public const string Optional = "，可以不填";
+        const float PickerWidth = 19f;
+
+        /// <param name="more">接在提示后面的话。</param>
+        /// <param name="brief">格子窄，只写可以不填。</param>
+        public static void Field(Rect rect, GUIContent label, SerializedProperty property, string more = "", bool brief = false)
+        {
+            EditorGUI.PropertyField(rect, property, label);
+            if (property.objectReferenceValue == null) DrawHint(rect, label, brief ? "可以不填" : HintFor(property.type), more);
+        }
+
+        /// <summary>还没有存过的一格，返回现在选的。</summary>
+        public static Object Unset(Rect rect, GUIContent label, System.Type type)
+        {
+            var chosen = EditorGUI.ObjectField(rect, label, null, type, false);
+            DrawHint(rect, label, HintFor(type.Name), "");
+            return chosen;
+        }
+
+        static string HintFor(string type) => type.Contains("Sprite") ? "拖图到这里" : type.Contains("AnimationClip") ? "拖动画到这里" : "拖特效到这里";
+
+        /// <summary>不是哪个参数，由调用的人来存。返回现在选的。</summary>
+        public static GameObject Prefab(GUIContent label, GameObject value, string more = "")
+        {
+            var rect = EditorGUILayout.GetControlRect();
+            var chosen = (GameObject)EditorGUI.ObjectField(rect, label, value, typeof(GameObject), false);
+            if (value == null) DrawHint(rect, label, HintFor(nameof(GameObject)), more);
+            return chosen;
+        }
+
+        /// <summary>盖住 Unity 写的 None，右边选资源的小圆圈留着。正拖着东西时不盖，好看清能不能放。</summary>
+        static void DrawHint(Rect rect, GUIContent label, string hint, string more)
+        {
+            if (Event.current.type != EventType.Repaint || DragAndDrop.objectReferences.Length > 0) return;
+            if (label.text.Length > 0) rect.xMin += EditorGUIUtility.labelWidth + 2f;
+            rect.yMin = rect.yMax - EditorGUIUtility.singleLineHeight;   // 上面可能还有 [Header]
+            var text = new GUIContent(hint + more);
+            using (new GUI.ClipScope(new Rect(rect.x, rect.y, rect.width - PickerWidth, rect.height)))
+                CardStyles.Slot.Draw(new Rect(0f, 0f, rect.width, rect.height), text, false, false, false, false);
+        }
+    }
+
+    /// <summary>多一栏「主图」，它其实存在子物体上。</summary>
     [CustomEditor(typeof(PieceView))]
     public sealed class PieceViewEditor : PieceViewPartEditor
     {
         public override void OnInspectorGUI()
         {
-            var main = ((PieceView)target).Main;
-            if (main != null)
-            {
-                var renderer = new SerializedObject(main);
-                EditorGUILayout.PropertyField(renderer.FindProperty("m_Sprite"), new GUIContent("默认图", "没有「颜色」的棋子就显示这张；有「颜色」的上场时会换掉"));
-                renderer.ApplyModifiedProperties();
-            }
+            var view = (PieceView)target;
+            if (view.Main != null) DrawSprite(view.Main, "主图", "");
             base.OnInspectorGUI();
+        }
+
+        internal static void DrawSprite(SpriteRenderer renderer, string name, string more)
+        {
+            var data = new SerializedObject(renderer);
+            Slot.Field(EditorGUILayout.GetControlRect(), new GUIContent(name), data.FindProperty("m_Sprite"), more);
+            data.ApplyModifiedProperties();
         }
     }
 
@@ -78,7 +130,7 @@ namespace Match3.Authoring.Editor
         {
             float before = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = LetterWidth;
-            var chosen = EditorGUI.ObjectField(cell, label, null, fieldInfo.FieldType.GetGenericArguments()[0], false);
+            var chosen = Slot.Unset(cell, new GUIContent(label), fieldInfo.FieldType.GetGenericArguments()[0]);
             EditorGUIUtility.labelWidth = before;
             if (chosen == null) return;
             while (items.arraySize <= at)
@@ -90,6 +142,23 @@ namespace Match3.Authoring.Editor
         }
     }
 
+    /// <summary>一行：名字，横的一格，竖的一格。</summary>
+    [CustomPropertyDrawer(typeof(ByAxis<>))]
+    sealed class ByAxisDrawer : PropertyDrawer
+    {
+        const float LetterWidth = 18f;
+
+        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            const float Name = 64f;   // 右边要放两格，名字留窄一些
+            bool optional = fieldInfo.IsDefined(typeof(CanBeEmptyAttribute), false);
+            EditorGUI.LabelField(new Rect(position.x, position.y, Name, position.height), label);
+            var row = new Rect(position.x + Name, position.y, position.width - Name, position.height);
+            Rows.Field(Rows.Part(row, 0, 2), "横", LetterWidth, property.FindPropertyRelative("horizontal"), optional);
+            Rows.Field(Rows.Part(row, 1, 2), "竖", LetterWidth, property.FindPropertyRelative("vertical"), optional);
+        }
+    }
+
     /// <summary>一行：动画，速度。</summary>
     [CustomPropertyDrawer(typeof(ViewClip))]
     sealed class ViewClipDrawer : PropertyDrawer
@@ -98,7 +167,7 @@ namespace Match3.Authoring.Editor
         {
             const float Speed = 74f;
             var row = EditorGUI.PrefixLabel(position, label);
-            EditorGUI.PropertyField(new Rect(row.x, row.y, row.width - Speed - 6f, row.height), property.FindPropertyRelative("clip"), GUIContent.none);
+            Slot.Field(new Rect(row.x, row.y, row.width - Speed - 6f, row.height), GUIContent.none, property.FindPropertyRelative("clip"));
             Rows.Field(new Rect(row.xMax - Speed, row.y, Speed, row.height), "速度", 30f, property.FindPropertyRelative("speed"));
         }
     }
@@ -149,11 +218,12 @@ namespace Match3.Authoring.Editor
             return new Rect(row.x + index * (width + Space), row.y, width, row.height);
         }
 
-        public static void Field(Rect rect, string label, float labelWidth, SerializedProperty property)
+        public static void Field(Rect rect, string label, float labelWidth, SerializedProperty property, bool optional = false)
         {
             float before = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = labelWidth;
-            EditorGUI.PropertyField(rect, property, new GUIContent(label));
+            if (property.propertyType == SerializedPropertyType.ObjectReference) Slot.Field(rect, new GUIContent(label), property, brief: optional);
+            else EditorGUI.PropertyField(rect, property, new GUIContent(label));
             EditorGUIUtility.labelWidth = before;
         }
     }

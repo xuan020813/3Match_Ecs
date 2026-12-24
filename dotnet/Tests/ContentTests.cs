@@ -16,10 +16,15 @@ namespace Match3.Tests
             + " \"可下落\": {}, \"可交换\": {}, \"触发\": { \"点击时\": true, \"交换时\": true }, \"爆炸\": { \"范围\": \"方形 5\", \"伤害\": 1 },"
             + " \"寻路\": { \"终点规则\": [\"覆盖物\", \"血量最少\"], \"次数\": 1, \"伤害类型\": \"爆炸\", \"伤害范围\": \"单格\", \"伤害\": 2 } } }";
 
+        /// <summary>试棋盘规则的错误时用这一份，策划改了真正的规则也不影响。</summary>
+        const string Rules = "{ \"匹配\": [ { \"形状\": [\"##\", \"##\"], \"可旋转\": false, \"可镜像\": false, \"生成\": \"drone\", \"立即触发\": false },"
+            + " { \"形状\": [\"###\"], \"可旋转\": true, \"可镜像\": false } ], \"组合\": [ { \"棋子\": [\"drone\", \"drone\"], \"生成\": \"double-drone\" } ] }";
+
         static Dictionary<string, string> With(string file, string from, string to)
         {
             var files = Files();
             files["pieces/test-blaster"] = Blaster;
+            if (file == "rules") files[file] = Rules;
             Assert.Contains(from, files[file]);
             files[file] = files[file].Replace(from, to);
             return files;
@@ -62,8 +67,34 @@ namespace Match3.Tests
             Assert.Equal((YesNo.Yes, YesNo.Yes), (trigger.OnClick, trigger.OnSwap));
             Assert.False(pack.PieceDefs[two].Components.TryGet(out Trigger _));
 
-            Assert.Equal(new[] { drone, MatchRule.Nothing }, pack.BoardRules.Matches.Select(rule => rule.Product));
+            Assert.Contains(drone, pack.BoardRules.Matches.Select(rule => rule.Product));
             Assert.Equal(two, pack.BoardRules.ProductOf(drone, drone));
+        }
+
+        /// <summary>火箭照自己的方向打一整排；两个火箭打一横一竖，和炸弹打三横三竖，和无人机带着方向飞过去再打。</summary>
+        [Fact]
+        public void The_rockets_and_the_rules_say_what_was_agreed()
+        {
+            var pack = new ContentPack(Files());
+            int Find(string id) => pack.PieceDefs.ToList().FindIndex(piece => piece.Id == id);
+            int rocket = Find("rocket"), two = Find("rocket-rocket"), bomb = Find("rocket-bomb"), drone = Find("drone-rocket");
+            foreach (var (piece, shape, size, turns) in new[] { (rocket, AreaShape.Line, 1, true), (two, AreaShape.LineCross, 1, false), (bomb, AreaShape.LineCross, 3, false), (drone, AreaShape.Cross, 3, true) })
+            {
+                var components = pack.PieceDefs[piece].Components;
+                Assert.True(components.TryGet(out Explosion blast));
+                Assert.Equal((shape, size, 1), (blast.Area.Shape, blast.Area.Size, blast.Damage));
+                Assert.Equal(turns, components.TryGet(out PieceAxis axis));
+                if (turns) Assert.Equal(Axes.Horizontal | Axes.Vertical, axis.Options);
+                Assert.Equal(piece == rocket, components.TryGet(out Trigger _));
+                Assert.Equal(piece == rocket, components.TryGet(out Swappable _));
+            }
+            Assert.True(pack.PieceDefs[drone].Components.TryGet(out Seek seek));
+            Assert.Equal((1, DamageKinds.Explosion, AreaShape.Line, 1), (seek.Count, seek.Kind, seek.Area.Shape, seek.Damage));
+
+            Assert.Equal(new[] { Axes.Vertical, Axes.Horizontal }, pack.BoardRules.Matches.Where(rule => rule.Product == rocket).Select(rule => rule.Axis));
+            Assert.Equal(two, pack.BoardRules.ProductOf(rocket, rocket));
+            Assert.Equal(bomb, pack.BoardRules.ProductOf(rocket, Find("bomb")));
+            Assert.Equal(drone, pack.BoardRules.ProductOf(Find("drone"), rocket));
         }
 
         /// <summary>内容文件都是从 Unity 的资产导出的，所以读进来再写出去要一字不差。</summary>
@@ -117,8 +148,12 @@ namespace Match3.Tests
         [Theory]
         [InlineData("pieces/test-blaster", "方形 5", "方形 4", "没法以占 1x1 的棋子为中心")]
         [InlineData("pieces/test-blaster", "单格", "十字 2", "没法以一格为中心")]
-        [InlineData("pieces/test-blaster", "\"方形 5\"", "5", "「范围」要写成 单格、方形 3、十字 3、整行、整列 这样")]
+        [InlineData("pieces/test-blaster", "\"方形 5\"", "5", "「范围」要写成 单格、方形 3、十字 3、整排、行列十字 3 这样")]
         [InlineData("pieces/test-blaster", "方形 5", "方形", "「范围」要写成")]
+        [InlineData("pieces/test-blaster", "方形 5", "行列十字 2", "没法以占 1x1 的棋子为中心")]
+        [InlineData("pieces/test-blaster", "方形 5", "整排", "「爆炸」的范围选了「整排」，就需要「方向-横竖」")]
+        [InlineData("pieces/test-blaster", "单格", "整排", "「寻路」的范围选了「整排」，就需要「方向-横竖」")]
+        [InlineData("pieces/test-blaster", "\"可下落\": {}", "\"方向-横竖\": { \"哪几种\": [] }", "「哪几种」至少要选一个：横、竖")]
         [InlineData("pieces/test-blaster", "单格", "单格 3", "「伤害范围」要写成")]
         [InlineData("pieces/test-blaster", "\"伤害类型\": \"爆炸\"", "\"伤害类型\": [\"爆炸\"]", "能选的有：匹配、爆炸")]
         [InlineData("pieces/test-blaster", "\"伤害类型\": \"爆炸\"", "\"伤害类型\": \"溅射\"", "能选的有：匹配、爆炸")]
@@ -140,11 +175,16 @@ namespace Match3.Tests
         [InlineData("pieces/fruit", "\"最大值\": 1", "\"最大值\": 0", "不小于 1")]
         [InlineData("levels/demo", "\"fruit\": 1", "\"apple\": 1", "没有「apple」这个棋子")]
         [InlineData("levels/demo", "\"棋盘\":", "\"图例\": { \"B\": { \"棋子\": \"test-blaster\", \"颜色\": \"红\" } }, \"棋盘\":", "爆破没有这种颜色")]
+        [InlineData("levels/demo", "\"棋盘\":", "\"图例\": { \"B\": { \"棋子\": \"test-blaster\", \"方向\": \"横\" } }, \"棋盘\":", "爆破没有这种方向")]
+        [InlineData("levels/demo", "\"棋盘\":", "\"图例\": { \"B\": { \"棋子\": \"fruit\", \"颜色\": [\"红\"] } }, \"棋盘\":", "「颜色」能选的有：红")]
         [InlineData("rules", "[\"###\"]", "[\"#\"]", "第 2 个：形状至少要有两格")]
         [InlineData("rules", "[\"###\"]", "[\"##.#\"]", "连成一片")]
         [InlineData("rules", "[\"###\"]", "[\"###\", \"##.\"]", "永远轮不到：有这个形状的地方，一定先符合第 1 行")]
         [InlineData("rules", "\"立即触发\": false", "\"立即触发\": 1", "「立即触发」要写 true 或 false")]
         [InlineData("rules", "\"可镜像\": false }", "\"可镜像\": false, \"立即触发\": true }", "没有「生成」棋子")]
+        [InlineData("rules", "\"可镜像\": false }", "\"可镜像\": false, \"方向\": \"横\" }", "没有「生成」棋子，就不能写「方向」")]
+        [InlineData("rules", "\"生成\": \"drone\"", "\"生成\": \"drone\", \"方向\": \"横\"", "无人机不能写这个「方向」")]
+        [InlineData("rules", "\"生成\": \"drone\"", "\"生成\": \"drone\", \"方向\": \"斜\"", "「方向」能选的有：横、竖")]
         [InlineData("rules", "\"生成\": \"drone\"", "\"生成\": \"dron\"", "没有「dron」这个棋子")]
         [InlineData("rules", "[\"drone\", \"drone\"]", "[\"drone\"]", "要写两个编号")]
         [InlineData("rules", "[\"drone\", \"drone\"]", "[\"drone\", \"double-drone\"]", "没有「可交换」")]

@@ -1,3 +1,4 @@
+using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
@@ -25,12 +26,16 @@ namespace Match3.Client
         [Label("提示动画")] public AnimationClip highlightClip;
         [Label("速度"), Min(0.01f)] public float highlightSpeed = 1f;
 
-        PieceViewPart[] parts;
+        PieceViewPart[] parts, acting;   // 全部的；这种棋子用得上的
+        PieceDef shown;
+        Sprite common, commonOutline;
 
         public SpriteRenderer Main => main;
         public SpriteRenderer Outline => outline;
         /// <summary>死亡以后还占着这一格多少秒。</summary>
         public float HoldSeconds => holdSeconds;
+        /// <summary>有东西可看：有图，或者有会动的本体。上场以后才准，图可能是上场时才换上的。</summary>
+        public bool HasLook => main.sprite != null || acting.Any(part => part.GivesLook);
 
         void Awake() => Prepare();
 
@@ -38,29 +43,46 @@ namespace Match3.Client
         public void Prepare()
         {
             if (parts != null) return;
-            parts = GetComponents<PieceViewPart>();
+            common = main.sprite;
+            if (outline != null) commonOutline = outline.sprite;
+            acting = parts = GetComponents<PieceViewPart>().OrderBy(part => part is FallbackView).ToArray();   // 占位的放最后，别的都摆好了才知道要不要它
             foreach (var part in parts) part.Attach(this);
         }
 
-        /// <summary>成为这种棋子、这种颜色的样子，回到没有动画的状态。</summary>
-        public void Show(PieceDef piece, Colors color)
+        /// <summary>成为这种棋子、这一颗的颜色和方向的样子，回到没有动画的状态。</summary>
+        public void Show(PieceDef piece, Traits traits)
         {
+            if (shown != piece)
+            {
+                shown = piece;
+                acting = parts.Where(part => part.Serves(piece)).ToArray();
+            }
             Rest();
-            foreach (var part in parts) part.OnShow(piece, color);
+            main.sprite = common;
+            if (outline != null) outline.sprite = commonOutline;
+            foreach (var part in acting) part.OnShow(piece, traits);
         }
 
-        public void PlayMade() { foreach (var part in parts) part.OnMade(); }
+        public void PlayMade() { foreach (var part in acting) part.OnMade(); }
         /// <param name="direction">往哪边换，y 向上。</param>
-        public void PlaySwap(Vector3 direction) { foreach (var part in parts) part.OnSwap(direction); }
-        public void PlayBlocked(Vector3 direction) { foreach (var part in parts) part.OnBlocked(direction); }
-        public void PlayDrop() { foreach (var part in parts) part.OnDrop(); }
-        public void PlayLand() { foreach (var part in parts) part.OnLand(); }
+        public void PlaySwap(Vector3 direction) { foreach (var part in acting) part.OnSwap(direction); }
+        public void PlayBlocked(Vector3 direction) { foreach (var part in acting) part.OnBlocked(direction); }
+        public void PlayDrop() { foreach (var part in acting) part.OnDrop(); }
+        public void PlayLand() { foreach (var part in acting) part.OnLand(); }
+
+        /// <summary>死亡之前先演一段，返回演多久；没有要演的就是 0。</summary>
+        public float PlayDying(FxPool fx)
+        {
+            float seconds = 0f;
+            foreach (var part in acting) seconds = Mathf.Max(seconds, part.OnDying(fx));
+            return seconds;
+        }
 
         /// <summary>在自己的位置放死亡特效；没有配特效就返回 false。</summary>
         public bool PlayRemove(FxPool fx)
         {
             bool played = false;
-            foreach (var part in parts) played |= part.OnDied(fx);
+            foreach (var part in acting) played |= part.OnDied(fx);
             return played;
         }
 
@@ -68,6 +90,13 @@ namespace Match3.Client
         public void PrepareFx(FxPool fx, int each)
         {
             foreach (var part in GetComponents<PieceViewPart>()) part.PrepareFx(fx, each);
+        }
+
+        /// <summary>换掉「公用」里的图。空着的不换。</summary>
+        internal void Dress(Sprite newMain, Sprite newOutline)
+        {
+            if (newMain != null) main.sprite = newMain;
+            if (newOutline != null && outline != null) outline.sprite = newOutline;
         }
 
         /// <summary>登记一个动画，返回播放时用的名字；没有动画就是 null。</summary>

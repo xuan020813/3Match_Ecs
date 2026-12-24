@@ -72,6 +72,8 @@ namespace Match3.Content
                 file.Error("「爆炸」的范围 " + explosion.Area + " 没法以占 " + piece.Width + "x" + piece.Height + " 的棋子为中心，两边差一格");
             if (piece.Components.TryGet(out Seek seek) && !seek.Area.CanCenterOn(1, 1))
                 file.Error("「寻路」的伤害范围 " + seek.Area + " 没法以一格为中心，大小要是单数");
+            foreach (var (component, area) in new[] { ("爆炸", explosion.Area), ("寻路", seek.Area) })
+                if (area.NeedsAxis && !piece.Components.Has(GameComponents.All.Get<PieceAxis>())) file.Error("「" + component + "」的范围选了「" + area + "」，就需要「方向-横竖」");
         }
     }
 }

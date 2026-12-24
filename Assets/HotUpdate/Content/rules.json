@@ -1,9 +1,19 @@
 {
   "匹配": [
+    { "形状": ["###", "..#", "..#"], "可旋转": true, "可镜像": true, "生成": "bomb", "立即触发": false },
+    { "形状": ["###", ".#.", ".#."], "可旋转": true, "可镜像": true, "生成": "bomb", "立即触发": false },
+    { "形状": [".#.", "###", ".#."], "可旋转": true, "可镜像": false, "生成": "bomb", "立即触发": false },
+    { "形状": ["####"], "可旋转": false, "可镜像": false, "生成": "rocket", "方向": "竖", "立即触发": false },
+    { "形状": ["#", "#", "#", "#"], "可旋转": false, "可镜像": false, "生成": "rocket", "方向": "横", "立即触发": false },
     { "形状": ["##", "##"], "可旋转": false, "可镜像": false, "生成": "drone", "立即触发": false },
     { "形状": ["###"], "可旋转": true, "可镜像": false }
   ],
   "组合": [
-    { "棋子": ["drone", "drone"], "生成": "double-drone" }
+    { "棋子": ["drone", "drone"], "生成": "double-drone" },
+    { "棋子": ["bomb", "bomb"], "生成": "bomb-bomb" },
+    { "棋子": ["bomb", "drone"], "生成": "drone-bomb" },
+    { "棋子": ["rocket", "rocket"], "生成": "rocket-rocket" },
+    { "棋子": ["bomb", "rocket"], "生成": "rocket-bomb" },
+    { "棋子": ["drone", "rocket"], "生成": "drone-rocket" }
   ]
 }
