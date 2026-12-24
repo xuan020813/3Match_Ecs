@@ -54,7 +54,10 @@ namespace Match3.Game
             return state.GoalList.Length > 0;
         }
 
-        /// <summary>打它能不能推进还没有完成的目标。以后才放得出目标的也算；要走到出口的、要被吃掉的，打它没有用，不算。</summary>
+        /// <summary>
+        /// 打它能不能推进还没有完成的目标。以后才放得出目标的也算，打空了又回满的除外：打它只会越放越多。
+        /// 要走到出口的、要被吃掉的，打它没有用，不算；打了会去吃的那一头算。
+        /// </summary>
         public static bool Advances(GameState state, Entity entity)
         {
             foreach (var progress in state.GoalList)
@@ -63,7 +66,8 @@ namespace Match3.Game
                 if (goal.OfCells) continue;
                 if (progress.Done && !goal.IsAll) continue;   // 清除全部的，它还在就是没有完成
                 if (goal.Kind != CountKind.Exited && goal.Kind != CountKind.Eaten && Worth(state, entity, goal) > 0) return true;
-                if (Later(state, entity, goal) > 0) return true;
+                if (goal.Kind == CountKind.Eaten && ChainSystem.Eats(state, entity, goal)) return true;
+                if (!(state.World.TryGet(entity, out Producer producer) && producer.When == ProduceWhen.Emptied) && Later(state, entity, goal) > 0) return true;
             }
             return false;
         }

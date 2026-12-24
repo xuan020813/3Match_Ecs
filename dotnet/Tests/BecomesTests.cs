@@ -93,6 +93,19 @@ namespace Match3.Tests
             Assert.True(kinds.LastIndexOf(EventKind.Left) < kinds.IndexOf(EventKind.Fell));
         }
 
+        /// <summary>炸弹送完最后一封信，连锁的无人机不再选还没走的信箱；目标没完成就照样选它。</summary>
+        [Theory]
+        [InlineData(1, ".*")]
+        [InlineData(3, "m*")]
+        public void A_drone_passes_over_what_is_about_to_leave(int goal, string expected)
+        {
+            var board = new GroupBoard().Add('m', Mailbox);
+            var state = Start(board.Config(new[] { "m*dSSSSSm", "SSSSSSSSR" }), new Goal(First, CountKind.Struck, goal), Endless);
+            var flew = Assert.Single(runner.Step(state, PlayerInput.Click(1)).Events, e => e.Kind == EventKind.Flew);
+            Assert.Equal(goal == 1, flew.To == 17);
+            Assert.Equal(expected[0], board.Draw(state)[0][8]);
+        }
+
         /// <summary>完成以后才露出来的，那一轮打完也走。</summary>
         [Fact]
         public void One_that_shows_up_later_leaves_too()
@@ -129,6 +142,30 @@ namespace Match3.Tests
             Assert.Equal((Colors.Blue, second), (state.World.Get<PieceColor>(state.Board.Top(0)).Value, state.World.Get<PieceColor>(state.Board.Top(4)).Value));
         }
 
+        /// <summary>小鸟收走一只、场上的又够了，补充里就不再补羽毛；已经在场上的留着，目标完成才变。数量本来就够、还没有收走过的，照样补。</summary>
+        [Theory]
+        [InlineData(2, true)]
+        [InlineData(3, false)]
+        public void Feathers_stop_coming_once_no_more_birds_are_owed(int goal, bool stopped)
+        {
+            var bird = GroupBoard.Piece("bird", "小鸟", C<Swappable>(), C<Passage>(), C(new ExitCollect { Refills = YesNo.Yes }));
+            var feather = GroupBoard.Piece("feather", "羽毛", C(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion }), C<Swappable>(), C<Fallable>(),
+                C(new PieceColor { Options = TestBoard.AllColors, Matchable = YesNo.Yes, Irreplaceable = YesNo.Yes }), C(new Becomes { GoalDone = Fate.Turns(PieceRef.To(0)), Whose = Added(0) }));
+            var board = new GroupBoard().Add('b', bird).Add('F', feather, 0, TestBoard.Opening<PieceColor>((int)Colors.Blue));
+            var config = board.Config(new[] { "F*SSRbRRSbS" }, refill: true);
+            config.Level.Spawns = new[] { new SpawnWeight(First + 1, 1) };
+            config.Level.ExitCells = new[] { 4 };
+            config.Level.BirthCells = new[] { 10 };   // 石头占着，还差也补不出来
+            var state = Start(config, new Goal(First, CountKind.Exited, goal), Endless);
+
+            runner.Step(state, PlayerInput.Click(1));
+            Assert.Equal((First + 1, First + 1), (PieceAt(state, 0), PieceAt(state, 1)));   // 还没有收走过
+            Assert.True(runner.Step(state, PlayerInput.Swap(4, 5)).Legal);   // 三颗红的连上，小鸟到了出口
+            Assert.Equal(goal - 1, state.Goals[0].Left);
+            foreach (int cell in new[] { 4, 5, 6, 7 }) Assert.Equal(stopped ? 0 : First + 1, PieceAt(state, cell));
+            Assert.Equal(First + 1, PieceAt(state, 0));
+        }
+
         // ---- 不用再放时 ----
 
         static ComponentValue Releases(PieceRef piece) => C(new Producer { When = ProduceWhen.Emptied, Where = ProduceWhere.Anywhere, Count = 3, Pieces = PieceSet.Of(new[] { piece }) });
@@ -148,7 +185,7 @@ namespace Match3.Tests
             Assert.Equal("m.m.N........", board.Draw(sandbox.State)[0]);
         }
 
-        /// <summary>炼金坩埚：放完时场上的爪子够完成目标了，它自己关上，别的等轮到了再说；目标已经完成的，不放就关。没有写目标就一直开着。</summary>
+        /// <summary>炼金坩埚：有一颗放完时，场上的爪子够完成目标了，全场的一起关，同时打空、排在后面的那颗也不再放。没有写目标就一直开着。</summary>
         [Fact]
         public void A_cauldron_shuts_when_there_are_enough_claws()
         {
@@ -163,14 +200,12 @@ namespace Match3.Tests
             int[] Kinds(Sandbox sandbox) => new[] { 0, 2, 4 }.Select(cell => PieceAt(sandbox.State, cell) - First).ToArray();
             int[] Claws(Sandbox sandbox) => Enumerable.Range(0, 18).Where(cell => !sandbox.State.Board.Top(cell).IsNone && PieceAt(sandbox.State, cell) == First + 1).ToArray();
 
-            var sandbox = Lay(new Goal(First + 1, CountKind.Cleared, 2));
+            var sandbox = Lay(new Goal(First + 1, CountKind.Cleared, 4));
             sandbox.Hit(0, DamageKinds.Explosion);
-            Assert.Equal((3, 2, 0, 0), (Claws(sandbox).Length, Kinds(sandbox)[0], Kinds(sandbox)[1], Kinds(sandbox)[2]));
-            sandbox.Hit(2, DamageKinds.Explosion);   // 还差两个，照样放
-            Assert.Equal((6, 2, 0), (Claws(sandbox).Length, Kinds(sandbox)[1], Kinds(sandbox)[2]));
-            foreach (int cell in Claws(sandbox).Take(2)) sandbox.Hit(cell, DamageKinds.Explosion);
-            sandbox.Hit(4, DamageKinds.Explosion);
-            Assert.Equal((4, 2), (Claws(sandbox).Length, Kinds(sandbox)[2]));
+            Assert.Equal((3, 0, 0, 0), (Claws(sandbox).Length, Kinds(sandbox)[0], Kinds(sandbox)[1], Kinds(sandbox)[2]));
+            sandbox.State.Attacks.Enqueue(new Attack(Entity.None, DamageKinds.Explosion, 1, 4), new[] { 4 });
+            sandbox.Hit(2, DamageKinds.Explosion);   // 两颗同一轮打空
+            Assert.Equal((6, 2, 2, 2), (Claws(sandbox).Length, Kinds(sandbox)[0], Kinds(sandbox)[1], Kinds(sandbox)[2]));
 
             sandbox = Lay();
             sandbox.Hit(0, DamageKinds.Explosion);

@@ -34,6 +34,7 @@ namespace Match3.Game
             new ProducerSystem(),
             new BecomesSystem(),
             new HidesSystem(),
+            new RollUpSystem(),
         };
     }
 }

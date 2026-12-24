@@ -13,6 +13,22 @@ namespace Match3.Game
         [Label("右")] Right = 8,
     }
 
+    public static class DirectionSteps
+    {
+        /// <summary>往这一边走一格，列和行各加多少。没有朝向就是都不动。</summary>
+        public static (int X, int Y) Step(this Directions direction)
+        {
+            switch (direction)
+            {
+                case Directions.Up: return (0, -1);
+                case Directions.Down: return (0, 1);
+                case Directions.Left: return (-1, 0);
+                case Directions.Right: return (1, 0);
+                default: return (0, 0);
+            }
+        }
+    }
+
     /// <summary>它自己没有效果，只给别的组件读。没有设就是朝上，不随机。</summary>
     [Serializable, Component("方向-四向", "该组件允许棋子朝上、下、左、右中的一边，在关卡里每颗单独设，没有设就是朝上。它自己没有效果，只给别的组件看。")]
     public struct PieceDirection

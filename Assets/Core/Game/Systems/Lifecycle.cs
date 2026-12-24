@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Match3.Ecs;
 
 namespace Match3.Game
@@ -41,13 +43,28 @@ namespace Match3.Game
         /// <param name="batch">被哪一批放出来的顶替，见 <see cref="BoardActions.Release"/>；不是被顶替的就是 0。</param>
         public static void Die(GameState state, Entity entity, int batch = 0)
         {
+            if (!TakeDead(state, entity, batch)) return;
+            state.Reactions.Died(state, entity);
+            state.World.Destroy(entity);
+        }
+
+        /// <summary>几颗一起死：先都拿走，再一颗一颗通知。所以通知到谁，都还查得到别的在哪里，那些格也都已经空了。</summary>
+        public static void DieTogether(GameState state, IEnumerable<Entity> entities)
+        {
+            var dead = entities.Where(entity => TakeDead(state, entity, 0)).ToList();
+            foreach (var entity in dead) state.Reactions.Died(state, entity);
+            foreach (var entity in dead) state.World.Destroy(entity);
+        }
+
+        /// <summary>记下死亡，从棋盘上拿走，报数。已经在死亡的、不在棋盘上的返回 false。</summary>
+        static bool TakeDead(GameState state, Entity entity, int batch)
+        {
             var unit = state.World.Get<Unit>(entity);
-            if (!unit.OnBoard || state.Board.At(unit.Layer, unit.Cell) != entity) return;
+            if (!unit.OnBoard || state.Board.At(unit.Layer, unit.Cell) != entity) return false;
             state.Events.Add(GameEvent.Died(entity, unit.Cell, batch));
             state.Board.Take(unit);   // 先拿走再通知，这时就能在原地放出别的
             Counts.Report(state, CountKind.Cleared, entity, replaced: batch != 0);
-            state.Reactions.Died(state, entity);
-            state.World.Destroy(entity);
+            return true;
         }
 
         public static void Leave(GameState state, Entity entity)

@@ -31,6 +31,24 @@ namespace Match3.Game
             End(state, entity, entity);
         }
 
+        /// <summary>它是会往前走的头，后面还有这个目标要的。</summary>
+        public static bool Eats(GameState state, Entity entity, in Goal goal)
+        {
+            if (!state.World.TryGet(entity, out Chain chain) || chain.Kind == ChainKind.TailRetracts) return false;
+            foreach (var member in Groups.In(state, Groups.Of(state, entity)))
+                if (!state.World.Has<Chain>(member) && goal.Covers(state.World.Get<Unit>(member).Piece, Traits.Of(state.World, member).Color)) return true;
+            return false;
+        }
+
+        /// <summary>「头往尾巴走」的链条要吃的一节。它只是铺好的路，挡不住下面。</summary>
+        public static bool IsPath(GameState state, Entity entity)
+        {
+            int group = Groups.Of(state, entity);
+            if (group == 0 || state.World.Has<Chain>(entity)) return false;
+            foreach (var member in Groups.In(state, group)) if (state.World.TryGet(member, out Chain chain)) return chain.Kind == ChainKind.HeadWalks;
+            return false;
+        }
+
         /// <summary>正在挨打的 <paramref name="hit"/> 不能当场拿走，别的系统还要接着通知到它；扣光它的血，通知完就死亡。</summary>
         static void End(GameState state, Entity entity, Entity hit)
         {

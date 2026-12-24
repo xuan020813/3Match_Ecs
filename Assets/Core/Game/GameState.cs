@@ -53,6 +53,8 @@ namespace Match3.Game
         internal int[] Cleared { get; }
         /// <summary>收走以后该补一只、还没有补成的，每一项是哪种棋子，先欠的在前面。见 <see cref="ExitSystem"/>。</summary>
         internal List<int> Owed { get; } = new List<int>();
+        /// <summary>收走过一只、而且不用再补了的是哪几种，不重复。见 <see cref="ExitSystem"/> 和 <see cref="BecomesSystem.Refilled"/>。</summary>
+        internal List<int> Enough { get; } = new List<int>();
         /// <summary>开局已经算完。在那以前发生的不报数，见 <see cref="Counts"/>。不算局面。</summary>
         internal bool Opened { get; set; }
         /// <summary>已经开始过几批动作，见 <see cref="BoardActions.NewBatch"/>。只给画面认哪些是同时的，不算局面。</summary>
@@ -85,6 +87,7 @@ namespace Match3.Game
                 checksum.Add(progress.Told ? 1 : 0);
             }
             foreach (int piece in Owed) checksum.Add(piece);
+            foreach (int piece in Enough) checksum.Add(~piece);   // 取反，和上面的分开
             return checksum.Value;
         }
     }
