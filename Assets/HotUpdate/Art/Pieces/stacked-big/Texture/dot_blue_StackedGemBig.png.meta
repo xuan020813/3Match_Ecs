@@ -5,6 +5,9 @@ TextureImporter:
   - first:
       213: 21300116
     second: dot_blue_StackedGemBig
+  - first:
+      213: -318613762347615630
+    second: dot_blue_StackedGemBig_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -189,7 +192,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: dot_blue_StackedGemBig_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 300
+        height: 300
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 27a38b2a87e049bf0800000000000000
+      internalID: -318613762347615630
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline:
     - - {x: -59.02468, y: -19.98772}
       - {x: -59.02468, y: 30.01228}

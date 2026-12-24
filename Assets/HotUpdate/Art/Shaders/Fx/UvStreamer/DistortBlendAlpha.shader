@@ -103,7 +103,8 @@ Shader "FX/UVStreamer/DistortBlendAlpha"
                 float3 emissive = _Color.rgb * mainTex.rgb * input.color.rgb * _ColorVal;
                 float alpha = mainTex.a * noiseValue * input.color.a * _Color.a * _AlphaVal;
 
-                return float4(emissive, alpha);
+                // 场景的相机开着 HDR：透明度超过 1 会把底下的颜色减成负的，混出花斑。先夹回来，和不开 HDR 时一样。
+                return saturate(float4(emissive, alpha));
             }
             ENDHLSL
         }

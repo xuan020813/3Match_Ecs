@@ -1,7 +1,10 @@
 fileFormatVersion: 2
 guid: a35c9b949e3c49c4d989dc15643a263b
 TextureImporter:
-  internalIDToNameTable: []
+  internalIDToNameTable:
+  - first:
+      213: -4522530937223522351
+    second: liquidExplosiveBoxGaugeScale_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -173,7 +176,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: liquidExplosiveBoxGaugeScale_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 173
+        height: 174
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 1d7d311f21ebc31c0800000000000000
+      internalID: -4522530937223522351
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline: []
     customData: 
     physicsShape: []

@@ -7,7 +7,7 @@
     <ui:VisualElement name="root" class="level-editor">
         <ui:VisualElement name="editor-view" class="editor-view">
 
-            <!-- 左上：第一行功能按钮和关卡名，下面是步数 -->
+            <!-- 左上：第一行功能按钮和关卡名，下面是步数，再下面是目标 -->
             <ui:VisualElement name="hud-top-left" class="hud" picking-mode="Ignore">
                 <ui:VisualElement class="file-row" picking-mode="Ignore">
                     <ui:VisualElement class="panel file-bar">
@@ -31,6 +31,11 @@
                 </ui:VisualElement>
                 <ui:VisualElement class="panel moves-panel">
                     <ui:IntegerField name="moves-field" label="步数" is-delayed="true" class="moves-field" />
+                </ui:VisualElement>
+                <ui:VisualElement name="goals-panel" class="panel goals-panel">
+                    <ui:Label text="目标" tooltip="全部完成就过关；一条都没有，就只有步数用完" class="goals-title" />
+                    <ui:ScrollView name="goal-rows" class="shrink-scroll" />
+                    <ui:DropdownField name="add-goal" label="加一条" tooltip="选一种棋子，或者铺满草地" class="add-goal" />
                 </ui:VisualElement>
             </ui:VisualElement>
 
@@ -77,14 +82,14 @@
             <!-- 右下：橡皮、销毁 -->
             <ui:VisualElement name="hud-bottom-right" class="hud" picking-mode="Ignore">
                 <ui:VisualElement class="panel tools-panel">
-                    <ui:Button name="eraser-button" text="橡皮 C" tooltip="拖框擦掉棋子：没有置顶的层就全擦，有就只擦那一层的（再按一次放下）" class="tool-button" />
+                    <ui:Button name="eraser-button" text="橡皮 C" tooltip="拖框擦掉棋子和标记：没有置顶的层就全擦，有就只擦那一层的（再按一次放下）" class="tool-button" />
                     <ui:Button name="destroy-button" text="销毁 X" tooltip="拖框去掉每格上的所有棋子，不管哪一层置顶，再把格子反过来：格子 ↔ 洞（再按一次放下）" class="tool-button" />
                 </ui:VisualElement>
             </ui:VisualElement>
 
             <!-- 右侧中间：“全局配置”竖条按钮，抽屉是下面单独的一块 -->
             <ui:VisualElement name="hud-global" class="hud" picking-mode="Ignore">
-                <ui:Button name="global-button" text="全&#10;局&#10;配&#10;置" tooltip="名字、大小、颜色、补充（右键或 Esc 关闭）" class="global-button" />
+                <ui:Button name="global-button" text="全&#10;局&#10;配&#10;置" tooltip="名字、大小、颜色、补充、收集（右键或 Esc 关闭）" class="global-button" />
             </ui:VisualElement>
             <ui:VisualElement name="hud-global-drawer" class="hud" picking-mode="Ignore">
                 <ui:VisualElement name="drawer" class="panel drawer">
@@ -105,6 +110,14 @@
                         <ui:Label text="补充" tooltip="从顶上掉什么，随机的格子也从这里抽，份数越多越常见" class="drawer-subtitle" />
                         <ui:VisualElement name="spawn-rows" />
                         <ui:DropdownField name="add-spawn" label="加一种" />
+                        <!-- 盘面上有「棋子目标」的组才有这一段 -->
+                        <ui:VisualElement name="collect-section" class="collect-section">
+                            <ui:VisualElement class="collect-title">
+                                <ui:Label text="收集" tooltip="同一组的棋子收集够了，就一起消除" />
+                                <ui:Label text="一颗只算给一组，排在前面的先拿" class="collect-hint" />
+                            </ui:VisualElement>
+                            <ui:VisualElement name="collect-rows" />
+                        </ui:VisualElement>
                     </ui:ScrollView>
                 </ui:VisualElement>
             </ui:VisualElement>
@@ -118,6 +131,7 @@
                     <ui:Label name="play-moves" />
                     <ui:Label name="play-status" class="play-status" />
                 </ui:VisualElement>
+                <ui:VisualElement name="play-goals" class="play-goals" />
                 <ui:VisualElement name="play-board" class="play-board" />
             </ui:VisualElement>
             <ui:ScrollView class="play-side">
@@ -163,6 +177,7 @@
             <ui:VisualElement name="end-panel" class="end-panel">
                 <ui:VisualElement class="end-box">
                     <ui:Label text="步数用完了" class="end-title" />
+                    <ui:VisualElement name="end-note" class="end-note" />
                     <ui:VisualElement class="play-row">
                         <ui:Button name="end-restart" text="重开" />
                         <ui:Button name="end-look" text="看看盘面" />

@@ -79,7 +79,8 @@ namespace Match3.Tests.EditMode
             EditorSceneManager.ClosePreviewScene(scene);
         }
 
-        int KindOf(string id) => pieces.FindIndex(piece => piece.Id == id);
+        /// <summary>这里现造的和工程里的同名时，用现造的。</summary>
+        int KindOf(string id) => pieces.FindLastIndex(piece => piece.Id == id);
 
         /// <summary>棋盘上的，装在别的里面的不算。</summary>
         static IEnumerable<Entity> OnBoard(GameState state) => Enumerable.Range(0, state.World.Count).Select(state.World.At).Where(one => state.World.Get<Unit>(one).OnBoard);
@@ -242,7 +243,8 @@ namespace Match3.Tests.EditMode
         [Test]
         public void Effects_are_prepared_only_for_what_the_level_can_use()
         {
-            var special = pieces.Where(piece => piece.Components.Has(GameComponents.All.Get<Explosion>()) || piece.Components.Has(GameComponents.All.Get<Seek>()) || piece.Components.Has(GameComponents.All.Get<ColorBall>())).Select(piece => piece.Id);
+            var special = pieces.Where(piece => (piece.Components.Has(GameComponents.All.Get<Explosion>()) || piece.Components.Has(GameComponents.All.Get<Seek>()) || piece.Components.Has(GameComponents.All.Get<ColorBall>()))
+                && piece.Components.TryGet(out Health health) && (health.Takes & DamageKinds.Splash) == 0).Select(piece => piece.Id);   // 怕溅射的是障碍，匹配生成不出来
             var usual = special.Where(id => !id.StartsWith("super-")).Append("fruit").ToList();
             Check(new string[0], new string[0], usual);
             Check(new[] { "vase" }, new string[0], usual.Append("vase"));

@@ -5,6 +5,9 @@ TextureImporter:
   - first:
       213: 21300104
     second: dot_orange_StackedGemMedium
+  - first:
+      213: -3336420578343219907
+    second: dot_pink_StackedGemMedium_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -189,7 +192,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: dot_pink_StackedGemMedium_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 300
+        height: 300
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: d3d8c8e3927a2b1d0800000000000000
+      internalID: -3336420578343219907
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline:
     - - {x: -62.47532, y: -13}
       - {x: -62.47532, y: 33}

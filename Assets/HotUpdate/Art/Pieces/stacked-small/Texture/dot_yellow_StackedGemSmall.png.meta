@@ -5,6 +5,9 @@ TextureImporter:
   - first:
       213: 21300090
     second: dot_yellow_StackedGemSmall
+  - first:
+      213: -7479692839223088081
+    second: dot_yellow_StackedGemSmall_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -189,7 +192,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: dot_yellow_StackedGemSmall_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 300
+        height: 300
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f2c2319edfac23890800000000000000
+      internalID: -7479692839223088081
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline:
     - - {x: -56.97532, y: -13}
       - {x: -56.97532, y: 8.999999}

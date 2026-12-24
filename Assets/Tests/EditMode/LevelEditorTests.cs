@@ -18,7 +18,7 @@ namespace Match3.Tests.EditMode
         LevelFiles files;
         LevelDraft draft;
         EditorLayers layers;
-        PieceDef fruit, box, big, ice, snow, arrow, vault;
+        PieceDef fruit, box, big, ice, snow, arrow, vault, machine, hole, stick;
 
         [SetUp]
         public void SetUp()
@@ -38,6 +38,14 @@ namespace Match3.Tests.EditMode
             var all = GameComponents.All;
             File.WriteAllText(root + "/pieces/vault.json", PieceFile.Write(new PieceDef("vault", "宝库", new Blueprint(all.Value(new Health { Max = 9, Takes = DamageKinds.Match }),
                 all.Value(new PieceGroup()), all.Value(new PieceGoal { Allowed = any }), all.Value(new Container { Allowed = any }), all.Value(new ColorHit()))), refs));
+            Blueprint With(params ComponentValue[] values) => new Blueprint(values);
+            var tough = all.Value(new Health { Max = 3, Takes = DamageKinds.Splash });
+            foreach (var piece in new[]
+            {
+                new PieceDef("machine", "雪球机", With(tough, all.Value(new PieceGroup()), all.Value(new Producer { When = ProduceWhen.Emptied, Pieces = PieceSet.Of(new[] { PieceRef.To(0) }), Count = 1, Where = ProduceWhere.Anywhere }))),
+                new PieceDef("hole", "兔子洞", With(tough, all.Value(new Hides { When = FindWhen.Struck, Next = HideNext.Again }))),
+                new PieceDef("stick", "棍子", With(tough, all.Value(new PieceAxis { Options = Axes.Horizontal | Axes.Vertical }))),
+            }) File.WriteAllText(root + "/pieces/" + piece.Id + ".json", PieceFile.Write(piece, refs));
             files = new LevelFiles(root);
             fruit = Piece("fruit");
             box = Piece("box");
@@ -46,6 +54,9 @@ namespace Match3.Tests.EditMode
             snow = Piece("snow");
             arrow = Piece("arrow");
             vault = Piece("vault");
+            machine = Piece("machine");
+            hole = Piece("hole");
+            stick = Piece("stick");
             layers = new EditorLayers();
             draft = new LevelDraft(files.Pieces);
             draft.Resize(4, 4);
@@ -64,7 +75,9 @@ namespace Match3.Tests.EditMode
         }
 
         PieceDef Piece(string id) => files.Pieces.Single(piece => piece.Id == id);
-        static Opening Set(string name, int value) => new Opening(GameComponents.All.FindOpening(name), value);
+        static OpeningField Field(string name) => GameComponents.All.FindOpening(name);
+        static Opening Set(string name, object value, params Opening[] inner) => new Opening(Field(name), value, inner);
+        PieceRef Ref(PieceDef piece) => PieceRef.To(files.IndexOf(piece));
         static Vector2Int At(int x, int y) => new Vector2Int(x, y);
         string Text => LevelFile.Write(draft.ToDef(), files.Pieces);
 
@@ -172,7 +185,7 @@ namespace Match3.Tests.EditMode
         {
             EditorLayer Mine() => new EditorLayer("mine", "箱子", "◇", true, piece => piece == box);
             layers.SetCustom(new[] { Mine() });
-            layers.All[4].Locked = true;
+            layers.All[5].Locked = true;
             Assert.AreEqual("「箱子」锁着", layers.WhyNot(box));
             Assert.IsNull(layers.WhyNot(big));
             Assert.IsTrue(layers.Press("F6"));
@@ -255,9 +268,9 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(Colors.Green, state.World.Get<PieceColor>(state.Board.At(Layer.Main, 14)).Value);
         }
 
-        /// <summary>编辑器里还没有地方改的：标记、目标、组的要求、颜色次数、里面装着的，打开再存，和撤销以后，都和原来一样。</summary>
+        /// <summary>什么都写了的一关，打开再存、改了别处、撤销以后，都和原来一样。</summary>
         [Test]
-        public void What_cannot_be_edited_yet_is_kept_as_it_is()
+        public void Changing_one_thing_leaves_the_rest_as_it_is()
         {
             draft.Put(arrow, At(0, 0), new[] { Set("组号", 12), Set("开局朝向", (int)Directions.Left) });
             draft.Put(arrow, At(1, 0));
@@ -300,22 +313,25 @@ namespace Match3.Tests.EditMode
             [Opening("里面是", "空的")] public PieceRef Inside;
         }
 
-        /// <summary>颜色次数、装着哪种棋子还没有地方选：不列出来，也不算随机，设好的不丢。设得不一样的，图标各画各的。</summary>
+        /// <summary>列出来的都设得了、读得进；设得不一样的，图标各画各的。</summary>
         [Test]
-        public void Settings_without_a_control_are_left_alone()
+        public void Only_what_can_be_set_is_listed()
         {
             var set = new ComponentSet().Add<Holder>();
             var component = set.Value(new Holder());
             OpeningField counts = set.FindOpening("各种颜色几次"), inside = set.FindOpening("里面是");
-            Assert.IsFalse(BoardStage.HasChoice(component, counts) || BoardStage.HasChoice(component, inside));
+            Assert.IsTrue(PieceSettings.HasChoice(component, counts) && PieceSettings.HasChoice(component, inside), "没有限制的，都能设");
 
-            var arrows = arrow.Components.Values.ToDictionary(value => value.Type.Type);
-            Assert.IsTrue(BoardStage.HasChoice(arrows[typeof(PieceGroup)], GameComponents.All.FindOpening("组号")), "没有上限的，都能设");
-            Assert.IsTrue(BoardStage.HasChoice(arrows[typeof(PieceDirection)], GameComponents.All.FindOpening("开局朝向")));
-            var all = GameComponents.All;
-            Assert.IsTrue(BoardStage.HasChoice(all.Value(new Producer()), all.FindOpening("一共能放几个")));
-            Assert.IsTrue(BoardStage.HasChoice(all.Value(new Hides()), all.FindOpening("里面有东西")));
-            Assert.IsTrue(BoardStage.HasChoice(all.Value(new Hides()), all.FindOpening("每回合藏几颗")));
+            string[] Listed(PieceDef piece) => PieceSettings.ChoicesOf(piece).Select(one => one.Field.Name).ToArray();
+            CollectionAssert.AreEquivalent(new[] { "组号", "开局朝向" }, Listed(arrow));
+            CollectionAssert.AreEquivalent(new[] { "开局血量", "组号", "里面装着", "颜色次数" }, Listed(vault));
+            CollectionAssert.AreEquivalent(new[] { "开局血量", "组号", "一共能放几个" }, Listed(machine));
+            CollectionAssert.AreEquivalent(new[] { "开局血量", "里面有东西", "每回合藏几颗" }, Listed(hole));
+            CollectionAssert.AreEquivalent(new[] { "开局颜色" }, Listed(fruit), "血量最多 1，没有什么可选");
+            Assert.IsFalse(PieceSettings.HasChoice(GameComponents.All.Value(new Producer { When = ProduceWhen.Cleared }), Field("一共能放几个")), "只有「打空时」的才有总数");
+            Assert.IsFalse(PieceSettings.HasChoice(GameComponents.All.Value(new Hides()), Field("每回合藏几颗")));
+            Assert.IsTrue(PieceSettings.HasChoice(GameComponents.All.Value(new Hides()), Field("里面有东西")));
+            Assert.IsFalse(PieceSettings.HasChoice(GameComponents.All.Value(new Container()), Field("里面装着")), "什么都不能装");
 
             Opening In(PieceDef piece, params Opening[] inner) => new Opening(inside, PieceRef.To(files.Pieces.ToList().IndexOf(piece)), inner);
             Opening red = Set("开局颜色", (int)Colors.Red), green = Set("开局颜色", (int)Colors.Green);
@@ -334,7 +350,7 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(keys[1], BoardStage.KeyOf(settings.Reverse()), "先后不算");
         }
 
-        /// <summary>朝向没有单独设就是朝上，不是随机的，不写问号。</summary>
+        /// <summary>朝哪边总是画出来，没有单独设就是朝上。组号、颜色次数、每回合藏几颗不写在右下角。</summary>
         [Test]
         public void A_piece_shows_what_was_set_for_it()
         {
@@ -344,9 +360,13 @@ namespace Match3.Tests.EditMode
                 var board = new GameObject("Board").AddComponent<BoardView>();
                 board.transform.SetParent(parent.transform);
                 var stage = new BoardStage(files, board, files.Pieces.Select(_ => new GameObject("View") { transform = { parent = parent.transform } }.AddComponent<PieceView>()).ToArray());
-                string Badge(PieceDef piece, params Opening[] settings) { draft.Put(piece, At(0, 0), settings); return stage.BadgeOf(draft.At(At(0, 0)).Single()); }
-                Assert.AreEqual("", Badge(arrow));
-                Assert.AreEqual("3 左", Badge(arrow, Set("组号", 3), Set("开局朝向", (int)Directions.Left)));
+                string Badge(PieceDef piece, params Opening[] settings) { draft.Put(piece, At(0, 0), settings); return string.Join(" ", stage.BadgesOf(draft.At(At(0, 0)).Single())); }
+                Assert.AreEqual("上", Badge(arrow));
+                Assert.AreEqual("左", Badge(arrow, Set("组号", 3), Set("开局朝向", (int)Directions.Left)));
+                Assert.AreEqual("?", Badge(vault), "颜色次数开局才随机分");
+                Assert.AreEqual("水果", Badge(vault, Set("颜色次数", new ColorCounts { Red = 2 }), Set("里面装着", Ref(fruit))));
+                Assert.AreEqual("有", Badge(hole, Set("里面有东西", YesNo.Yes), Set("每回合藏几颗", 2)));
+                Assert.AreEqual("12", Badge(machine, Set("一共能放几个", 12)));
                 Assert.AreEqual("?", Badge(fruit));
                 Assert.AreEqual("2", Badge(box, Set("开局血量", 2)));
             }
@@ -401,6 +421,272 @@ namespace Match3.Tests.EditMode
             back.Save();
             back.Keep(kept);
             Assert.IsNull(LevelSession.Restore(files, kept, problems));
+        }
+
+        // ---- 目标 ----
+
+        /// <summary>存一遍再打开，什么都没少，而且读得进。</summary>
+        void SavesAsItIs(LevelSession session)
+        {
+            session.Save();
+            var problems = new List<string>();
+            Assert.AreEqual(session.Text, LevelSession.Open(files, session.Id, problems).Text);
+            CollectionAssert.IsEmpty(problems);
+        }
+
+        [Test]
+        public void Goals_can_be_added_changed_moved_and_undone()
+        {
+            var session = LevelSession.New(files, "a", draft);
+            string[] Goals() => session.Draft.Goals.Select(goal => (goal.OfCells ? "草" : files.Pieces[goal.Piece].Id) + goal.Count + (goal.Colors == Colors.None ? "" : " " + goal.Colors)).ToArray();
+            session.Edit("画", level => level.Put(box, At(0, 0)));
+            session.Edit("加", level => level.Goals.Add(new Goal(files.IndexOf(fruit), CountKind.Cleared, 40)));
+            session.Edit("加", level => level.Goals.Add(new Goal(files.IndexOf(box), CountKind.HealthLost, Goal.All)));
+            session.Edit("加", level => level.Goals.Add(Goal.AllWatered));
+            session.Edit("改", level => level.Goals[0] = new Goal(files.IndexOf(fruit), CountKind.Cleared, 40, Colors.Red | Colors.Blue));
+            session.Edit("下移", level => LevelDraft.Move(level.Goals, 0, 1));
+            CollectionAssert.AreEqual(new[] { "box0", "fruit40 Red, Blue", "草0" }, Goals());
+            SavesAsItIs(session);
+
+            session.Undo();
+            session.Undo();
+            CollectionAssert.AreEqual(new[] { "fruit40", "box0", "草0" }, Goals());
+            for (int i = 0; i < 3; i++) session.Undo();
+            CollectionAssert.IsEmpty(Goals());
+            for (int i = 0; i < 5; i++) session.Redo();
+            CollectionAssert.AreEqual(new[] { "box0", "fruit40 Red, Blue", "草0" }, Goals());
+        }
+
+        /// <summary>能怎么计、能不能写「全部」，都是读关卡的说了算。</summary>
+        [Test]
+        public void How_a_goal_can_be_counted_comes_from_the_rules()
+        {
+            string[] Kinds(PieceDef piece) => files.CountKindsOf(files.IndexOf(piece), draft).Select(kind => kind.Name).ToArray();
+            CollectionAssert.AreEqual(new[] { "消除", "扣血", "挨打" }, Kinds(fruit));
+            CollectionAssert.AreEqual(new[] { "消除" }, Kinds(arrow), "没有血量");
+            CollectionAssert.AreEqual(new[] { "消除", "扣血", "挨打", "拿出" }, Kinds(hole));
+
+            StringAssert.Contains("「补充」里还会掉下来", files.WhyNot(new Goal(files.IndexOf(fruit), CountKind.Cleared, Goal.All), draft));
+            Assert.IsNull(files.WhyNot(new Goal(files.IndexOf(box), CountKind.Cleared, Goal.All), draft));
+            Assert.IsNotNull(files.WhyNot(new Goal(files.IndexOf(box), CountKind.Struck, Goal.All), draft), "挨打数不出一共几下");
+            draft.Spawns.Clear();
+            Assert.IsNull(files.WhyNot(new Goal(files.IndexOf(fruit), CountKind.Cleared, Goal.All), draft));
+
+            // 换成别的棋子、别的计法，不合适的跟着换。
+            Assert.AreEqual(new Goal(files.IndexOf(box), CountKind.Cleared, 7), files.Fit(new Goal(files.IndexOf(box), CountKind.Found, 7, Colors.Red), draft, 20));
+            Assert.AreEqual(new Goal(files.IndexOf(box), CountKind.Struck, 20), files.Fit(new Goal(files.IndexOf(box), CountKind.Struck, Goal.All), draft, 20));
+        }
+
+        /// <summary>场上有吃别的棋子的链条，有「编号」的才能计「被吃掉」。</summary>
+        [Test]
+        public void Only_what_a_chain_can_eat_is_counted_as_eaten()
+        {
+            Assert.IsFalse(files.CountKindsOf(files.IndexOf(arrow), draft).Any(kind => kind.Kind == CountKind.Eaten));
+            var all = GameComponents.All;
+            var eater = new PieceDef("eater", "收割机", new Blueprint(all.Value(new Health { Max = 1, Takes = DamageKinds.Match, KeepsHealth = YesNo.Yes }), all.Value(new PieceGroup()), all.Value(new Chain { Kind = ChainKind.HeadWalks })));
+            File.WriteAllText(root + "/pieces/eater.json", PieceFile.Write(eater, new PieceDef[0]));
+            files = new LevelFiles(root);
+            draft = new LevelDraft(files.Pieces);
+            Assert.IsTrue(files.CountKindsOf(files.IndexOf(Piece("arrow")), draft).Any(kind => kind.Kind == CountKind.Eaten));
+            Assert.IsFalse(files.CountKindsOf(files.IndexOf(Piece("fruit")), draft).Any(kind => kind.Kind == CountKind.Eaten));
+        }
+
+        // ---- 标记 ----
+
+        [Test]
+        public void Cells_are_marked_and_the_mark_is_undone_in_one_step()
+        {
+            var session = LevelSession.New(files, "a", draft);
+            session.Edit("画", level => { level.Put(box, At(0, 0)); level.Put(snow, At(3, 0)); level.SetHole(At(2, 0), true); });
+            List<string> failed = null;
+            session.Edit("标", level => failed = BoxTools.Paint(level, layers, CellMark.Water, new RectInt(0, 0, 4, 2)));
+            CollectionAssert.AreEqual(new[] { "这里是洞", "地面上铺着snow" }, failed);
+            Assert.AreEqual(6, session.Draft.Cells(CellMark.Water).Count());
+            Assert.AreEqual(box, session.Draft.At(At(0, 0)).Single().Piece, "上面的棋子不动");
+            session.Edit("标", level => BoxTools.Paint(level, layers, CellMark.Exit, new RectInt(0, 0, 1, 1)));
+            Assert.IsTrue(session.Draft.Has(CellMark.Exit, At(0, 0)) && session.Draft.Has(CellMark.Water, At(0, 0)), "一格可以有两种");
+            Assert.AreEqual("有水的格子铺不了地面", session.Draft.WhyNot(snow, At(0, 0)));
+            Assert.IsFalse(session.Draft.Put(snow, At(0, 0)));
+            SavesAsItIs(session);
+
+            session.Undo();
+            Assert.IsFalse(session.Draft.Has(CellMark.Exit, At(0, 0)));
+            session.Undo();
+            Assert.AreEqual(0, session.Draft.Cells(CellMark.Water).Count());
+        }
+
+        [Test]
+        public void The_eraser_takes_marks_too_unless_another_layer_is_on_top()
+        {
+            var all = new RectInt(0, 0, 4, 4);
+            void Fill() { draft.Put(box, At(0, 0)); BoxTools.Paint(draft, layers, CellMark.Birth, new RectInt(0, 0, 2, 1)); }
+            (int, int) Left() => (draft.Pieces.Count, draft.Cells(CellMark.Birth).Count());
+
+            Fill();
+            Assert.IsTrue(layers.Press("F12"));
+            Assert.AreEqual("标记", layers.Focus.Name);
+            BoxTools.Erase(draft, layers, all);
+            Assert.AreEqual((1, 0), Left(), "置顶时只擦标记");
+            Fill();
+            layers.Press("F3");
+            BoxTools.Erase(draft, layers, all);
+            Assert.AreEqual((0, 2), Left(), "别的层置顶时不碰标记");
+            layers.ShowAll();
+            Fill();
+            BoxTools.Erase(draft, layers, all);
+            Assert.AreEqual((0, 0), Left());
+
+            Fill();
+            layers.Marks.Locked = true;
+            CollectionAssert.AreEqual(new[] { "「标记」锁着", "「标记」锁着" }, BoxTools.Erase(draft, layers, all));
+            CollectionAssert.AreEqual(new[] { "「标记」锁着" }, BoxTools.Paint(draft, layers, CellMark.Exit, new RectInt(3, 3, 1, 1)));
+            Assert.AreEqual((0, 2), Left());
+            layers.Marks.Locked = false;
+            layers.Marks.Hidden = true;
+            CollectionAssert.IsEmpty(BoxTools.Erase(draft, layers, all));
+            Assert.AreEqual((0, 2), Left(), "藏着的擦不到，也不提醒");
+        }
+
+        // ---- 一组一组的 ----
+
+        /// <summary>一组写了要收集什么，删到最后一颗时要求一起去掉，撤销能回来：不然这一关存不了盘。</summary>
+        [Test]
+        public void The_last_piece_of_a_group_takes_its_wish_along()
+        {
+            var session = LevelSession.New(files, "a", draft);
+            session.Edit("画", level => { level.Put(vault, At(0, 0), new[] { Set("组号", 1) }); level.Put(vault, At(1, 0), new[] { Set("组号", 1) }); });
+            CollectionAssert.AreEqual(new[] { 1 }, session.Draft.Groups.Select(group => group.Group), "自动多出这一组");
+            var found = files.Check(session.Draft, session.Text).Single();
+            Assert.IsTrue(found.Stops);
+            StringAssert.StartsWith("1 组还没有写要收集什么", found.Text);
+            CollectionAssert.AreEqual(new[] { At(0, 0), At(1, 0) }, found.Cells);
+
+            session.Edit("收集", level => level.SetCollects(1, new[] { new Collect(files.IndexOf(fruit), 10, Colors.Red) }));
+            CollectionAssert.IsEmpty(files.Check(session.Draft, session.Text).Where(issue => issue.Stops));
+            SavesAsItIs(session);
+            session.Edit("擦", level => level.Remove(level.Pieces[0]));
+            Assert.AreEqual(1, session.Draft.CollectsOf(1).Count);
+            session.Edit("擦", level => level.Remove(level.Pieces[0]));
+            Assert.IsNull(session.Draft.CollectsOf(1));
+            SavesAsItIs(session);
+            session.Undo();
+            Assert.AreEqual(new Collect(files.IndexOf(fruit), 10, Colors.Red), session.Draft.CollectsOf(1).Single());
+            session.Redo();
+            session.Edit("再画", level => level.Put(vault, At(0, 0), new[] { Set("组号", 1) }));
+            CollectionAssert.IsEmpty(session.Draft.CollectsOf(1), "新画的不接着用以前的要求");
+        }
+
+        [Test]
+        public void Groups_keep_the_order_they_were_put_in()
+        {
+            var session = LevelSession.New(files, "a", draft);
+            session.Edit("画", level =>
+            {
+                foreach (int group in new[] { 1, 2, 4 }) level.Put(vault, At(group - 1, 0), new[] { Set("组号", group) });
+                level.Put(arrow, At(0, 1), new[] { Set("组号", 6) });
+                level.Put(vault, At(1, 1), new[] { Set("组号", 2), Set("里面装着", Ref(arrow), Set("组号", 3)) });
+            });
+            CollectionAssert.AreEqual(new[] { 1, 2, 3, 4, 6 }, session.Draft.UsedGroups, "里面装着的也算");
+            Assert.AreEqual(5, session.Draft.NextGroup);
+            CollectionAssert.AreEqual(new[] { (vault, 2) }, session.Draft.CollectorsIn(2));
+            CollectionAssert.AreEquivalent(new[] { fruit, arrow }, session.Draft.CollectableBy(2));
+            foreach (int group in new[] { 1, 2, 4 }) session.Edit("收集", level => level.SetCollects(group, new[] { new Collect(files.IndexOf(fruit), group) }));
+            session.Edit("上移", level => level.MoveGroup(4, -1));
+            CollectionAssert.AreEqual(new[] { 1, 4, 2 }, session.Draft.Groups.Select(group => group.Group));
+            SavesAsItIs(session);
+            CollectionAssert.AreEqual(new[] { 1, 4, 2 }, files.ConfigOf("a", session.Text).Level.Groups.Select(group => group.Group));
+
+            // 换了组号，旧的那一组没有了，要求跟着去掉。
+            session.Edit("换", level => level.Set(level.At(At(0, 0)).Single(), Field("组号"), settings => PieceSettings.Set(settings, Field("组号"), 5)));
+            CollectionAssert.AreEqual(new[] { 4, 2, 5 }, session.Draft.Groups.Select(group => group.Group));
+            session.Undo();
+            CollectionAssert.AreEqual(new[] { 1, 4, 2 }, session.Draft.Groups.Select(group => group.Group));
+        }
+
+        /// <summary>写得不一样关卡就读不进，所以改一颗，合用的都跟着改。</summary>
+        [Test]
+        public void Pieces_that_share_a_number_change_together()
+        {
+            var session = LevelSession.New(files, "a", draft);
+            int?[] Values(string name, PieceDef piece) => session.Draft.Pieces.Where(one => one.Piece == piece).OrderBy(one => one.At.x).Select(one => PieceSettings.Of(one.Settings, Field(name)) is object value ? (int)value : (int?)null).ToArray();
+            void Change(int x, string name, object value) => session.Edit("设", level => level.Set(level.At(At(x, 0)).Single(), Field(name), settings => PieceSettings.Set(settings, Field(name), value)));
+            const string Total = "一共能放几个", Hidden = "每回合藏几颗";
+
+            session.Edit("画", level => { foreach (int x in new[] { 0, 1, 2 }) level.Put(machine, At(x, 0), new[] { Set("组号", x < 2 ? 1 : 2) }); });
+            Change(1, Total, 12);
+            CollectionAssert.AreEqual(new int?[] { 12, 12, null }, Values(Total, machine), "只有同一组的");
+            session.Undo();
+            CollectionAssert.AreEqual(new int?[] { null, null, null }, Values(Total, machine));
+            session.Redo();
+            Change(2, "组号", 1);
+            CollectionAssert.AreEqual(new int?[] { 12, 12, 12 }, Values(Total, machine), "后来的跟着这一组");
+            session.Edit("画", level => level.Put(machine, At(3, 0), new[] { Set("组号", 1) }));
+            CollectionAssert.AreEqual(new int?[] { 12, 12, 12, 12 }, Values(Total, machine));
+            Change(0, Total, null);
+            CollectionAssert.AreEqual(new int?[] { null, null, null, null }, Values(Total, machine));
+            SavesAsItIs(session);
+
+            session.Edit("画", level => { foreach (int x in new[] { 0, 1 }) level.Put(hole, At(x, 0), new[] { Set("里面有东西", YesNo.Yes) }); });
+            Change(0, Hidden, 2);
+            CollectionAssert.AreEqual(new int?[] { 2, 2 }, Values(Hidden, hole));
+            session.Edit("画", level => level.Put(hole, At(2, 0), new[] { Set(Hidden, 3) }));
+            CollectionAssert.AreEqual(new int?[] { 3, 3, 3 }, Values(Hidden, hole), "拿着的笔刷自己写了，别的跟它");
+            CollectionAssert.AreEqual(new int?[] { 1, 1, null }, Values("里面有东西", hole), "里面有没有东西各管各的");
+            SavesAsItIs(session);
+        }
+
+        // ---- 单独设 ----
+
+        [Test]
+        public void What_is_inside_has_its_own_settings()
+        {
+            var session = LevelSession.New(files, "a", draft);
+            session.Edit("画", level =>
+            {
+                level.Put(vault, At(0, 0), new[] { Set("组号", 1), Set("颜色次数", new ColorCounts { Red = 2, Yellow = 1, Green = 2, Blue = 1 }), Set("里面装着", Ref(fruit), Set("开局颜色", Colors.Red)) });
+                level.Put(vault, At(1, 0), new[] { Set("组号", 1), Set("里面装着", Ref(arrow), Set("组号", 7), Set("开局朝向", Directions.Down)) });
+                level.Put(stick, At(2, 0), new[] { Set("开局方向", Axes.Vertical) });
+                level.Put(arrow, At(3, 0), new[] { Set("开局朝向", Directions.Right) });
+            });
+            session.Edit("收集", level => level.SetCollects(1, new[] { new Collect(files.IndexOf(arrow), 2) }));
+            CollectionAssert.IsEmpty(files.Check(session.Draft, session.Text).Where(issue => issue.Stops));
+            SavesAsItIs(session);
+            StringAssert.Contains("\"里面装着\": { \"棋子\": \"fruit\", \"开局颜色\": \"红\" }", session.Text);
+        }
+
+        /// <summary>四向顺时针转，没有设就是朝上；横竖照按钮的先后，随机也算一个。</summary>
+        [Test]
+        public void R_turns_to_the_next_direction()
+        {
+            string Turned(PieceDef piece, string name, int times)
+            {
+                var settings = new List<Opening> { Set("开局血量", 2) };
+                var seen = new List<string>();
+                for (int i = 0; i < times; i++)
+                {
+                    Assert.IsTrue(PieceSettings.Turn(piece, settings));
+                    seen.Add(PieceSettings.Of(settings, Field(name))?.ToString() ?? "-");
+                    Assert.AreEqual(2, PieceSettings.Of(settings, Field("开局血量")), "别的不动");
+                }
+                return string.Join(" ", seen);
+            }
+            Assert.AreEqual("Right Down Left - Right", Turned(arrow, "开局朝向", 5));
+            Assert.AreEqual("Horizontal Vertical - Horizontal", Turned(stick, "开局方向", 4));
+
+            var up = new List<Opening> { Set("开局朝向", Directions.Up) };
+            PieceSettings.Turn(arrow, up);
+            Assert.AreEqual(Directions.Right, PieceSettings.FacingOf(arrow, up), "写明了朝上的也一样");
+            Assert.IsFalse(PieceSettings.Turn(fruit, new List<Opening>()));
+            Assert.AreEqual(Directions.None, PieceSettings.FacingOf(fruit, new Opening[0]));
+        }
+
+        /// <summary>刚选「自己写」时，开放的颜色轮着来，加起来正好是血量，所以马上就能存。</summary>
+        [Test]
+        public void Color_counts_start_out_adding_up_to_the_health()
+        {
+            Assert.AreEqual(new ColorCounts { Red = 3, Green = 2 }, PieceSettings.SpreadCounts(Colors.Red | Colors.Green, 5));
+            Assert.AreEqual(9, PieceSettings.HealthOf(vault, new Opening[0]));
+            Assert.AreEqual(4, PieceSettings.HealthOf(vault, new[] { Set("开局血量", 4) }));
         }
 
         // ---- 检查 ----
@@ -467,8 +753,12 @@ namespace Match3.Tests.EditMode
         {
             var items = new[] { new PaletteItem(), new PaletteItem { Piece = fruit }, new PaletteItem { Piece = box, Folder = "障碍/木头" }, new PaletteItem { Piece = big, Folder = "障碍" } };
             var groups = Palette.Groups(items, new[] { "big", "gone" });
-            CollectionAssert.AreEqual(new[] { "1 常用 big", "2 障碍 box big", "9 未分组 ? fruit" },
+            CollectionAssert.AreEqual(new[] { "1 常用 big", "2 障碍 box big", "8 标记 ", "9 未分组 ? fruit" },
                 groups.Select(group => group.Key + " " + group.Name + " " + string.Join(" ", group.Items.Select(item => item.Id))));
+
+            var many = Enumerable.Range(1, 7).Select(i => new PaletteItem { Piece = box, Folder = "目录" + i }).Append(new PaletteItem { Mark = CellMark.Water });
+            CollectionAssert.AreEqual(new[] { "1", "2", "3", "4", "5", "6", "7", "", "8", "9" }, Palette.Groups(many.ToList(), new string[0]).Select(group => group.Key), "8 留给标记，目录多了就没有键");
+            CollectionAssert.AreEqual(new[] { "出口", "出生格", "有水" }, Palette.Items(new PieceDef[0], new Dictionary<string, (Match3.Authoring.PieceAsset, string)>()).Where(item => item.Mark != null).Select(item => item.Name));
         }
     }
 }

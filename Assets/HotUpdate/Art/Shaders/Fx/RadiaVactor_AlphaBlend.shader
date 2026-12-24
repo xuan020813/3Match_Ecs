@@ -201,7 +201,8 @@ Shader "FX/RadialVactor_AlphaBlend"
                 half4 finalColor = i.ase_color * lerpResult57 * (i.ase_color.a * _MaskColor.a * _AlphaScale);
                 finalColor.a = saturate(finalColor.a);
 
-                return finalColor;
+                // 场景的相机开着 HDR：透明度超过 1 会把底下的颜色减成负的，混出花斑。先夹回来，和不开 HDR 时一样。
+                return saturate(finalColor);
             }
             ENDHLSL
         }

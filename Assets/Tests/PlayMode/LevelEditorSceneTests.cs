@@ -93,7 +93,33 @@ namespace Match3.Tests.PlayMode
 
         void Press(KeyCode key, EventModifiers with = EventModifiers.None) => Send(KeyDownEvent.GetPooled('\0', key, with));
 
+        /// <summary>左下角卡片上写着这几个字的按钮；画了箭头的，字在里面。</summary>
+        Button Option(string text) => Options(Ui.Q("brush-box"), text).Single();
+
+        static IEnumerable<Button> Options(VisualElement panel, string text)
+            => panel.Query<Button>(className: "choice").ToList().Where(button => button.text == text || button.Q<Label>(className: "choice-text")?.text == text);
+
         VisualElement Tile(string id) => Ui.Query(className: "tile").ToList().Single(tile => tile.tooltip == id);
+
+        /// <summary>打开一组，搜出这种棋子，拿到手上。</summary>
+        IEnumerator TakeBrush(string id)
+        {
+            if (Ui.Q("cat-panel").resolvedStyle.display == DisplayStyle.None) Press(KeyCode.Alpha1);
+            yield return null;
+            Ui.Q<TextField>("search-field").value = id;
+            yield return null;
+            Click(Tile(id).worldBound.center);
+            yield return null;
+        }
+
+        /// <summary>放下笔刷，收起面板，取消点选。</summary>
+        IEnumerator LetGo()
+        {
+            for (int i = 0; i < 4; i++) Press(KeyCode.Escape);
+            yield return null;
+        }
+
+        int IndexOf(string id) => new LevelFiles(root).Pieces.ToList().FindIndex(piece => piece.Id == id);
 
         static Vector2Int At(int x, int y) => new Vector2Int(x, y);
 
@@ -131,7 +157,7 @@ namespace Match3.Tests.PlayMode
             yield return null;
             Click(Middle(editor.Frame, At(4, 2)));
             yield return null;
-            Click(Ui.Q("brush-box").Query<Button>(className: "choice").ToList().Single(button => button.text == "竖").worldBound.center);
+            Click(Option("竖").worldBound.center);
             Assert.AreEqual(Axes.Vertical, editor.Session.Draft.At(At(4, 2)).Single().Settings.Single().Value);
 
             Press(KeyCode.X);
@@ -162,34 +188,154 @@ namespace Match3.Tests.PlayMode
             Assert.IsFalse(editor.Session.Dirty);
         }
 
-        /// <summary>组号没有上限，填一个数；朝向没有单独设就是朝上，不写问号。</summary>
+        /// <summary>拿着笔刷时按 R 换方向，组号点「新的」；摆下来就带着。空手点一颗，只改那一颗。</summary>
         [UnityTest, Timeout(120000)]
         public IEnumerator A_group_and_a_direction_are_set_for_one_piece()
         {
-            string bomb = root + "/pieces/bomb.json", text = File.ReadAllText(bomb);   // 现有的棋子还没有带它们的
-            File.WriteAllText(bomb, text.Replace("\"组件\": {", "\"组件\": { \"编号\": {}, \"方向-四向\": {},"));
-            Assert.AreNotEqual(text, File.ReadAllText(bomb));
-            yield return Load();
-            Press(KeyCode.Alpha2);
+            yield return TakeBrush("anchor-launcher");
+            Press(KeyCode.R);
             yield return null;
-            Click(Tile("bomb").worldBound.center);
-            Drag(editor.Frame, At(4, 4), At(4, 4));
-            Assert.AreEqual("", Badge());
-            Press(KeyCode.Escape);
-            Press(KeyCode.Escape);
-            yield return null;
+            Assert.IsTrue(Option("右").ClassListContains("on"), "卡片马上跟着变");
+            Click(Option("新的").worldBound.center);
+            Drag(editor.Frame, At(4, 4), At(5, 4));
+            CollectionAssert.AreEqual(new[] { "1 右", "1 右" }, Shown());
+            Press(KeyCode.R);
+            CollectionAssert.AreEqual(new[] { "1 右", "1 右" }, Shown(), "已经摆下的不变");
+            Drag(editor.Frame, At(6, 4), At(6, 4));
+            CollectionAssert.AreEqual(new[] { "1 右", "1 右", "1 下" }, Shown());
+            Press(KeyCode.Z, EventModifiers.Control);
+
+            yield return LetGo();
             Click(Middle(editor.Frame, At(4, 4)));
             yield return null;
-            Ui.Q("brush-box").Q<IntegerField>().value = 12;
+            Click(Option("左").worldBound.center);
             yield return null;
-            Click(Ui.Q("brush-box").Query<Button>(className: "choice").ToList().Single(button => button.text == "左").worldBound.center);
-            Assert.AreEqual("12 左", Badge());
-            StringAssert.Contains("\"组号\": 12", editor.Session.Text);
+            Click(Option("新的").worldBound.center);
+            CollectionAssert.AreEqual(new[] { "2 左", "1 右" }, Shown());
+            StringAssert.Contains("\"组号\": 2", editor.Session.Text);
             StringAssert.Contains("\"开局朝向\": \"左\"", editor.Session.Text);
-            Ui.Q("brush-box").Q<IntegerField>().value = -3;
-            Assert.AreEqual("1 左", Badge());
+            yield return null;
+            Click(Option("不和谁一组").worldBound.center);
+            CollectionAssert.AreEqual(new[] { "0 左", "1 右" }, Shown());
 
-            string Badge() => editor.Stage.BadgeOf(editor.Session.Draft.Pieces.Single());
+            // 组号写在左上角，箭头在右下角，所以分开看。
+            IEnumerable<string> Shown() => editor.Session.Draft.Pieces.OrderBy(one => one.At.x).Select(one => LevelDraft.GroupOf(one.Settings) + " " + string.Join(" ", editor.Stage.BadgesOf(one)));
+        }
+
+        /// <summary>标记当笔刷用：拖框画，一步撤销，橡皮也擦得掉。盘面上写着字，格子换了底色，撤销以后还原。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Cells_are_marked_with_a_brush()
+        {
+            Press(KeyCode.Alpha8);
+            yield return null;
+            Click(Ui.Query(className: "tile").ToList().Last().worldBound.center);
+            Drag(editor.Frame, At(3, 3), At(4, 4));
+            Assert.AreEqual(4, editor.Session.Draft.Cells(CellMark.Water).Count());
+            Assert.AreEqual(4, Tags("有水"));
+            Assert.AreEqual(4, Tinted());
+            Press(KeyCode.C);
+            Drag(editor.Frame, At(3, 3), At(3, 4));
+            Assert.AreEqual((2, 2), (Tags("有水"), Tinted()));
+            Press(KeyCode.Z, EventModifiers.Control);
+            Press(KeyCode.Z, EventModifiers.Control);
+            Assert.AreEqual((0, 0), (Tags("有水"), Tinted()));
+
+            int Tags(string text) => editor.Frame.Query<Label>(className: "mark--tag").ToList().Count(tag => tag.text == text);
+            static int Tinted() => Object.FindAnyObjectByType<BoardView>().GetComponentsInChildren<SpriteRenderer>().Count(cell => cell.color == MarkLooks.CellOf(CellMark.Water));
+        }
+
+        /// <summary>步数下面加一条目标，就地展开改颜色和数量。会补充下来的不能选「全部」。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator A_goal_is_added_and_changed_in_place()
+        {
+            var add = Ui.Q<DropdownField>("add-goal");
+            CollectionAssert.Contains(add.choices, "铺满草地");
+            add.value = "水果";
+            yield return null;
+            var panel = Ui.Q("goals-panel");
+            Assert.IsFalse(Options(panel, "全部").Single().enabledSelf);
+            CollectionAssert.IsEmpty(Options(panel, "到出口"));
+            Click(Options(panel, "红").Single().worldBound.center);
+            yield return null;
+            Click(Options(panel, "蓝").Single().worldBound.center);
+            yield return null;
+            panel.Query<IntegerField>().First().value = 40;
+            yield return null;
+            var goal = editor.Session.Draft.Goals.Single();
+            Assert.AreEqual((CountKind.Cleared, 40, Colors.Red | Colors.Blue), (goal.Kind, goal.Count, goal.Colors));
+
+            add.value = "铺满草地";
+            yield return null;
+            Assert.AreEqual(Goal.AllWatered, editor.Session.Draft.Goals[1]);
+            CollectionAssert.DoesNotContain(add.choices, "铺满草地");
+            Click(Options(panel, "上移").Single().worldBound.center);
+            Assert.AreEqual(Goal.AllWatered, editor.Session.Draft.Goals[0]);
+            Press(KeyCode.Z, EventModifiers.Control);
+            Assert.AreEqual(goal, editor.Session.Draft.Goals[0]);
+        }
+
+        /// <summary>有「棋子目标」的一组，要收集什么写在「全局配置」最下面；卡片上看得到，没写就不能玩。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator A_group_says_what_it_collects()
+        {
+            Assert.AreEqual(DisplayStyle.None, Ui.Q("collect-section").resolvedStyle.display);
+            yield return TakeBrush("curtain");
+            Click(Option("新的").worldBound.center);
+            Drag(editor.Frame, At(4, 4), At(5, 4));
+            yield return null;
+            Click(Option("去改").worldBound.center);
+            yield return null;
+            yield return null;
+            var section = Ui.Q("collect-section");
+            Assert.AreEqual(DisplayStyle.Flex, section.resolvedStyle.display);
+            Assert.AreEqual(1, section.Query(className: "collect-missing").ToList().Count);
+            Press(KeyCode.F5);
+            Assert.IsFalse(editor.Trial.Open, "没写就不能玩");
+            yield return LetGo();
+
+            var wish = new Collect(IndexOf("fruit"), 10, Colors.Red);
+            editor.Session.Edit("收集", draft => draft.SetCollects(1, new[] { wish }));
+            Press(KeyCode.F5);
+            Assert.IsTrue(editor.Trial.Open);
+            Press(KeyCode.F5);
+
+            // 一颗一颗擦掉，擦完最后一颗要求也没有了；撤销就都回来。
+            Press(KeyCode.C);
+            Drag(editor.Frame, At(4, 4), At(4, 4));
+            Assert.AreEqual(wish, editor.Session.Draft.CollectsOf(1).Single());
+            Drag(editor.Frame, At(5, 4), At(5, 4));
+            Assert.AreEqual(0, editor.Session.Draft.Groups.Count);
+            yield return null;
+            Assert.AreEqual(DisplayStyle.None, Ui.Q("collect-section").resolvedStyle.display);
+            Press(KeyCode.Z, EventModifiers.Control);
+            Assert.AreEqual(wish, editor.Session.Draft.CollectsOf(1).Single());
+        }
+
+        /// <summary>空手点一颗木箱，只改它里面装着的，再改里面那一颗的颜色。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator What_is_inside_one_piece_is_set_on_its_card()
+        {
+            yield return TakeBrush("crate");
+            Drag(editor.Frame, At(4, 4), At(5, 4));
+            yield return LetGo();
+            Click(Middle(editor.Frame, At(5, 4)));
+            yield return null;
+            Click(Ui.Q("brush-box").Query<Button>(className: "choice--picture").ToList().Single(button => button.tooltip == "水果").worldBound.center);
+            yield return null;
+            Click(Option("红").worldBound.center);
+            yield return null;
+            Assert.IsTrue(Option("红").ClassListContains("on"));
+
+            var boxes = editor.Session.Draft.Pieces.OrderBy(one => one.At.x).ToList();
+            Assert.AreEqual(0, boxes[0].Settings.Count, "旁边那一颗不变");
+            var inside = boxes[1].Settings.Single();
+            Assert.AreEqual((IndexOf("fruit"), Colors.Red), (((PieceRef)inside.Value).Index, (Colors)inside.Inner.Single().Value));
+            StringAssert.Contains("\"里面装着\": { \"棋子\": \"fruit\", \"开局颜色\": \"红\" }", editor.Session.Text);
+
+            Click(Option("空的").worldBound.center);
+            Assert.AreEqual(0, editor.Session.Draft.Pieces.Sum(one => one.Settings.Count));
+            Press(KeyCode.Z, EventModifiers.Control);
+            Assert.AreEqual(1, editor.Session.Draft.Pieces.Sum(one => one.Settings.Count));
         }
 
         /// <summary>颜色留着随机的画那张专门的图，不写问号；设了颜色就画那种颜色。试玩时每一颗都有颜色了，不能再画它。</summary>
@@ -203,16 +349,16 @@ namespace Match3.Tests.PlayMode
             var picture = Fruits().First().Random;
             Assert.IsNotNull(picture, "水果没有配「随机颜色」的图");
             CollectionAssert.AreEqual(new[] { picture, picture }, Fruits().Select(fruit => fruit.Shown));
-            CollectionAssert.AreEqual(new[] { "", "" }, editor.Session.Draft.Pieces.Select(editor.Stage.BadgeOf));
+            CollectionAssert.AreEqual(new[] { "", "" }, Badges());
 
             Press(KeyCode.Escape);
             Press(KeyCode.Escape);
             yield return null;
             Click(Middle(editor.Frame, At(3, 2)));
             yield return null;
-            Click(Ui.Q("brush-box").Query<Button>(className: "choice").ToList().Single(button => button.text == "红").worldBound.center);
+            Click(Option("红").worldBound.center);
             Assert.AreEqual(1, Fruits().Count(fruit => fruit.Shown == picture));
-            CollectionAssert.AreEquivalent(new[] { "红", "" }, editor.Session.Draft.Pieces.Select(editor.Stage.BadgeOf));
+            CollectionAssert.AreEquivalent(new[] { "红", "" }, Badges());
 
             Press(KeyCode.F5);
             yield return null;
@@ -220,30 +366,41 @@ namespace Match3.Tests.PlayMode
             Assert.IsFalse(Fruits().Any(fruit => fruit.Shown == picture));
             Press(KeyCode.F5);
 
+            IEnumerable<string> Badges() => editor.Session.Draft.Pieces.Select(one => string.Join(" ", editor.Stage.BadgesOf(one)));
             static IEnumerable<LookView> Fruits() => Object.FindAnyObjectByType<BoardView>().GetComponentsInChildren<LookView>();
         }
 
-        /// <summary>写了目标的，赢了和输了写的不一样。</summary>
+        /// <summary>步数下面写着还差几个，要等这一步演完才变。赢了和输了写的不一样。</summary>
         [UnityTest, Timeout(120000)]
         public IEnumerator The_end_says_whether_it_was_won([Values(1, 500)] int count)
         {
             var level = editor.Session.Draft.ToDef();
             level.Moves = 1;
-            level.Goals = new[] { new Goal(new LevelFiles(root).Pieces.ToList().FindIndex(piece => piece.Id == "fruit"), CountKind.Cleared, count) };
+            level.Goals = new[] { new Goal(IndexOf("fruit"), CountKind.Cleared, count) };
             editor.Session.Edit("目标", draft => draft.Load(level));
             Ui.Q<TextField>("seed-field").value = Seed.ToString();
             Press(KeyCode.F5);
             yield return null;
             var play = editor.Trial.Play;
+            Assert.AreEqual(count.ToString(), Left());
             var scout = new BoardRunner();
             var picker = new Rng(Seed);
             Assert.IsTrue(RandomPlayer.TryStep(scout, scout.NewGame(play.State.Config, Seed), ref picker, out var input, out _));
-            play.Submit(input);
+            Assert.AreEqual(InputKind.Swap, input.Kind);
+            var board = play.State.Board;
+            Drag(editor.Trial.Frame, At(board.X(input.From), board.Y(input.From)), At(board.X(input.To), board.Y(input.To)));
             Assert.AreEqual(count == 1 ? Outcome.Won : Outcome.OutOfMoves, play.State.Outcome);
+            editor.Trial.Tick();
+            Assert.AreEqual(count.ToString(), Left(), "还在演，不提前");
             var end = Ui.Q("end-panel");
             for (float limit = Time.realtimeSinceStartup + 20f; end.style.display != DisplayStyle.Flex && Time.realtimeSinceStartup < limit;) yield return null;
             Assert.AreEqual(DisplayStyle.Flex, end.style.display.value);
-            Assert.AreEqual(count == 1 ? "目标完成了" : "步数用完了", end.Q<Label>(className: "end-title").text);
+            Assert.AreEqual(count == 1 ? "过关" : "步数用完了", end.Q<Label>(className: "end-title").text);
+            string left = count == 1 ? null : play.State.Goals.Single().Left.ToString();
+            Assert.AreEqual(left, Left(), "完成了就换成勾");
+            CollectionAssert.AreEqual(count == 1 ? new[] { "还剩 " + play.State.MovesLeft + " 步" } : new[] { "还差", left }, Ui.Q("end-note").Query<Label>().ToList().Where(label => !label.ClassListContains("icon-glyph")).Select(label => label.text));
+
+            string Left() => Ui.Q("play-goals").Q<Label>(className: "play-goal-left")?.text;
         }
 
         [UnityTest, Timeout(120000)]

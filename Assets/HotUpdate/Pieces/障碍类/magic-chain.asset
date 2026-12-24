@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: magic-chain
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u9B54\u6CD5\u9501\u94FE"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 2672767559605048857, guid: 4579099e8a0900545b3fab7b22b34369, type: 3}
+  cards:
+  - rid: 2936638880533185477
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185477
+      type: {class: ContainerCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Matches: 1
+          Random: 0
+        allowed:
+        - {fileID: 11400000, guid: 9ff7110c842124d42836855a15885a57, type: 2}
+        - {fileID: 11400000, guid: 33ad1ccfa522a24438f7e5593bdb91db, type: 2}
+        - {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
+        - {fileID: 11400000, guid: 36fe4ef2b0cc4b868910be296c15f873, type: 2}
+        - {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+        - {fileID: 11400000, guid: 300df655c78e6cf469eadef284d89ef3, type: 2}
+        - {fileID: 11400000, guid: 32f3c937516a4eb44b433c6ff62e4d82, type: 2}

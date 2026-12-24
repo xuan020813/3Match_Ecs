@@ -93,7 +93,8 @@ Shader "FX/Particle_AlphaBlend"
                 #endif
 
                 float4 finalColor = (_Color * tex2DNode1 * _ColorScale) * i.color * (i.color.a * staticSwitch44 * _Color.a * _AlphaScale);
-                return finalColor;
+                // 场景的相机开着 HDR：透明度超过 1 会把底下的颜色减成负的，混出花斑。先夹回来，和不开 HDR 时一样。
+                return saturate(finalColor);
             }
             ENDHLSL
         }

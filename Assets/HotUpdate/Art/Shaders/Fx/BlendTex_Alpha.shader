@@ -102,7 +102,8 @@ Shader "FX/BlendTex_Alpha"
                 float scalar = i.color.a * tex2DNode2.a * (_MainTexColor.a * _DotTexColor.a);
                 float4 finalColor = (i.color * inner) * scalar;
 
-                return finalColor;
+                // 场景的相机开着 HDR：透明度超过 1 会把底下的颜色减成负的，混出花斑。先夹回来，和不开 HDR 时一样。
+                return saturate(finalColor);
             }
             ENDHLSL
         }
@@ -167,7 +168,8 @@ Shader "FX/BlendTex_Alpha"
 
                 float4 inner  = _MainTexColor * tex2DNode2 + ((tex2DNode3.r * tex2DNode3.a) * (tex2DNode4.r * tex2DNode4.a)) * _DotTexColor;
                 float  scalar = i.color.a * tex2DNode2.a * (_MainTexColor.a * _DotTexColor.a);
-                return (i.color * inner) * scalar;
+                // 场景的相机开着 HDR：透明度超过 1 会把底下的颜色减成负的，混出花斑。先夹回来，和不开 HDR 时一样。
+                return saturate((i.color * inner) * scalar);
             }
             ENDHLSL
         }

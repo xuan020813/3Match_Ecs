@@ -5,6 +5,9 @@ TextureImporter:
   - first:
       213: 21300042
     second: dot_random_ClimberGem
+  - first:
+      213: 4785047136489656860
+    second: dot_random_ClimberGem_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -189,7 +192,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: dot_random_ClimberGem_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 140
+        height: 140
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c1257f3b407e76240800000000000000
+      internalID: 4785047136489656860
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline:
     - - {x: -62.98339, y: -66.99217}
       - {x: -62.98339, y: 32.00782}

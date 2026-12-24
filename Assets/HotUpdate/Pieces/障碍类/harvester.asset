@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: harvester
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u6536\u5272\u673A"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 9153447229964198160, guid: 8891a79c472a72c448c0f9d0e53ccea6, type: 3}
+  cards:
+  - rid: 2936638880533185457
+  - rid: 2936638880533185458
+  - rid: 2936638880533185459
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185457
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 6
+          KeepsHealth: 1
+    - rid: 2936638880533185458
+      type: {class: PieceGroupCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185459
+      type: {class: ChainCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Kind: 1

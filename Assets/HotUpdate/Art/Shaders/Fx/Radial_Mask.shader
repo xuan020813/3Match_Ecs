@@ -130,7 +130,8 @@ Shader "FX/Radial_Mask"
                 float4 maskColor = _MaskColor01 * (1.0 - temp_output_14_0) * pow(lerpResult25, _MainTex_P);
                 float4 finalColor = lerp(maskColor, _MaskColor02, temp_output_14_0);
 
-                return finalColor;
+                // 场景的相机开着 HDR：透明度超过 1 会把底下的颜色减成负的，混出花斑。先夹回来，和不开 HDR 时一样。
+                return saturate(finalColor);
             }
             ENDHLSL
         }

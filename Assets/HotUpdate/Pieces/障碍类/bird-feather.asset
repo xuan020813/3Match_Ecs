@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: bird-feather
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u7FBD\u6BDB"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 5586069877797952093, guid: f81fd87439977ee4f93b971f8d7a3689, type: 3}
+  cards:
+  - rid: 2936638880533185397
+  - rid: 2936638880533185398
+  - rid: 2936638880533185399
+  - rid: 2936638880533185400
+  - rid: 2936638880533185401
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185397
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 5
+          KeepsHealth: 0
+    - rid: 2936638880533185398
+      type: {class: PieceColorCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Options: 63
+          Matchable: 1
+          Irreplaceable: 1
+    - rid: 2936638880533185399
+      type: {class: SwappableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185400
+      type: {class: FallableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185401
+      type: {class: BecomesCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Waits: 0
+        eachTurn:
+          kind: 0
+          into: {fileID: 0}
+        goalDone:
+          kind: 2
+          into: {fileID: 11400000, guid: 36fe4ef2b0cc4b868910be296c15f873, type: 2}
+        spent:
+          kind: 0
+          into: {fileID: 0}
+        whose: {fileID: 11400000, guid: 18f4dd5dd6f9e5d43963e09daa4c51a3, type: 2}
