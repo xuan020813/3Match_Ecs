@@ -86,6 +86,13 @@ namespace Match3.Content
                 if (health.KeepsHealth == YesNo.Yes) file.Error("「颜色」勾了「可匹配」，「血量」就不能勾「不扣血」，不然连成形状以后消不掉，会一直匹配下去");
             }
 
+            if (piece.Components.TryGet(out Shield shield) && piece.Components.TryGet(out health))
+            {
+                if ((shield.Takes & ~health.Takes) != 0) file.Error("「护盾」的「前几点血吃哪类伤害」，要都在「血量」的「吃哪类伤害」里，不然那一类还是打不动它");
+                if (shield.Count >= health.Max) file.Error("「护盾」的「前几点血」要比「血量」的「最大值」小，不然护盾一直都在。想让它从头到尾只吃这几类，直接改「血量」");
+                if (health.KeepsHealth == YesNo.Yes) file.Error("加了「护盾」，「血量」就不能勾「不扣血」，不然护盾永远打不掉");
+            }
+
             if (piece.Layer == Layer.Ground)
             {
                 if (color.Matchable == YesNo.Yes) file.Error("地面层的棋子不参与匹配，「颜色」不能勾「可匹配」");

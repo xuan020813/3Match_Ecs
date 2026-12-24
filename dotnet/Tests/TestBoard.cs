@@ -239,5 +239,12 @@ namespace Match3.Tests
         }
 
         public static int HealthAt(GameState state, int x, int y) => state.World.Get<Health>(state.Board.Top(state.Board.Cell(x, y))).Current;
+
+        /// <summary>写成 <c>?</c> 的那几颗，在关卡里单独设过这几项。</summary>
+        public static GameConfig Set(this GameConfig config, params Opening[] openings)
+        {
+            config.Level.Placements = config.Level.Placements.Select(p => p.Piece == Pieces.Count ? new Placement(p.Piece, p.Cell, openings) : p).ToArray();
+            return config;
+        }
     }
 }

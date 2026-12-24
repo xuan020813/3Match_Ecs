@@ -27,6 +27,7 @@ namespace Match3.Game
                     if (!attack.Into.IsNone && kind == attack.Kind && BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece])) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
                     else Hit(state, attack, entity, cell, kind);
                 }
+                state.HitEnough.Clear();
                 if (!attack.Into.IsNone) SetOffMade(state, attack);
             }
         }
@@ -96,7 +97,7 @@ namespace Match3.Game
         {
             ref var health = ref state.World.Get<Health>(entity);
             int before = health.Current;
-            if (health.Current == 0) return;   // 打空了还留着的
+            if (health.Current == 0 || state.HitEnough.Contains(entity)) return;   // 打空了还留着的；这次攻击里挨够了的
             if (health.KeepsHealth == YesNo.No) health.Current = Math.Max(0, health.Current - attack.Damage);
             state.Events.Add(GameEvent.Damaged(entity, cell, health.Current, kind));
             int lost = before - health.Current;
