@@ -129,6 +129,30 @@ namespace Match3.Tests
             Assert.Equal((Colors.Blue, second), (state.World.Get<PieceColor>(state.Board.Top(0)).Value, state.World.Get<PieceColor>(state.Board.Top(4)).Value));
         }
 
+        /// <summary>小鸟收走一只、场上的又够了，补充里就不再补羽毛；已经在场上的留着，目标完成才变。数量本来就够、还没有收走过的，照样补。</summary>
+        [Theory]
+        [InlineData(2, true)]
+        [InlineData(3, false)]
+        public void Feathers_stop_coming_once_no_more_birds_are_owed(int goal, bool stopped)
+        {
+            var bird = GroupBoard.Piece("bird", "小鸟", C<Swappable>(), C<Passage>(), C(new ExitCollect { Refills = YesNo.Yes }));
+            var feather = GroupBoard.Piece("feather", "羽毛", C(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion }), C<Swappable>(), C<Fallable>(),
+                C(new PieceColor { Options = TestBoard.AllColors, Matchable = YesNo.Yes, Irreplaceable = YesNo.Yes }), C(new Becomes { GoalDone = Fate.Turns(PieceRef.To(0)), Whose = Added(0) }));
+            var board = new GroupBoard().Add('b', bird).Add('F', feather, 0, TestBoard.Opening<PieceColor>((int)Colors.Blue));
+            var config = board.Config(new[] { "F*SSRbRRSbS" }, refill: true);
+            config.Level.Spawns = new[] { new SpawnWeight(First + 1, 1) };
+            config.Level.ExitCells = new[] { 4 };
+            config.Level.BirthCells = new[] { 10 };   // 石头占着，还差也补不出来
+            var state = Start(config, new Goal(First, CountKind.Exited, goal), Endless);
+
+            runner.Step(state, PlayerInput.Click(1));
+            Assert.Equal((First + 1, First + 1), (PieceAt(state, 0), PieceAt(state, 1)));   // 还没有收走过
+            Assert.True(runner.Step(state, PlayerInput.Swap(4, 5)).Legal);   // 三颗红的连上，小鸟到了出口
+            Assert.Equal(goal - 1, state.Goals[0].Left);
+            foreach (int cell in new[] { 4, 5, 6, 7 }) Assert.Equal(stopped ? 0 : First + 1, PieceAt(state, cell));
+            Assert.Equal(First + 1, PieceAt(state, 0));
+        }
+
         // ---- 不用再放时 ----
 
         static ComponentValue Releases(PieceRef piece) => C(new Producer { When = ProduceWhen.Emptied, Where = ProduceWhere.Anywhere, Count = 3, Pieces = PieceSet.Of(new[] { piece }) });

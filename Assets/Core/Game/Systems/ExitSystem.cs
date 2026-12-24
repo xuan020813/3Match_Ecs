@@ -40,7 +40,7 @@ namespace Match3.Game
             return any;
         }
 
-        /// <summary>欠着的逐个补。够了就不欠了；还差，只是没有地方，就留着，下一轮打完再试。</summary>
+        /// <summary>欠着的逐个补。够了就不欠了，记到 <see cref="GameState.Enough"/> 里；还差，只是没有地方，就留着，下一轮打完再试。</summary>
         static void Refill(GameState state)
         {
             for (int i = 0; i < state.Owed.Count;)
@@ -51,6 +51,7 @@ namespace Match3.Game
                 if (wanted && cell < 0) { i++; continue; }
                 state.Owed.RemoveAt(i);
                 if (wanted) BoardActions.Release(state, Entity.None, cell, piece, cell);
+                else if (!state.Enough.Contains(piece)) state.Enough.Add(piece);
             }
         }
 

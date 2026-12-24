@@ -61,9 +61,15 @@ namespace Match3.Game
 
         static int Watched(GameState state, in Becomes becomes, int own) => becomes.Whose.IsNone ? own : state.Config.Replaced(becomes.Whose.Index);
 
-        /// <summary>要补一颗 <paramref name="piece"/>，实际补哪一种：目标完成后要变的，直接补变成的那种，不用掉下来再变。</summary>
+        /// <summary>
+        /// 要补一颗 <paramref name="piece"/>，实际补哪一种。目标完成后要变的，直接补变成的那种，不用掉下来再变；
+        /// 它看的那种收走以后不用再补了，也不再补它，已经在场上的还留着，等目标完成才变。
+        /// </summary>
         public static int Refilled(GameState state, int piece)
-            => state.Config.Pieces[piece].Components.TryGet(out Becomes becomes) && !becomes.GoalDone.Into.IsNone && IsGoalDone(state, becomes, piece) ? state.Config.Replaced(becomes.GoalDone.Into.Index) : piece;
+        {
+            if (!state.Config.Pieces[piece].Components.TryGet(out Becomes becomes) || becomes.GoalDone.Into.IsNone) return piece;
+            return IsGoalDone(state, becomes, piece) || state.Enough.Contains(Watched(state, becomes, piece)) ? state.Config.Replaced(becomes.GoalDone.Into.Index) : piece;
+        }
 
         /// <summary>回合结束时会变成的，也要算进「清除全部」，不然刚好都变走的那一刻就算清完了。</summary>
         public int YieldOf(GameState state, Entity entity, int piece, Colors colors)
