@@ -86,12 +86,17 @@ namespace Match3.Game
             => Stays(state, state.Board.At(Layer.Ground, cell))
                 || (!AttackSystem.ReachesGround(state, cell) && (Stays(state, state.Board.At(Layer.Main, cell)) || Stays(state, state.Board.At(Layer.Cover, cell))));
 
-        /// <summary>没有血量或者不扣血，又不会掉、不能换。同一组的可能一起离场，所以有编号的不算。</summary>
-        static bool Stays(GameState state, Entity entity)
+        /// <summary>永远待在那里：打不掉，不会掉、不能换，也等不到它变成打得掉的或者离场。同一组的可能一起离场，所以有编号的不算；打空了又回满的，有编号也走不掉。</summary>
+        public static bool Stays(GameState state, Entity entity)
         {
             var world = state.World;
-            if (entity.IsNone || world.Has<Fallable>(entity) || world.Has<Swappable>(entity) || world.Has<PieceGroup>(entity)) return false;
-            return !world.TryGet(entity, out Health health) || health.KeepsHealth == YesNo.Yes;
+            if (entity.IsNone || world.Has<Fallable>(entity) || world.Has<Swappable>(entity) || BecomesSystem.MayGo(state, entity)) return false;
+            if (Breaks(state.Config.Pieces[world.Get<Unit>(entity).Piece])) return false;
+            return !world.Has<PieceGroup>(entity) || (world.TryGet(entity, out Producer producer) && producer.When == ProduceWhen.Emptied);
         }
+
+        /// <summary>打得掉：有血量，会扣，扣光了不会回满。</summary>
+        public static bool Breaks(PieceDef piece)
+            => piece.Components.TryGet(out Health health) && health.KeepsHealth == YesNo.No && !(piece.Components.TryGet(out Producer producer) && producer.When == ProduceWhen.Emptied);
     }
 }

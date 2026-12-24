@@ -156,8 +156,10 @@ namespace Match3.Content
             if (!hurts && (goal.Kind == CountKind.HealthLost || goal.Kind == CountKind.Struck)) return piece.Name + "没有「血量」，不会挨打，也不会扣血";
             if (goal.Kind == CountKind.HealthLost && health.KeepsHealth == YesNo.Yes) return piece.Name + "勾了「不扣血」，「计」要改成「挨打」";
             if (goal.Kind == CountKind.Exited && !piece.Components.TryGet(out ExitCollect _)) return piece.Name + "没有「到出口收集」，到了出口也不会被收走";
+            bool hides = piece.Components.TryGet(out Hides hidden);
+            if (goal.Kind == CountKind.Found && !hides) return piece.Name + "没有「藏着东西」，拿不出什么";
             if (!goal.IsAll) return null;
-            if (goal.Kind == CountKind.Struck || goal.Kind == CountKind.Found) return "这样计的数不出一共有几个，「数量」要写整数，不能写「" + All + "」";
+            if (goal.Kind == CountKind.Struck || (goal.Kind == CountKind.Found && hidden.Next == HideNext.Again)) return "这样计的数不出一共有几个，「数量」要写整数，不能写「" + All + "」";
             // 盘面暂时清空时就会算完成，掉下来又变成没完成。
             piece.Components.TryGet(out PieceColor color);
             bool refills = level.Spawns.Any(spawn => spawn.Piece == goal.Piece) && (goal.Colors == Colors.None || (goal.Colors & color.Options & level.Colors) != 0);

@@ -31,6 +31,9 @@ namespace Match3.Game
             new BeltSystem(),
             new SpreadSystem(),
             new ExitSystem(),
+            new ProducerSystem(),
+            new BecomesSystem(),
+            new HidesSystem(),
         };
     }
 }

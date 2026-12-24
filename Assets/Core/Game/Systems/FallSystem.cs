@@ -195,7 +195,7 @@ namespace Match3.Game
         void Enter(GameState state, int cell, int step)
         {
             int y = state.Board.Y(cell), arrival = Math.Max(Math.Max(y, since[cell]) + 1, step);
-            Lifecycle.Spawn(state, PickPiece(state), cell, entrance: y - arrival);
+            Lifecycle.Spawn(state, BecomesSystem.Refilled(state, PickPiece(state)), cell, entrance: y - arrival);
             since[cell] = arrival;
             segments[cell] = state.Events.Count - 1;
             Look(state, cell);

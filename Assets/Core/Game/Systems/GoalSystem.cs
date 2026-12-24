@@ -63,7 +63,7 @@ namespace Match3.Game
                 if (goal.OfCells) continue;
                 if (progress.Done && !goal.IsAll) continue;   // 清除全部的，它还在就是没有完成
                 if (goal.Kind != CountKind.Exited && goal.Kind != CountKind.Eaten && Worth(state, entity, goal) > 0) return true;
-                if (state.Reactions.YieldOf(state, entity, goal.Piece, goal.Colors) > 0) return true;
+                if (Later(state, entity, goal) > 0) return true;
             }
             return false;
         }
@@ -87,22 +87,27 @@ namespace Match3.Game
         static int CountAll(GameState state, in Goal goal)
         {
             if (goal.OfCells) return WaterSystem.CountDry(state);
-            state.Config.Pieces[goal.Piece].Components.TryGet(out Health health);
-            int each = goal.Kind == CountKind.HealthLost ? health.Max : 1, count = 0;
-            for (int i = 0; i < state.World.Count; i++)
-            {
-                var entity = state.World.At(i);
-                count += Worth(state, entity, goal) + each * state.Reactions.YieldOf(state, entity, goal.Piece, goal.Colors);
-            }
+            int count = 0;
+            for (int i = 0; i < state.World.Count; i++) count += Worth(state, state.World.At(i), goal) + Later(state, state.World.At(i), goal);
             return count;
+        }
+
+        /// <summary>这一颗以后放出来的值几个。里面藏着东西的，放出来的都是空的。</summary>
+        static int Later(GameState state, Entity entity, in Goal goal)
+        {
+            if (goal.Kind == CountKind.Found) return 0;
+            var components = state.Config.Pieces[goal.Piece].Components;
+            components.TryGet(out Health health);
+            components.TryGet(out Shield shield);
+            return (goal.Kind == CountKind.HealthLost ? health.Max - shield.Count : 1) * state.Reactions.YieldOf(state, entity, goal.Piece, goal.Colors);
         }
 
         /// <summary>这一颗自己现在值几个。</summary>
         static int Worth(GameState state, Entity entity, in Goal goal)
         {
             if (!goal.Covers(state.World.Get<Unit>(entity).Piece, Traits.Of(state.World, entity).Color)) return 0;
-            state.World.TryGet(entity, out Health health);
-            return goal.Kind == CountKind.HealthLost ? health.Current : 1;
+            if (goal.Kind == CountKind.Found) return state.World.TryGet(entity, out Hides hides) && hides.Has == YesNo.Yes ? 1 : 0;
+            return goal.Kind == CountKind.HealthLost ? ShieldSystem.Behind(state.World, entity) : 1;
         }
     }
 }

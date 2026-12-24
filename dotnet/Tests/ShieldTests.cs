@@ -153,6 +153,31 @@ namespace Match3.Tests
             Assert.Equal(3, state.Events.Count(e => e.Kind == EventKind.Flew));
         }
 
+        // ---- 「扣血」的目标 ----
+
+        /// <summary>打掉护盾的那几点不算：国际象棋满血 11，只算 10；挨打照样算。</summary>
+        [Fact]
+        public void What_the_shield_takes_is_not_counted_as_lost()
+        {
+            int chess = TestBoard.Pieces.Count;
+            Sandbox Lay(params Goal[] goals)
+            {
+                var config = TestBoard.Config(new[] { "?.", ".." }, custom: Chess);
+                config.Level.Goals = goals;
+                return new Sandbox(config);
+            }
+            int[] Left(Sandbox sandbox) => sandbox.State.Goals.Select(goal => goal.Left).ToArray();
+
+            var sandbox = Lay(new Goal(chess, CountKind.HealthLost, Goal.All), new Goal(chess, CountKind.HealthLost, 3), new Goal(chess, CountKind.Struck, 9));
+            Assert.Equal(new[] { 10, 3, 9 }, Left(sandbox));
+            Assert.True(sandbox.Hit(0, DamageKinds.Explosion));   // 只开了柜门
+            Assert.Equal(new[] { 10, 3, 8 }, Left(sandbox));
+            Assert.True(sandbox.Hit(0, DamageKinds.Explosion));
+            Assert.Equal(new[] { 9, 2, 7 }, Left(sandbox));
+            for (int i = 0; i < 9; i++) Assert.True(sandbox.Hit(0, DamageKinds.Explosion));
+            Assert.Equal(new[] { 0, 0, 0 }, Left(sandbox));
+        }
+
         // ---- 写错了 ----
 
         [Theory]

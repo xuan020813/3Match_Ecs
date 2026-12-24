@@ -31,6 +31,9 @@ namespace Match3.Game
             .Add<ExitCollect>()
             .Add<Climb>()
             .Add<Belt>()
-            .Add<Spread>();
+            .Add<Spread>()
+            .Add<Producer>()
+            .Add<Becomes>()
+            .Add<Hides>();
     }
 }
