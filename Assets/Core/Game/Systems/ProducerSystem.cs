@@ -56,6 +56,12 @@ namespace Match3.Game
         static void PlaceAll(GameState state, in Production production)
         {
             var producer = production.Producer;
+            if (producer.Waters == YesNo.Yes)
+            {
+                Span<int> area = stackalloc int[state.Board.CellCount];
+                BoardActions.Water(state, production.Source, area.Slice(0, AreaOf(state.Board, production, area)));
+                return;
+            }
             int batch = BoardActions.NewBatch(state), newest = state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
             foreach (int piece in Kinds(state.Config, producer))
             {
@@ -94,9 +100,9 @@ namespace Match3.Game
         /// <param name="newest">开始放以前最新的实体编号。</param>
         static int Place(GameState state, in Production production, int piece, int most, int batch, int newest)
         {
-            var (board, unit, producer) = (state.Board, production.Unit, production.Producer);
+            var (board, producer) = (state.Board, production.Producer);
             Span<int> area = stackalloc int[board.CellCount];
-            int count = (producer.Where == ProduceWhere.Around ? producer.Area : new Area(AreaShape.Board)).Cells(board, unit.Cell, unit.Width, unit.Height, production.Traits.Axis, area);
+            int count = AreaOf(board, production, area);
             var cells = new List<int>();
             for (int i = 0; i < count; i++) if (Fits(state, production, piece, area[i], newest)) cells.Add(area[i]);
 
@@ -110,10 +116,16 @@ namespace Match3.Game
                 var def = state.Config.Pieces[piece];
                 var ground = def.Layer == Layer.Ground ? board.At(Layer.Ground, to) : Entity.None;
                 if (!ground.IsNone) BoardActions.Heal(state, ground, int.MaxValue);
-                else BoardActions.Release(state, production.Source, unit.Cell, piece, to, producer.SameColor == YesNo.Yes ? new Traits(production.Traits.Color).For(def) : default, batch);
+                else BoardActions.Release(state, production.Source, production.Unit.Cell, piece, to, producer.SameColor == YesNo.Yes ? new Traits(production.Traits.Color).For(def) : default, batch);
                 made++;
             }
             return made;
+        }
+
+        static int AreaOf(Board board, in Production production, Span<int> cells)
+        {
+            var (unit, producer) = (production.Unit, production.Producer);
+            return (producer.Where == ProduceWhere.Around ? producer.Area : new Area(AreaShape.Board)).Cells(board, unit.Cell, unit.Width, unit.Height, production.Traits.Axis, cells);
         }
 
         /// <summary>这种棋子能不能放在这里，占多格的每一格都要行。</summary>
@@ -144,20 +156,11 @@ namespace Match3.Game
         /// <summary>铺满一片的，只避开永远待在上面的；全盘里挑的，只挑空的和上面换得动的，不去补满已有的。</summary>
         static bool FitsGround(GameState state, int piece, int cell, bool fills)
         {
+            if (state.Board.HasWater(cell)) return false;
             var ground = state.Board.At(Layer.Ground, cell);
             if (!ground.IsNone) return fills && state.World.Get<Unit>(ground).Piece == piece && state.World.TryGet(ground, out Health health) && health.Current < health.Max;
             var top = state.Board.Top(cell);
-            return fills ? !IsForever(state, state.Board.At(Layer.Main, cell)) : top.IsNone || ActionSystem.CanSwap(state, top);
-        }
-
-        /// <summary>永远待在那里：打不掉，自己走不开，没有和谁一组等着被带走、被吃掉，目标完成后也不离场。</summary>
-        static bool IsForever(GameState state, Entity entity)
-        {
-            if (entity.IsNone) return false;
-            if (state.World.TryGet(entity, out Producer producer) && producer.When == ProduceWhen.Emptied) return true;
-            if (state.World.TryGet(entity, out Health health) && health.KeepsHealth == YesNo.No) return false;
-            if (state.World.TryGet(entity, out Becomes becomes) && becomes.GoalDone.IsLeave) return false;
-            return !state.World.Has<Swappable>(entity) && !state.World.Has<Fallable>(entity) && Groups.Of(state, entity) == 0;
+            return fills ? !WaterSystem.Stays(state, state.Board.At(Layer.Main, cell)) : top.IsNone || ActionSystem.CanSwap(state, top);
         }
 
         /// <summary>和它合用一个总数的，自己也在内。还装在壳里的也算。</summary>

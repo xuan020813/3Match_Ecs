@@ -212,6 +212,12 @@ namespace Match3.Content
             {
                 if (producer.When == ProduceWhen.Emptied && piece.Components.TryGet(out health) && health.KeepsHealth == YesNo.Yes) file.Error("「产出」选了「打空时」，「血量」就不能勾「不扣血」，不然永远打不空");
                 if (producer.SameColor == YesNo.Yes && !piece.Components.Has(GameComponents.All.Get<PieceColor>())) file.Error("「产出」勾了「和自己同色」，就需要「颜色」");
+                if (producer.Waters == YesNo.No && producer.Pieces.ToList().Count == 0) file.Error("「产出」要选「放出什么」，或者勾「铺上草地」，不然它没有用");
+                if (producer.Waters == YesNo.Yes)
+                {
+                    if (producer.Pieces.ToList().Count > 0) file.Error("「产出」勾了「铺上草地」，就不要再选「放出什么」");
+                    if (producer.Where != ProduceWhere.Around || producer.Count > 0 || producer.SameColor == YesNo.Yes) file.Error("「产出」勾了「铺上草地」，「放在哪」就要选「周围一片」，「几个」和「和自己同色」都不要写，整片都铺");
+                }
                 if (producer.Where != ProduceWhere.Around) producer.Area = default;   // 用不到
                 if (!producer.Area.CanCenterOn(piece.Width, piece.Height)) file.Error("「产出」的范围 " + producer.Area + " 没法以占 " + piece.Width + "x" + piece.Height + " 的棋子为中心，两边差一格");
             }

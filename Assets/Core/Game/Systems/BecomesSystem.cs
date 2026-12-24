@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Match3.Ecs;
 
 namespace Match3.Game
@@ -38,7 +39,7 @@ namespace Match3.Game
         /// <summary>它看的那种棋子，写了目标，而且每条都完成了。照上一次清点的算，打到一半时「清除全部」的还说不准。</summary>
         static bool IsGoalDone(GameState state, in Becomes becomes, int own)
         {
-            int piece = becomes.Whose.IsNone ? own : state.Config.Replaced(becomes.Whose.Index);
+            int piece = Watched(state, becomes, own);
             bool any = false;
             foreach (var progress in state.GoalList)
             {
@@ -48,6 +49,17 @@ namespace Match3.Game
             }
             return any;
         }
+
+        /// <summary>现在打不掉的，以后会不会离场，或者变成打得掉的。等目标完成的，关卡里要写了那条目标。</summary>
+        public static bool MayGo(GameState state, Entity entity)
+        {
+            if (!state.World.TryGet(entity, out Becomes becomes)) return false;
+            int watched = Watched(state, becomes, state.World.Get<Unit>(entity).Piece);
+            bool Goes(Fate fate) => fate.IsLeave || (!fate.Into.IsNone && WaterSystem.Breaks(state.Config.Pieces[state.Config.Replaced(fate.Into.Index)]));
+            return Goes(becomes.EachTurn) || Goes(becomes.Spent) || (Goes(becomes.GoalDone) && state.Config.Level.Goals.Any(goal => goal.Piece == watched));
+        }
+
+        static int Watched(GameState state, in Becomes becomes, int own) => becomes.Whose.IsNone ? own : state.Config.Replaced(becomes.Whose.Index);
 
         /// <summary>要补一颗 <paramref name="piece"/>，实际补哪一种：目标完成后要变的，直接补变成的那种，不用掉下来再变。</summary>
         public static int Refilled(GameState state, int piece)

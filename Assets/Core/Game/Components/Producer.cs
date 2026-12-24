@@ -20,13 +20,15 @@ namespace Match3.Game
     /// <summary>
     /// 一张卡片从上往下就是一句话：什么时候，放出什么，几个，放在哪。都等一轮打完才放，先到的先放，后一个看前一个放完的盘面。
     /// <para>放到棋子层：换掉普通棋子，见 <see cref="BoardActions.CanBeReplaced"/>，或者放进没有盖着东西的空格。
-    /// 放到地面层：地面要空着，已经有同一种就把它补满。放到覆盖层：那一格要没有覆盖物。</para>
+    /// 放到地面层：地面要空着，也没有水，已经有同一种就把它补满。放到覆盖层：那一格要没有覆盖物。</para>
     /// </summary>
     [Serializable, Component("产出", "该组件允许棋子放出别的棋子。选了几种就每种都放，格子不够就少放。"), Requires(typeof(Health))]
     public struct Producer
     {
         [Field("什么时候")] public ProduceWhen When;
-        [Field("放出什么")] public PieceSet Pieces;
+        [Field("放出什么", Optional = true)] public PieceSet Pieces;
+        /// <summary>不放棋子，把「范围」里铺得上的格都铺上，见 <see cref="WaterSystem"/>。</summary>
+        [Field("铺上草地", Optional = true)] public YesNo Waters;
         /// <summary>放出来的和它一个颜色，而且不换掉本来就是这个颜色的。</summary>
         [Field("和自己同色", Optional = true)] public YesNo SameColor;
         /// <summary>每种几个，0 是放满。</summary>

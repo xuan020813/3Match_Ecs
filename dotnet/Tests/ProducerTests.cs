@@ -71,7 +71,7 @@ namespace Match3.Tests
         public void An_ice_sculpture_covers_the_ground_around_it()
         {
             var board = new GroupBoard().Add('I', Sculpture, 0, Starts(1)).Add('h', Hive).Add('M', SnowMachine).Add('T', Turtle).Add('W', Wheat, 1).Add('L', GroupBoard.Piece("mailbox", "猫头鹰信箱", GroupBoard.Hard, C(new Becomes { GoalDone = Fate.Leaves }))).Add('a', TestBoard.Pieces[TestBoard.IndexOf("snow")], 0, Starts(1));
-            var sandbox = Open(board.Config(new[] { "xShMS", "TI..S", "W..xS", "L*xgS", "xxxxS" }, new[] { ".....", ".....", "...b.", ".....", "....." }, new[] { "a....", ".....", ".....", "..s..", "....." }));
+            var sandbox = Open(board.Config(new[] { "xShMS", "TI..S", "W..xS", "L*xgS", "xxxxS" }, new[] { ".....", ".....", "...b.", ".....", "....." }, new[] { "a....", ".....", ".....", "..s..", "....." }), new Goal(board.IndexOf("mailbox"), CountKind.Struck, 9));
             Hit(sandbox, 6);
             Assert.Equal(new[] { 2, 0, 0, 0, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0 }, Grounds(sandbox.State));
             Assert.Equal(2, sandbox.State.World.Get<Health>(sandbox.State.Board.At(Layer.Ground, 0)).Current);
@@ -281,6 +281,65 @@ namespace Match3.Tests
             Assert.Equal(new[] { 4 }, Left(sandbox));
         }
 
+        // ---- 草地 ----
+
+        static readonly PieceDef Flowerbed = new PieceDef("flowerbed", "花丛", new Blueprint(GroupBoard.Health(3), C(new Producer { Waters = YesNo.Yes, Area = new Area(AreaShape.Square, 4) })), width: 2, height: 2);
+        static GroupBoard Flowers() => new GroupBoard().Add('f', Flowerbed, 0, Starts(1));
+
+        static Sandbox OpenWet(GameConfig config, int[] water, params Goal[] goals) { config.Level.WaterCells = water; return Open(config, goals); }
+
+        /// <summary>花丛：4×4 里打得到地面的都铺上草地，它自己原来那四格也是。挡着的、盖着的、有雪面的、已经有的都跳过，铺上的计入目标。</summary>
+        [Fact]
+        public void A_flowerbed_waters_the_cells_around_it()
+        {
+            var sandbox = OpenWet(Flowers().Config(new[] { "RxRYR", "Yf.BG", "R..*R", "GBGBG", "RYRYR" }, new[] { "...b.", ".....", ".....", ".....", "....." }, new[] { ".....", ".....", ".....", "s....", "....." }), new[] { 2 }, Goal.AllWatered);
+            Hit(sandbox, 6);
+            Assert.Equal(new[] { 0, 5, 6, 7, 8, 10, 11, 12, 13, 16, 17, 18 }, sandbox.State.Events.Where(e => e.Kind == EventKind.Watered).Select(e => e.To));
+            Assert.Equal((24 - 12, 13), (Left(sandbox)[0], sandbox.State.Board.WaterCount));
+        }
+
+        /// <summary>只有被消除才洒水，离场的不洒。</summary>
+        [Fact]
+        public void A_flowerbed_that_leaves_waters_nothing()
+        {
+            var sandbox = Open(Flowers().Config(new[] { "f.R", "..Y" }));
+            Lifecycle.Leave(sandbox.State, sandbox.State.Board.Top(0));
+            Hit(sandbox, 2);
+            Assert.Equal(0, sandbox.State.Board.WaterCount);
+        }
+
+        /// <summary>有水的格不铺雪面，铺满一片的、全盘挑的都一样。</summary>
+        [Fact]
+        public void Nothing_is_laid_on_water()
+        {
+            var board = new GroupBoard().Add('I', Sculpture, 0, Starts(1)).Add('M', SnowMachine, 0, Starts(1));
+            var sandbox = OpenWet(board.Config(new[] { "RYRY", "GI.B", "B..G", "YRYR" }), new[] { 0, 5, 15 });
+            Hit(sandbox, 5);
+            Assert.Equal(new[] { 0, 5, 15 }, Enumerable.Range(0, 16).Where(cell => TestBoard.GroundAt(sandbox.State, cell) == 0));
+
+            sandbox = OpenWet(board.Config(new[] { "MYRGB" }), new[] { 1, 2, 3 });
+            Hit(sandbox, 0);
+            Assert.Equal(new[] { 4 }, Released(sandbox).Select(e => e.To));
+        }
+
+        /// <summary>铺满草地：打空又回满的，占着的那格不用铺；以后会打得掉、会离场的要铺，等目标完成才离场的，关卡里要有那条目标。</summary>
+        [Fact]
+        public void Cells_of_what_never_goes_need_no_grass()
+        {
+            int first = TestBoard.Pieces.Count;
+            int Dry(PieceDef piece, int group = 0, params Goal[] goals)
+            {
+                var board = new GroupBoard().Add('p', piece, group).Add('o', GroupBoard.Piece("open", "打开的", GroupBoard.Health(1)));
+                return Left(OpenWet(board.Config(new[] { "Rp" }), new int[0], goals.Prepend(Goal.AllWatered).ToArray()))[0];
+            }
+            Assert.Equal(1, Dry(SnowMachine, 1));
+            Assert.Equal(1, Dry(GroupBoard.Piece("cauldron", "炼金坩埚", GroupBoard.Health(4), Makes(ProduceWhen.Emptied, ProduceWhere.Anywhere, 3, Basic("fruit")))));
+            Assert.Equal(2, Dry(GroupBoard.Piece("shut", "合上的", C(new Becomes { EachTurn = Fate.Turns(PieceRef.To(first + 1)) }))));
+            var mailbox = GroupBoard.Piece("mailbox", "猫头鹰信箱", GroupBoard.Hard, C(new Becomes { GoalDone = Fate.Leaves }));
+            Assert.Equal(1, Dry(mailbox));
+            Assert.Equal(2, Dry(mailbox, 0, new Goal(first, CountKind.Struck, 1)));
+        }
+
         // ---- 配置 ----
 
         /// <summary>用不到的不用写，也不报错；写出来再读回去一样。</summary>
@@ -290,6 +349,7 @@ namespace Match3.Tests
             var board = Medals();
             Assert.Empty(board.ErrorsOf(Sculpture));
             Assert.Empty(board.ErrorsOf(SnowMachine));
+            Assert.Empty(board.ErrorsOf(Flowerbed));
             foreach (var at in new[] { "box-h", "medal-case" }) Assert.Empty(board.ErrorsOf(board.Config(new[] { "M" }).Pieces[board.IndexOf(at)]));
             Assert.Empty(board.ErrorsOf(Stacked("stacked", 3)));
             Assert.Empty(board.ErrorsOf(GroupBoard.Piece("odd", "多写了范围", GroupBoard.Health(1), C(new Producer { Where = ProduceWhere.Anywhere, Area = new Area(AreaShape.Square, 4), Pieces = PieceSet.Of(new[] { Basic("fruit") }) }))));
@@ -301,6 +361,9 @@ namespace Match3.Tests
             var board = Medals();
             string One(params ComponentValue[] components) => Assert.Single(board.ErrorsOf(GroupBoard.Piece("odd", "怪", components)));
             var health = GroupBoard.Health(1);
+            Assert.Contains("要选「放出什么」，或者勾「铺上草地」", One(health, C<Producer>()));
+            Assert.Contains("就不要再选「放出什么」", One(health, C(new Producer { Waters = YesNo.Yes, Pieces = PieceSet.Of(new[] { Basic("snow") }) })));
+            Assert.Contains("整片都铺", One(health, C(new Producer { Waters = YesNo.Yes, Where = ProduceWhere.Anywhere })));
             Assert.Contains("永远打不空", One(GroupBoard.Hard, Makes(ProduceWhen.Emptied, ProduceWhere.Anywhere, 1, Basic("fruit"))));
             Assert.Contains("没法以占 1x1 的棋子为中心", One(health, Spreads(4, Basic("snow"))));
             Assert.Contains("就需要「方向-横竖」", One(health, C(new Producer { Area = new Area(AreaShape.Line), Pieces = PieceSet.Of(new[] { Basic("snow") }) })));
