@@ -53,7 +53,7 @@ namespace Match3.Content
         }
 
         /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
-        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer };
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer, CheckBelt };
 
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
@@ -94,6 +94,13 @@ namespace Match3.Content
                 if (!BoardRules.CanMake(pieces[inside])) error("「内含物」的「能装哪几种」只能选棋子层上占 1x1 的棋子，" + pieces[inside].Name + "不行，它没法在原地出现");
         }
 
+        static void CheckBelt(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            if (!piece.Components.TryGet(out Belt belt) || belt.Only.IsNone) return;
+            var only = pieces[belt.Only.Index];
+            if (only.Layer != Layer.Cover || only.Width != 1 || only.Height != 1) error("「传送」的「只送哪种棋子」现在只能选覆盖层上占 1x1 的棋子，" + only.Name + "不行");
+        }
+
         static void Check(Reader file, PieceDef piece)
         {
             foreach (var (component, missing) in piece.Components.MissingRequirements())
@@ -101,6 +108,7 @@ namespace Match3.Content
 
             bool simple = piece.Layer == Layer.Main && piece.Width == 1 && piece.Height == 1;
             if (!simple && piece.Components.Has(GameComponents.All.Get<Swappable>())) file.Error("「可交换」现在只支持棋子层上占 1x1 的棋子");
+            if (!simple && piece.Components.Has(GameComponents.All.Get<Spread>())) file.Error("「蔓延」只支持棋子层上占 1x1 的棋子，因为它要换掉旁边那一颗");
             if ((piece.Layer != Layer.Main || piece.Width * piece.Height > 2) && piece.Components.Has(GameComponents.All.Get<Fallable>()))
                 file.Error("「可下落」现在只支持棋子层上占 1x1、1x2、2x1 的棋子");
 
@@ -115,6 +123,11 @@ namespace Match3.Content
                 if (piece.Layer != Layer.Main) file.Error("「下落通道」只能给棋子层的棋子加");
                 if (piece.Components.Has(GameComponents.All.Get<Fallable>())) file.Error("「下落通道」和「可下落」不能一起加：它要留在原格，让别的棋子穿过去");
             }
+
+            if (piece.Components.Has(GameComponents.All.Get<Belt>()) && (piece.Layer != Layer.Ground || piece.Width != 1 || piece.Height != 1)) file.Error("「传送」只能给地面层上占 1x1 的棋子加");
+
+            if (piece.Components.TryGet(out Climb climb) && (climb.When == ClimbTime.EachCleared) == climb.Cleared.IsNone)
+                file.Error(climb.Cleared.IsNone ? "「往上走」选了「消除指定棋子时」，就要选「指定棋子」" : "「往上走」选了「每回合一次」，就不能再选「指定棋子」");
 
             if (piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes && piece.Components.TryGet(out Health health))
             {

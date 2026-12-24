@@ -26,6 +26,11 @@ namespace Match3.Game
             new RegenSystem(),
             new ColorHitSystem(),
             new ContainerSystem(),
+            // 下面几个在「第一次下落结束」时会动棋盘，先后已经定死：往上走 → 传送 → 蔓延 → 到出口收集。
+            new ClimbSystem(),
+            new BeltSystem(),
+            new SpreadSystem(),
+            new ExitSystem(),
         };
     }
 }

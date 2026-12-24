@@ -62,6 +62,7 @@ namespace Match3.Game
         public StepResult Step(GameState state, PlayerInput input)
         {
             state.Events.Clear();
+            state.Input = input;
             var reject = state.Outcome == Outcome.Playing ? action.Run(state, input) : Reject.GameOver;
             if (reject == Reject.None)
             {
@@ -94,36 +95,39 @@ namespace Match3.Game
         internal bool AnyMove(GameState state) => action.AnyMove(state);
 
         /// <summary>匹配 → <see cref="Fight"/> → 下落和补充，反复到没有新的匹配。顺序就写死在这里。</summary>
-        /// <param name="turn">是玩家的一次操作，才有「第一次下落结束」和「回合结束」。</param>
+        /// <param name="turn">是玩家的一次操作，才有「每次下落结束」「第一次下落结束」和「回合结束」。</param>
         /// <param name="landing">玩家这一步的终点，<paramref name="other"/> 是起点。只有第一轮的匹配是玩家换出来的，合成时优先放在这里。</param>
         void Settle(GameState state, bool turn = false, int landing = -1, int other = -1)
         {
             bool firstFall = turn, turnEnd = turn;   // 还没有轮到
+            bool changed = false;         // 上一次下落结束时有系统动了棋盘，还要接着算
+            int reports = state.Reports;  // 到这一笔为止，都已经有过「一轮打完」
             for (int round = 0; round < MaxRounds; round++)
             {
                 match.Run(state, landing, other);
                 landing = other = -1;
-                bool counted = false;
-                if (state.Attacks.Count == 0 && round > 0)   // 第一轮没有攻击也往下走：开局时可能有空格要落、要补
+                if (state.Attacks.Count == 0 && !changed && round > 0)   // 第一轮没有攻击也往下走：开局时可能有空格要落、要补
                 {
-                    int before = state.Reports;
                     if (!GoalSystem.Settle(state))   // 有目标刚完成，先把它引起的算完
                     {
                         if (!turnEnd || !reactions.TurnEnd(state)) return;
                         turnEnd = false;
                     }
-                    counted = state.Reports != before;
                 }
-                if (state.Attacks.Count > 0 || counted) Fight(state);
-                Drop(state);
+                FightAndDrop();
                 if (!firstFall) continue;
                 firstFall = false;
-                int reports = state.Reports;
-                if (!reactions.FirstFall(state)) continue;
-                if (state.Attacks.Count > 0 || state.Reports != reports) Fight(state);
-                Drop(state);
+                if (reactions.FirstFall(state)) FightAndDrop();
             }
             throw new InvalidOperationException("消了 " + MaxRounds + " 轮还没有停下来，请检查关卡 " + state.Config.Level.Id + " 的颜色和补充配置。");
+
+            void FightAndDrop()
+            {
+                if (state.Attacks.Count > 0 || state.Reports != reports) Fight(state);
+                reports = state.Reports;
+                Drop(state);
+                changed = turn && reactions.Fallen(state);
+            }
         }
 
         /// <summary>这一轮的攻击全部打完：匹配 → 合成 → 爆炸和连锁 → 寻路。没有攻击也能来：只是刚报了数，要让听的人在「一轮打完」时处理。</summary>

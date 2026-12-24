@@ -72,13 +72,13 @@ namespace Match3.Game
         }
 
         /// <summary>
-        /// 打到这一格，铺在地上的跟不跟着挨打：上面空着，或者是可匹配的、能触发的，就打得到；别的都挡住，可匹配的上面盖着东西也算挡住。
+        /// 打到这一格，铺在地上的跟不跟着挨打：上面空着，或者是可匹配的、能触发的、要走到出口的，就打得到；别的都挡住，可匹配的上面盖着东西也算挡住。
         /// 只看上面是什么，不看它这一下有没有受伤。
         /// </summary>
         public static bool ReachesGround(GameState state, int cell)
         {
             var top = state.Board.Top(cell);
-            return top.IsNone || state.World.Has<Trigger>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes);
+            return top.IsNone || state.World.Has<Trigger>(top) || state.World.Has<ExitCollect>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes);
         }
 
         void FindTargets(GameState state, in Attack attack, ReadOnlySpan<int> cells)

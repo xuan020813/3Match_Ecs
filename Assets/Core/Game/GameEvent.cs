@@ -37,7 +37,7 @@ namespace Match3.Game
         /// </summary>
         Spawned,
         /// <summary>
-        /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了。
+        /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了；在出生格补一只的，没有 Other。
         /// 装在壳里的露出来也是这一条，Other 是刚死亡的壳。
         /// Piece 是它的种类，Traits 是它的颜色和方向，Value 是批号：批号相同的同时放出。
         /// </summary>
@@ -62,6 +62,8 @@ namespace Match3.Game
         ColorSpent,
         /// <summary>To 格铺上了水，原来没有。Entity 是谁铺的，可以已经死了；匹配铺的没有 Entity。连着的几条是同时铺的；攻击铺的，排在那一次攻击的全部结果后面。</summary>
         Watered,
+        /// <summary>To 格的 Entity 到了出口，被收走。后面紧跟着它推进的 <see cref="GoalChanged"/> 和它的 <see cref="Left"/>。</summary>
+        Exited,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -111,8 +113,8 @@ namespace Match3.Game
         internal static GameEvent Collected(Entity member, int cell, Entity cleared, int from, int left, in Collect collect)
             => new GameEvent(EventKind.Collected, member, cell, from, cleared, left, piece: collect.Piece, traits: new Traits(collect.Color));
         internal static GameEvent ColorSpent(Entity entity, int cell, Colors color, int left) => new GameEvent(EventKind.ColorSpent, entity, cell, value: left, traits: color);
-
         internal static GameEvent Watered(Entity source, int cell) => new GameEvent(EventKind.Watered, source, cell);
+        internal static GameEvent Exited(Entity entity, int cell) => new GameEvent(EventKind.Exited, entity, cell);
 
         /// <summary>同一件事，只是接着落到了更下面。</summary>
         internal GameEvent Onto(int to) => new GameEvent(Kind, Entity, to, From, Other, Value, Damage, Piece, Traits);

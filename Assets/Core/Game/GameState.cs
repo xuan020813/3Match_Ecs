@@ -14,6 +14,7 @@ namespace Match3.Game
             Board = new Board(config.Level);
             Rng = new Rng(seed);
             MovesLeft = config.Level.Moves;
+            Cleared = new int[config.Pieces.Count];
         }
 
         public GameConfig Config { get; }
@@ -44,6 +45,12 @@ namespace Match3.Game
         internal List<Entity> HitEnough { get; } = new List<Entity>();
         /// <summary>因为交换才触发的，交换的另一格是哪一格。它发起的攻击带不带水，两格都要看，见 <see cref="AttackStart"/>。下落之前清空，不算局面。</summary>
         internal List<(Entity Entity, int Other)> SetOffBySwap { get; } = new List<(Entity, int)>();
+        /// <summary>玩家正在走的这一步。下一步开始前一直留着，不算局面。</summary>
+        internal PlayerInput Input { get; set; }
+        /// <summary>这一轮到现在，每种棋子消除了几颗。「一轮打完」时由 <see cref="ClimbSystem"/> 用掉并清零，所以一步走完时总是 0。</summary>
+        internal int[] Cleared { get; }
+        /// <summary>收走以后该补一只、还没有补成的，每一项是哪种棋子，先欠的在前面。见 <see cref="ExitSystem"/>。</summary>
+        internal List<int> Owed { get; } = new List<int>();
         /// <summary>开局已经算完。在那以前发生的不报数，见 <see cref="Counts"/>。不算局面。</summary>
         internal bool Opened { get; set; }
         /// <summary>已经开始过几批动作，见 <see cref="BoardActions.NewBatch"/>。只给画面认哪些是同时的，不算局面。</summary>
@@ -75,6 +82,7 @@ namespace Match3.Game
                 checksum.Add(progress.Left);
                 checksum.Add(progress.Told ? 1 : 0);
             }
+            foreach (int piece in Owed) checksum.Add(piece);
             return checksum.Value;
         }
     }

@@ -71,6 +71,8 @@ namespace Match3.Content
             level.WaterCells = ReadMarks(file, level, Waters, waters);
             foreach (int cell in level.WaterCells)
                 if (floored != null && floored[cell]) file.Error("「" + Waters + "」标在了" + At(level, cell) + "，那里地面上已经铺了棋子，两样只能留一样");
+            CheckExits(file, level, pieces);
+            CheckBelts(file, level, pieces);
             var numbers = all.SelectMany(p => p.Openings).Where(opening => opening.Field.Component.Type == typeof(PieceGroup)).Select(opening => (int)opening.Value).ToList();
             foreach (var group in level.Groups)
                 if (!numbers.Contains(group.Group)) file.Error("「组」里写了组号 " + group.Group + "，盘面上没有哪颗棋子是这个组号");
@@ -153,12 +155,52 @@ namespace Match3.Content
             bool hurts = piece.Components.TryGet(out Health health);
             if (!hurts && (goal.Kind == CountKind.HealthLost || goal.Kind == CountKind.Struck)) return piece.Name + "没有「血量」，不会挨打，也不会扣血";
             if (goal.Kind == CountKind.HealthLost && health.KeepsHealth == YesNo.Yes) return piece.Name + "勾了「不扣血」，「计」要改成「挨打」";
+            if (goal.Kind == CountKind.Exited && !piece.Components.TryGet(out ExitCollect _)) return piece.Name + "没有「到出口收集」，到了出口也不会被收走";
             if (!goal.IsAll) return null;
             if (goal.Kind == CountKind.Struck || goal.Kind == CountKind.Found) return "这样计的数不出一共有几个，「数量」要写整数，不能写「" + All + "」";
             // 盘面暂时清空时就会算完成，掉下来又变成没完成。
             piece.Components.TryGet(out PieceColor color);
             bool refills = level.Spawns.Any(spawn => spawn.Piece == goal.Piece) && (goal.Colors == Colors.None || (goal.Colors & color.Options & level.Colors) != 0);
             return refills ? "「补充」里还会掉下来" + piece.Name + "，永远清不完。「数量」改成整数，或者从「补充」里去掉它" : null;
+        }
+
+        /// <summary>要走到出口的目标，出口和出生格标了没有。</summary>
+        static void CheckExits(Reader file, LevelDef level, IReadOnlyList<PieceDef> pieces)
+        {
+            foreach (var goal in level.Goals.Where(goal => goal.Kind == CountKind.Exited))
+            {
+                if (level.ExitCells.Count == 0) file.Error("目标里有「到出口」，就要在「" + Exits + "」里至少标一格");
+                if (level.BirthCells.Count > 0 || !pieces[goal.Piece].Components.TryGet(out ExitCollect collect) || collect.Refills == YesNo.No) continue;
+                int here = level.Placements.Count(p => p.Piece == goal.Piece);
+                if (goal.Count > here) file.Error("目标要 " + goal.Count + " 个" + pieces[goal.Piece].Name + "，盘面上只有 " + here + " 个，收走以后要补，就要在「" + Births + "」里至少标一格");
+            }
+        }
+
+        /// <summary>传送连好了没有；只容得下指定棋子的格上，有没有放别的。</summary>
+        static void CheckBelts(Reader file, LevelDef level, IReadOnlyList<PieceDef> pieces)
+        {
+            var belts = new BeltCell[level.Exists.Length];
+            foreach (var placed in level.Placements)
+            {
+                var components = pieces[placed.Piece].Components.With(placed.Openings);
+                if (!components.TryGet(out Belt belt)) continue;
+                components.TryGet(out PieceGroup group);
+                components.TryGet(out PieceDirection direction);
+                belts[placed.Cell] = new BeltCell(belt.Only, group.Number, direction.Value == Directions.None ? Directions.Up : direction.Value);
+            }
+            var broken = new List<int>();
+            BeltLines.Find(belts, level.Width, broken);
+            foreach (int cell in broken)
+                file.Error(At(level, cell) + "开始的「传送」连不成一条：每一格最多只能有一格接进来，组号一样的要全部连在一起。挨着的是另一条，就给它们不同的组号");
+
+            foreach (int cell in level.RandomCells.Where(cell => !belts[cell].Only.IsNone)) file.Error(At(level, cell) + "只容得下" + pieces[belts[cell].Only.Index].Name + "，棋盘里要写成 .");
+            foreach (var placed in level.Placements.Where(p => pieces[p.Piece].Layer == Layer.Main))
+                for (int y = 0; y < pieces[placed.Piece].Height; y++)
+                    for (int x = 0; x < pieces[placed.Piece].Width; x++)
+                    {
+                        var belt = belts[placed.Cell + y * level.Width + x];
+                        if (!belt.Only.IsNone) file.Error(At(level, placed.Cell + y * level.Width + x) + "只容得下" + pieces[belt.Only.Index].Name + "，不能放" + pieces[placed.Piece].Name);
+                    }
         }
 
         /// <summary>给一组写的收集要求。先后就是优先级，所以照原样留着。</summary>
