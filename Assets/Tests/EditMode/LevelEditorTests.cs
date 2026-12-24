@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Match3.Client;
 using Match3.Content;
 using Match3.Ecs;
 using Match3.Game;
@@ -17,7 +18,7 @@ namespace Match3.Tests.EditMode
         LevelFiles files;
         LevelDraft draft;
         EditorLayers layers;
-        PieceDef fruit, box, big, ice, snow;
+        PieceDef fruit, box, big, ice, snow, arrow;
 
         [SetUp]
         public void SetUp()
@@ -30,12 +31,15 @@ namespace Match3.Tests.EditMode
             Write("big", "棋子层", "2x2");
             Write("ice", "覆盖层", "1x1");
             Write("snow", "地面层", "1x1");
+            var arrows = new Blueprint(GameComponents.All.Value(new PieceDirection()), GameComponents.All.Value(new PieceGroup()));
+            File.WriteAllText(root + "/pieces/arrow.json", PieceFile.Write(new PieceDef("arrow", "箭头", arrows), new PieceDef[0]));
             files = new LevelFiles(root);
             fruit = Piece("fruit");
             box = Piece("box");
             big = Piece("big");
             ice = Piece("ice");
             snow = Piece("snow");
+            arrow = Piece("arrow");
             layers = new EditorLayers();
             draft = new LevelDraft(files.Pieces);
             draft.Resize(4, 4);
@@ -243,6 +247,98 @@ namespace Match3.Tests.EditMode
             int Health(Layer layer, int cell) => state.World.Get<Health>(state.Board.At(layer, cell)).Current;
             Assert.AreEqual((2, 3, 1), (Health(Layer.Main, 12), Health(Layer.Main, 13), Health(Layer.Cover, 13)));
             Assert.AreEqual(Colors.Green, state.World.Get<PieceColor>(state.Board.At(Layer.Main, 14)).Value);
+        }
+
+        /// <summary>编辑器里还没有地方改的：标记、目标、组的要求，打开再存，和撤销以后，都和原来一样。</summary>
+        [Test]
+        public void What_cannot_be_edited_yet_is_kept_as_it_is()
+        {
+            draft.Put(arrow, At(0, 0), new[] { Set("组号", 12), Set("开局朝向", (int)Directions.Left) });
+            draft.Put(arrow, At(1, 0));
+            var level = draft.ToDef();
+            level.ExitCells = new[] { 12, 14 };
+            level.BirthCells = new[] { 0, 3 };
+            level.WaterCells = new[] { 5, 6, 7 };
+            int kind = files.Pieces.ToList().IndexOf(fruit), target = files.Pieces.ToList().IndexOf(arrow);
+            level.Goals = new[] { new Goal(kind, CountKind.Cleared, 20, Colors.Red | Colors.Blue), new Goal(target, CountKind.Cleared, Goal.All) };
+            level.Groups = new[] { new GroupGoal(12, new[] { new Collect(kind, 5, Colors.Green), new Collect(target, 1) }) };
+            string text = LevelFile.Write(level, files.Pieces);
+            files.Write("a", text);
+
+            var problems = new List<string>();
+            var session = LevelSession.Open(files, "a", problems);
+            CollectionAssert.IsEmpty(problems);
+            Assert.AreEqual(text, session.Text);
+            session.Edit("步数", one => one.Moves = 7);
+            Assert.AreEqual(text.Replace("\"步数\": 30", "\"步数\": 7"), session.Text);
+            session.Undo();
+            session.Save();
+            Assert.AreEqual(text, files.TextOf("a"));
+
+            // 格子没了，标记跟着没。变窄以后，留下的还在原来那一格。
+            session.Edit("挖", one => one.SetHole(At(2, 1), true));
+            session.Edit("变窄", one => one.Resize(3, 4));
+            var now = session.Draft.ToDef();
+            CollectionAssert.AreEqual(new[] { 9, 11 }, now.ExitCells);
+            CollectionAssert.AreEqual(new[] { 0 }, now.BirthCells);
+            CollectionAssert.AreEqual(new[] { 4 }, now.WaterCells);
+            CollectionAssert.IsEmpty(files.Check(session.Draft, session.Text).Where(issue => issue.Stops));
+        }
+
+        [Component("装东西的")]
+        struct Holder
+        {
+            [Opening("各种颜色几次", "没有")] public ColorCounts Counts;
+            [Opening("里面是", "空的")] public PieceRef Inside;
+        }
+
+        /// <summary>颜色次数、装着哪种棋子还没有地方选：不列出来，也不算随机，设好的不丢。设得不一样的，图标各画各的。</summary>
+        [Test]
+        public void Settings_without_a_control_are_left_alone()
+        {
+            var set = new ComponentSet().Add<Holder>();
+            var component = set.Value(new Holder());
+            OpeningField counts = set.FindOpening("各种颜色几次"), inside = set.FindOpening("里面是");
+            Assert.IsFalse(BoardStage.HasChoice(component, counts) || BoardStage.HasChoice(component, inside));
+
+            var arrows = arrow.Components.Values.ToDictionary(value => value.Type.Type);
+            Assert.IsTrue(BoardStage.HasChoice(arrows[typeof(PieceGroup)], GameComponents.All.FindOpening("组号")), "没有上限的，都能设");
+            Assert.IsTrue(BoardStage.HasChoice(arrows[typeof(PieceDirection)], GameComponents.All.FindOpening("开局朝向")));
+
+            Opening In(PieceDef piece, params Opening[] inner) => new Opening(inside, PieceRef.To(files.Pieces.ToList().IndexOf(piece)), inner);
+            Opening red = Set("开局颜色", (int)Colors.Red), green = Set("开局颜色", (int)Colors.Green);
+            var settings = new[] { new Opening(counts, new ColorCounts { Red = 2, Blue = 1 }), In(fruit, red) };
+            draft.Put(box, At(0, 0), settings);
+            var kept = new LevelDraft(files.Pieces);
+            kept.Load(draft.Clone().ToDef());
+            CollectionAssert.AreEqual(settings, kept.Pieces.Single().Settings);
+
+            var keys = new[]
+            {
+                new Opening[0], settings, new[] { settings[0] }, new[] { new Opening(counts, new ColorCounts { Red = 1, Blue = 2 }) },
+                new[] { In(fruit) }, new[] { In(fruit, green) }, new[] { In(box) }, new[] { Set("组号", 1) }, new[] { Set("组号", 2) },
+            }.Select(BoardStage.KeyOf).ToList();
+            CollectionAssert.AllItemsAreUnique(keys);
+            Assert.AreEqual(keys[1], BoardStage.KeyOf(settings.Reverse()), "先后不算");
+        }
+
+        /// <summary>朝向没有单独设就是朝上，不是随机的，不写问号。</summary>
+        [Test]
+        public void A_piece_shows_what_was_set_for_it()
+        {
+            var parent = new GameObject("Stage test");
+            try
+            {
+                var board = new GameObject("Board").AddComponent<BoardView>();
+                board.transform.SetParent(parent.transform);
+                var stage = new BoardStage(files, board, files.Pieces.Select(_ => new GameObject("View") { transform = { parent = parent.transform } }.AddComponent<PieceView>()).ToArray());
+                string Badge(PieceDef piece, params Opening[] settings) { draft.Put(piece, At(0, 0), settings); return stage.BadgeOf(draft.At(At(0, 0)).Single()); }
+                Assert.AreEqual("", Badge(arrow));
+                Assert.AreEqual("3 左", Badge(arrow, Set("组号", 3), Set("开局朝向", (int)Directions.Left)));
+                Assert.AreEqual("?", Badge(fruit));
+                Assert.AreEqual("2", Badge(box, Set("开局血量", 2)));
+            }
+            finally { Object.DestroyImmediate(parent); }
         }
 
         [Test]

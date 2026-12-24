@@ -92,10 +92,12 @@ namespace Match3.LevelEditor
 
         // ---- 开局才随机的 ----
 
-        /// <summary>血量最多 1、只有一种颜色的，没有什么可选。</summary>
+        /// <summary>血量最多 1、只有一种颜色的，没有什么可选。颜色次数、装着哪种棋子还没有地方选，设好的原样留着。</summary>
         public static bool HasChoice(ComponentValue component, OpeningField field)
         {
-            int most = field.LimitOf(component.Boxed);
+            if (field.Type != typeof(int) && !field.Type.IsEnum) return false;
+            if (!(field.LimitOf(component.Boxed) is object limit)) return true;
+            int most = (int)limit;
             return field.Type == typeof(int) ? most > 1 : (most & (most - 1)) != 0;
         }
 
@@ -104,7 +106,10 @@ namespace Match3.LevelEditor
             => piece.Components.Values.Any(component => component.Type.Openings.Any(field => field.Type == type && IsRandom(component, field, settings)));
 
         static bool IsRandom(ComponentValue component, OpeningField field, IEnumerable<Opening> settings)
-            => field.Type != typeof(int) && HasChoice(component, field) && settings.All(setting => setting.Field != field);
+            => IsPicked(component, field) && HasChoice(component, field) && settings.All(setting => setting.Field != field);
+
+        /// <summary>没有单独设，就从能选的里面抽一个的。没有写能选哪些的不抽，例如朝向，没设就是朝上。</summary>
+        static bool IsPicked(ComponentValue component, OpeningField field) => field.Type.IsEnum && field.LimitOf(component.Boxed) != null;
 
         /// <summary>配了「随机颜色」的图就换上，没配的还是挑好的那种颜色。</summary>
         static void ShowRandomColor(PieceView view) { if (view.Look != null) view.Look.ShowRandom(); }
@@ -116,7 +121,7 @@ namespace Match3.LevelEditor
             foreach (var component in files.Pieces[placement.Piece].Components.Values)
                 foreach (var field in component.Type.Openings)
                 {
-                    if (field.Type == typeof(int) || openings.Any(opening => opening.Field == field)) continue;
+                    if (!IsPicked(component, field) || openings.Any(opening => opening.Field == field)) continue;
                     var options = Labels.Of(field.Type).Where(label => field.Allows(component.Boxed, label.Value)).ToList();
                     if (options.Count > 0) openings.Add(new Opening(field, options[(placement.Cell * 7 + placement.Cell / LevelDraft.MostWidth) % options.Count].Value));
                 }
@@ -144,19 +149,35 @@ namespace Match3.LevelEditor
         /// <summary>棋子右下角写什么：设过的写设成了什么；开局才随机，图上又看不出来的，写问号。</summary>
         public string BadgeOf(Placed one)
         {
-            string text = "";
+            var texts = new List<string>();
             foreach (var component in one.Piece.Components.Values)
                 foreach (var field in component.Type.Openings)
                 {
                     int at = one.Settings.FindIndex(setting => setting.Field == field);
-                    if (at >= 0) text += NameOf(field, one.Settings[at].Value);
-                    else if (IsRandom(component, field, one.Settings) && !(field.Type == typeof(Colors) && HasRandomColor(one.Piece))) text += "?";
+                    if (at >= 0) texts.Add(NameOf(one.Settings[at]));
+                    else if (IsRandom(component, field, one.Settings) && !(field.Type == typeof(Colors) && HasRandomColor(one.Piece))) texts.Add("?");
                 }
-            return text;
+            return string.Join(" ", texts);
         }
 
         bool HasRandomColor(PieceDef piece) => views[files.IndexOf(piece)].TryGetComponent(out LookView look) && look.Random != null;
 
-        public static string NameOf(OpeningField field, int value) => field.Type == typeof(int) ? value.ToString() : Labels.Of(field.Type).Find(label => label.Value == value).Name;
+        string NameOf(Opening setting)
+        {
+            if (setting.Value is PieceRef inside) return files.Pieces[inside.Index].Name;
+            if (setting.Value is ColorCounts counts) return string.Concat(LevelDraft.AllColors.Where(color => counts[(Colors)color.Value] > 0).Select(color => color.Name + counts[(Colors)color.Value]));
+            return setting.Field.Type.IsEnum ? Labels.Of(setting.Field.Type).Find(label => label.Value == (int)setting.Value).Name : setting.Value.ToString();
+        }
+
+        /// <summary>单独设了些什么，写成一行：设得不一样，写出来就不一样。</summary>
+        public static string KeyOf(IEnumerable<Opening> settings)
+            => string.Concat(settings.OrderBy(one => one.Field.Name, StringComparer.Ordinal).Select(one => "|" + one.Field.Name + "=" + ValueOf(one)));
+
+        static string ValueOf(Opening setting)
+        {
+            if (setting.Value is PieceRef inside) return inside.Index + "(" + KeyOf(setting.Inner) + ")";
+            if (setting.Value is ColorCounts counts) return string.Join(",", LevelDraft.AllColors.Select(color => counts[(Colors)color.Value]));
+            return setting.Value.ToString();
+        }
     }
 }

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Match3.Authoring
 {
-    /// <summary>「颜色」：每个选项用自己的颜色显示，下面是能不能匹配。</summary>
+    /// <summary>「颜色」：每个选项用自己的颜色显示，下面是能不能匹配、会不会被换掉。</summary>
     [Serializable]
     public sealed class PieceColorCard : ComponentCard<PieceColor>
     {
@@ -13,6 +13,7 @@ namespace Match3.Authoring
         {
             gui.Toggles(nameof(PieceColor.Options), Tint);
             gui.Check(nameof(PieceColor.Matchable));
+            gui.Check(nameof(PieceColor.Irreplaceable));
         }
 
         static Color Tint(int option)

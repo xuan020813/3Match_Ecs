@@ -132,7 +132,7 @@ namespace Match3.Tests.PlayMode
             Click(Middle(editor.Frame, At(4, 2)));
             yield return null;
             Click(Ui.Q("brush-box").Query<Button>(className: "choice").ToList().Single(button => button.text == "竖").worldBound.center);
-            Assert.AreEqual((int)Axes.Vertical, editor.Session.Draft.At(At(4, 2)).Single().Settings.Single().Value);
+            Assert.AreEqual(Axes.Vertical, editor.Session.Draft.At(At(4, 2)).Single().Settings.Single().Value);
 
             Press(KeyCode.X);
             Drag(editor.Frame, At(0, 0), At(1, 0));
@@ -160,6 +160,36 @@ namespace Match3.Tests.PlayMode
             yield return null;
             Click(Ui.Q(className: "modal-box").Query<Button>().ToList().Single(button => button.text == "恢复").worldBound.center);
             Assert.IsFalse(editor.Session.Dirty);
+        }
+
+        /// <summary>组号没有上限，填一个数；朝向没有单独设就是朝上，不写问号。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator A_group_and_a_direction_are_set_for_one_piece()
+        {
+            string bomb = root + "/pieces/bomb.json", text = File.ReadAllText(bomb);   // 现有的棋子还没有带它们的
+            File.WriteAllText(bomb, text.Replace("\"组件\": {", "\"组件\": { \"编号\": {}, \"方向-四向\": {},"));
+            Assert.AreNotEqual(text, File.ReadAllText(bomb));
+            yield return Load();
+            Press(KeyCode.Alpha2);
+            yield return null;
+            Click(Tile("bomb").worldBound.center);
+            Drag(editor.Frame, At(4, 4), At(4, 4));
+            Assert.AreEqual("", Badge());
+            Press(KeyCode.Escape);
+            Press(KeyCode.Escape);
+            yield return null;
+            Click(Middle(editor.Frame, At(4, 4)));
+            yield return null;
+            Ui.Q("brush-box").Q<IntegerField>().value = 12;
+            yield return null;
+            Click(Ui.Q("brush-box").Query<Button>(className: "choice").ToList().Single(button => button.text == "左").worldBound.center);
+            Assert.AreEqual("12 左", Badge());
+            StringAssert.Contains("\"组号\": 12", editor.Session.Text);
+            StringAssert.Contains("\"开局朝向\": \"左\"", editor.Session.Text);
+            Ui.Q("brush-box").Q<IntegerField>().value = -3;
+            Assert.AreEqual("1 左", Badge());
+
+            string Badge() => editor.Stage.BadgeOf(editor.Session.Draft.Pieces.Single());
         }
 
         /// <summary>颜色留着随机的画那张专门的图，不写问号；设了颜色就画那种颜色。试玩时每一颗都有颜色了，不能再画它。</summary>
@@ -191,6 +221,29 @@ namespace Match3.Tests.PlayMode
             Press(KeyCode.F5);
 
             static IEnumerable<LookView> Fruits() => Object.FindAnyObjectByType<BoardView>().GetComponentsInChildren<LookView>();
+        }
+
+        /// <summary>写了目标的，赢了和输了写的不一样。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator The_end_says_whether_it_was_won([Values(1, 500)] int count)
+        {
+            var level = editor.Session.Draft.ToDef();
+            level.Moves = 1;
+            level.Goals = new[] { new Goal(new LevelFiles(root).Pieces.ToList().FindIndex(piece => piece.Id == "fruit"), CountKind.Cleared, count) };
+            editor.Session.Edit("目标", draft => draft.Load(level));
+            Ui.Q<TextField>("seed-field").value = Seed.ToString();
+            Press(KeyCode.F5);
+            yield return null;
+            var play = editor.Trial.Play;
+            var scout = new BoardRunner();
+            var picker = new Rng(Seed);
+            Assert.IsTrue(RandomPlayer.TryStep(scout, scout.NewGame(play.State.Config, Seed), ref picker, out var input, out _));
+            play.Submit(input);
+            Assert.AreEqual(count == 1 ? Outcome.Won : Outcome.OutOfMoves, play.State.Outcome);
+            var end = Ui.Q("end-panel");
+            for (float limit = Time.realtimeSinceStartup + 20f; end.style.display != DisplayStyle.Flex && Time.realtimeSinceStartup < limit;) yield return null;
+            Assert.AreEqual(DisplayStyle.Flex, end.style.display.value);
+            Assert.AreEqual(count == 1 ? "目标完成了" : "步数用完了", end.Q<Label>(className: "end-title").text);
         }
 
         [UnityTest, Timeout(120000)]

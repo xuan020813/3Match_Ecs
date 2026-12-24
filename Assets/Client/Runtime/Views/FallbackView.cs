@@ -16,8 +16,22 @@ namespace Match3.Client
         [SerializeField, Label("边框")] SpriteRenderer border;
         [SerializeField, Label("名字")] TextMesh title;
 
+        PieceDef shown;
+
         public override void OnShow(PieceDef piece, Traits traits, int health)
         {
+            shown = piece;
+            Refresh();
+        }
+
+        // 换了颜色或血量，用的外观也跟着换，新的那个可能还没有配。
+        public override void OnHurt(int left) => Refresh();
+        public override void OnHealed(int health) => Refresh();
+        public override void OnRecolored(Traits traits) => Refresh();
+
+        void Refresh()
+        {
+            var piece = shown;
             bool needed = !View.HasLook;
             border.gameObject.SetActive(needed);
             title.gameObject.SetActive(needed);

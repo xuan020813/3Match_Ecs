@@ -74,11 +74,11 @@ namespace Match3.LevelEditor
         }
 
         /// <param name="piece">null 是「随机」。</param>
-        /// <param name="settings">单独设过的几项，设过颜色的就画成那个颜色。</param>
+        /// <param name="settings">单独设过的几项，设过颜色的就画成那个颜色。设得不一样的各画各的。</param>
         public VisualElement Of(PieceDef piece, IReadOnlyList<Opening> settings, float size)
         {
             if (piece == null) return Glyph("?", size);
-            string key = piece.Id + string.Concat(settings.Where(one => one.Field.Type.IsEnum).OrderBy(one => one.Field.Name).Select(one => "|" + one.Field.Name + one.Value));
+            string key = piece.Id + BoardStage.KeyOf(settings);
             if (!made.TryGetValue(key, out var texture))
             {
                 texture = new RenderTexture(Pixels, Pixels, 24) { name = key };

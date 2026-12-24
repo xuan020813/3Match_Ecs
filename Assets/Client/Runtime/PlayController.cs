@@ -117,7 +117,7 @@ namespace Match3.Client
             camera.transform.position = new Vector3(0f, 0.5f, -10f);
         }
 
-        void UpdateStatus() => status = session.Over ? "步数用完了" : "剩余步数 " + State.MovesLeft;
+        void UpdateStatus() => status = State.Outcome == Outcome.Won ? "目标完成了" : session.Over ? "步数用完了" : "剩余步数 " + State.MovesLeft;
 
         void OnGUI()
         {
