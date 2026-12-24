@@ -125,11 +125,17 @@ namespace Match3.Client
                     case EventKind.Watered:
                         PlanGrass(events, i, end, start);
                         break;
+                    case EventKind.Found:
+                        at = ReadyOf(e.Entity);
+                        agenda.Add(at, _ => Fill(e.Entity, false, PieceAct.Find));
+                        last = Mathf.Max(last, at);
+                        break;
+                    case EventKind.Hid:
+                    case EventKind.Ran:
+                        PlanHiding(events, i, end);
+                        break;
                     case EventKind.Left:
-                        bool eaten = IsEaten(events, i, end);   // 等吃它的那颗动身
-                        at = Mathf.Max(ReadyOf(e), eaten ? ReadyOf(events[i + 1].Entity) : start);
-                        PlanVanish(e, at);
-                        if (!eaten && !merges.ContainsKey(e.Entity.Id)) Occupy(e.Entity, e.To, at + timing.Shrink);
+                        PlanLeaving(events, i, end, start);
                         break;
                     case EventKind.Flew:
                         PlanFlight(events, i);
@@ -172,6 +178,51 @@ namespace Match3.Client
             float seconds = look.SecondsBeforeDying(Fx, state.Config.Pieces[KindOf(e.Entity)]);
             if (seconds > 0f) agenda.Add(at, _ => WindUp(e.Entity));
             PlanVanish(e, at + seconds);
+        }
+
+        /// <summary>合成的，和打出去的那一下同时；被吃掉的，等吃它的那颗动身；别的都是自己走的，等这之前的都演完。</summary>
+        void PlanLeaving(IReadOnlyList<GameEvent> events, int i, int end, float attacked)
+        {
+            var e = events[i];
+            if (merges.ContainsKey(e.Entity.Id)) { PlanVanish(e, Mathf.Max(ReadyOf(e), attacked)); return; }
+            if (IsEaten(events, i, end)) { PlanVanish(e, Mathf.Max(ReadyOf(e), ReadyOf(events[i + 1].Entity))); return; }
+            float at = Mathf.Max(CausedAt(e.Entity), cellReady[e.To]);
+            if (!IsTurned(events, i))
+            {
+                PlanVanish(e, at);
+                Occupy(e.Entity, e.To, at + timing.Shrink);
+                return;
+            }
+            var made = events[i + 1];
+            planned.Add(i + 1);
+            agenda.Add(at, _ => Turn(e, made));
+            Occupy(e.Entity, e.To, at);
+            Occupy(made.Entity, e.To, at);
+            settled = Mathf.Max(settled, at);
+        }
+
+        /// <summary>重新藏的一起变；同一轮跑的一起跑，跑出来的那颗先空，到了以后那一颗里才有。</summary>
+        /// <param name="first">头一件是第几个事件，后面连着的都是同时的。</param>
+        void PlanHiding(IReadOnlyList<GameEvent> events, int first, int end)
+        {
+            var together = new List<GameEvent>();
+            float start = settled;
+            for (int i = first; i < end && events[i].Kind == events[first].Kind && (events[i].Kind == EventKind.Hid || events[i].Value == events[first].Value); i++)
+            {
+                planned.Add(i);
+                together.Add(events[i]);
+                start = Mathf.Max(start, ReadyOf(events[i]));
+            }
+            foreach (var e in together)
+            {
+                if (e.Kind == EventKind.Hid) agenda.Add(start, _ => Fill(e.Entity, e.Value == 1, PieceAct.Hide));
+                else
+                {
+                    agenda.Add(start, _ => Fill(e.Entity, false, PieceAct.Run, timing.Move));
+                    agenda.Add(settled = start + timing.Move, _ => Fill(e.Other, true, PieceAct.Hide));
+                }
+            }
+            last = Mathf.Max(last, settled = Mathf.Max(settled, start));
         }
 
         /// <summary>死亡或离场。格子先占住，等它不见了，上面的才能掉过来；铺在地上的不占位置，不用等。</summary>
@@ -414,6 +465,10 @@ namespace Match3.Client
         bool IsEaten(IReadOnlyList<GameEvent> events, int i, int end)
             => i + 1 < end && events[i + 1].Kind == EventKind.Moved && events[i + 1].To == events[i].To && state.Config.Pieces[KindOf(events[i + 1].Entity)].Components.TryGet(out Chain _);
 
+        /// <summary>离场的紧接着在同一格出现了新的，就是原地变成了它。</summary>
+        static bool IsTurned(IReadOnlyList<GameEvent> events, int i)
+            => i + 1 < events.Count && events[i + 1].Kind == EventKind.Spawned && !Falls(events[i + 1]) && events[i + 1].To == events[i].To;
+
         /// <summary>打空了的这一颗，这一下就死亡，不是留着等什么。</summary>
         static bool DiesNext(IReadOnlyList<GameEvent> events, int hit)
         {
@@ -444,7 +499,7 @@ namespace Match3.Client
 
         /// <summary>第 <paramref name="i"/> 个事件是不是被这次攻击转换掉的：彩球选了「转换为」，紧接着出现的又正好是那一种。自己变成别的不算。</summary>
         bool IsConverted(IReadOnlyList<GameEvent> events, int attack, int i)
-            => events[i].Kind == EventKind.Left && IsVolley(events[attack]) && i + 1 < events.Count && events[i + 1].Kind == EventKind.Spawned
+            => events[i].Kind == EventKind.Left && IsVolley(events[attack]) && IsTurned(events, i)
                 && state.Config.Pieces[KindOf(events[attack].Entity)].Components.TryGet(out ColorBall ball) && ball.Into.Index == events[i + 1].Piece;
     }
 }

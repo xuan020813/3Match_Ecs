@@ -312,6 +312,10 @@ namespace Match3.Tests.EditMode
             var arrows = arrow.Components.Values.ToDictionary(value => value.Type.Type);
             Assert.IsTrue(BoardStage.HasChoice(arrows[typeof(PieceGroup)], GameComponents.All.FindOpening("组号")), "没有上限的，都能设");
             Assert.IsTrue(BoardStage.HasChoice(arrows[typeof(PieceDirection)], GameComponents.All.FindOpening("开局朝向")));
+            var all = GameComponents.All;
+            Assert.IsTrue(BoardStage.HasChoice(all.Value(new Producer()), all.FindOpening("一共能放几个")));
+            Assert.IsTrue(BoardStage.HasChoice(all.Value(new Hides()), all.FindOpening("里面有东西")));
+            Assert.IsTrue(BoardStage.HasChoice(all.Value(new Hides()), all.FindOpening("每回合藏几颗")));
 
             Opening In(PieceDef piece, params Opening[] inner) => new Opening(inside, PieceRef.To(files.Pieces.ToList().IndexOf(piece)), inner);
             Opening red = Set("开局颜色", (int)Colors.Red), green = Set("开局颜色", (int)Colors.Green);
