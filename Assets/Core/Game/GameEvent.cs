@@ -39,6 +39,11 @@ namespace Match3.Game
         Healed,
         /// <summary>To 格的 Entity 换了颜色，Traits 是换完以后的颜色和方向。</summary>
         Recolored,
+        /// <summary>
+        /// From 格的 Other 被消除，算进了一组的收集要求：Piece 和 Traits 的颜色是那一条写的（没有颜色就是什么颜色都算），Value 是那一条还差几个。
+        /// Entity 是那一组里编号最小的一颗，在 To 格；同组的都一样变了，见 <see cref="PieceGoal"/>。
+        /// </summary>
+        Collected,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -84,6 +89,8 @@ namespace Match3.Game
         internal static GameEvent Moved(Entity entity, int from, int to, int batch) => new GameEvent(EventKind.Moved, entity, to, from, value: batch);
         internal static GameEvent Healed(Entity entity, int cell, int health) => new GameEvent(EventKind.Healed, entity, cell, value: health);
         internal static GameEvent Recolored(Entity entity, int cell, Traits traits) => new GameEvent(EventKind.Recolored, entity, cell, traits: traits);
+        internal static GameEvent Collected(Entity member, int cell, Entity cleared, int from, int left, in Collect collect)
+            => new GameEvent(EventKind.Collected, member, cell, from, cleared, left, piece: collect.Piece, traits: new Traits(collect.Color));
 
         public override string ToString()
         {
@@ -100,6 +107,7 @@ namespace Match3.Game
                 case EventKind.Moved: return "搬动 " + Entity + " " + From + "→" + To + " 第 " + Value + " 批";
                 case EventKind.Healed: return "回血 " + Entity + " @" + To + " 到 " + Value;
                 case EventKind.Recolored: return "换色 " + Entity + " @" + To + " " + Traits;
+                case EventKind.Collected: return "收集 " + Other + " @" + From + " 给 " + Entity + " @" + To + " 棋子 " + Piece + " " + Traits + " 还差 " + Value;
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

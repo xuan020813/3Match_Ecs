@@ -19,7 +19,27 @@ namespace Match3.Content
                     if (pieces[piece].Components.TryGet(out ClearTogether together) && together.When == ClearWhen.KindGone && !kinds.Contains(together.Kind.Index))
                         error("组号 " + group.Key + " 里有" + pieces[piece].Name + "，却没有" + pieces[together.Kind.Index].Name + "，它永远不会消除。加上一颗，或者去掉" + pieces[piece].Name + "的组号");
             }
+            CheckGoals(level, all, pieces, error);
             CheckChains(level, pieces, error);
+        }
+
+        static void CheckGoals(LevelDef level, IReadOnlyList<(int Piece, IReadOnlyList<Opening> Openings)> all, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            var bearers = all.Select(one => (one.Piece, Group: GroupOf(one.Openings))).Where(one => pieces[one.Piece].Components.TryGet(out PieceGoal _)).Distinct().ToList();
+            foreach (var (piece, number) in bearers)
+            {
+                if (number == 0) { error(pieces[piece].Name + "有「棋子目标」，每一颗都要设「组号」，再在「组」里给这一组写要收集什么"); continue; }
+                var goal = level.Groups.FirstOrDefault(group => group.Group == number);
+                if (goal == null) { error("组号 " + number + " 的" + pieces[piece].Name + "有「棋子目标」，「组」里却没有写这一组要收集什么，它永远不会消除"); continue; }
+                pieces[piece].Components.TryGet(out PieceGoal own);
+                foreach (var collect in goal.Collects.Where(collect => !own.Allowed.Has(collect.Piece)))
+                    error("组号 " + number + " 的" + pieces[piece].Name + "不能收集" + pieces[collect.Piece].Name + "，能收集的有：" + string.Join("、", own.Allowed.ToList().Select(at => pieces[at].Name)));
+            }
+            foreach (var goal in level.Groups)
+            {
+                if (goal.Collects.Count > CollectsLeft.Most) error("组号 " + goal.Group + " 的「收集」写了 " + goal.Collects.Count + " 条，最多 " + CollectsLeft.Most + " 条");
+                if (all.Any(one => GroupOf(one.Openings) == goal.Group) && bearers.All(one => one.Group != goal.Group)) error("组号 " + goal.Group + " 写了「收集」，这一组里却没有带「棋子目标」的棋子");
+            }
         }
 
         static void CheckChains(LevelDef level, IReadOnlyList<PieceDef> pieces, Action<string> error)

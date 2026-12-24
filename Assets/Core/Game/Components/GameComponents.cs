@@ -20,6 +20,7 @@ namespace Match3.Game
             .Add<PieceGroup>()
             .Add<PieceDirection>()
             .Add<ClearTogether>()
-            .Add<Chain>();
+            .Add<Chain>()
+            .Add<PieceGoal>();
     }
 }

@@ -20,6 +20,7 @@ namespace Match3.Game
             new DirectionSystem(),
             new ClearTogetherSystem(),
             new ChainSystem(),
+            new PieceGoalSystem(),
         };
     }
 }

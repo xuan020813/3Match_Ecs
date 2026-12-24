@@ -19,7 +19,7 @@ namespace Match3.Tests
             Piece("rocket", "火箭", Set(new Health { Max = 1, Takes = DamageKinds.Explosion }), Set(new PieceAxis { Options = Axes.Horizontal | Axes.Vertical })),
             Piece("crate", "木箱", Set(new TestHolder { Allowed = SetOf(0, 1, 2) })),
             Piece("box", "蘑菇箱", Set(new TestCounts { Options = RedBlue })),
-            Piece("log", "滚木", Set<PieceGroup>(), Set<PieceDirection>()),
+            Piece("log", "滚木", Set<PieceGroup>(), Set<PieceDirection>(), Set(new PieceGoal { Allowed = SetOf(0, 1, 5) })),
             Piece("super", "超级火箭", Set(new Health { Max = 1, Takes = DamageKinds.Explosion })),
             Piece("small-crate", "小木箱", Set(new TestHolder { Allowed = SetOf(0) })),
         };
@@ -196,7 +196,8 @@ namespace Match3.Tests
         {
             var pieces = Pieces.ToArray();
             pieces[Crate] = Piece("crate", "木箱", Set(new TestHolder { Allowed = SetOf(0, 1, 2, 4) }));
-            string text = Full.Replace("\"装着\": \"fruit\"", "\"装着\": { \"棋子\": \"log\", \"组号\": 7 }").Replace("{ \"组号\": 1, ", "{ \"组号\": 7, ");
+            string text = Full.Replace("\"装着\": \"fruit\"", "\"装着\": { \"棋子\": \"log\", \"组号\": 7 }").Replace("{ \"组号\": 1, ", "{ \"组号\": 7, ")
+                .Replace("{ \"棋子\": \"log\", \"组号\": 1 }", "\"box\"");
             var errors = new List<string>();
             LevelFile.Read(text, "test", pieces, errors);
             Assert.Empty(errors);
