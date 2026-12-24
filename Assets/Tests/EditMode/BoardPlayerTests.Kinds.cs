@@ -34,6 +34,10 @@ namespace Match3.Tests.EditMode
             Add("harvester", Layer.Main, Health(1, keeps: true), Group(), set.Value(new Chain { Kind = ChainKind.HeadWalks }));
             Add("wheat", Layer.Main, Group());
             Add("nest", Layer.Main, Health(1), set.Value(new Producer { Pieces = Refs("vase"), Count = 1, Where = ProduceWhere.Anywhere }), set.Value(new Becomes { EachTurn = Fate.Turns(Ref("haystack")) }));
+            Add("turtle", Layer.Main, set.Value(new Swappable()), set.Value(new Fallable()), set.Value(new ExitCollect { Refills = YesNo.Yes }));
+            Add("frog", Layer.Main, set.Value(new Swappable()), set.Value(new Fallable()), set.Value(new Climb()), set.Value(new ExitCollect()));
+            Add("belt", Layer.Ground, set.Value(new PieceDirection()), set.Value(new Belt()));
+            Add("bamboo", Layer.Main, Health(1), set.Value(new Spread()));
             Add("target", Layer.Main, Health(2), Group(), set.Value(new ClearTogether { When = ClearWhen.AllEmptied }));
             return made;
         }
@@ -44,6 +48,14 @@ namespace Match3.Tests.EditMode
         PieceView ViewOf(Entity entity) => player.TryGetView(entity, out var view) ? view : null;
         Entity HeldIn(int cell) => falling.World.Get<Container>(Main(falling, cell)).Held;
         List<(float Time, float Seconds)> ActsOf(PieceView piece, PieceAct act) => all.Where(one => one.Piece == piece && one.Act == act).Select(one => (one.Time, one.Seconds)).ToList();
+        /// <summary>打掉这一格，算玩家走了一步，回合里的事都会有。</summary>
+        void Step(Sandbox sandbox, int cell)
+        {
+            Meet();
+            Assert.IsTrue(sandbox.Destroy(cell).Legal);
+            Watch(sandbox.State.Events, Frame);
+        }
+
         void Hit(Sandbox sandbox, int cell, DamageKinds kind = DamageKinds.Splash)
         {
             Meet();
@@ -280,6 +292,95 @@ namespace Match3.Tests.EditMode
             tweak = null;
             Set(Laid(board));
             CollectionAssert.IsEmpty(Arrows());
+        }
+
+        // ---- 自己会动的 ----
+
+        /// <summary>到了出口就缩小消失，不算死亡，上面的等它没了才掉。该补的那一只在出生格从小变大，换掉的等它长好才没有。</summary>
+        [Test]
+        public void One_that_reaches_the_exit_shrinks_and_the_next_one_grows()
+        {
+            Say('t', "turtle");
+            goals = new[] { new Goal(KindOf("turtle"), CountKind.Exited, 2) };
+            tweak = level => (level.ExitCells, level.BirthCells) = (new[] { 6 }, new[] { 2 });
+            var sandbox = Set(Laid(new[] { "R.G", "t.B", "x.Y" }));
+            Entity turtle = Main(falling, 3), red = Main(falling, 0), replaced = Main(falling, 2);
+            PieceView view = ViewOf(turtle), old = ViewOf(replaced);
+            Step(sandbox, 6);
+            var timing = new BoardTiming();
+            var leave = ActsOf(view, PieceAct.Leave).Single();
+            Assert.AreEqual(timing.Shrink, leave.Seconds);
+            CollectionAssert.IsEmpty(ActsOf(view, PieceAct.Die));
+            Assert.That(leave.Time, Is.EqualTo(ActsOf(view, PieceAct.Land).Single().Time).Within(Frame));
+            Assert.AreEqual(Main(falling, 6), red);
+            Assert.GreaterOrEqual(DropsOf(red).Last().Start, leave.Time + leave.Seconds - Frame);
+
+            var next = ViewOf(Main(falling, 2));
+            Assert.AreEqual(KindOf("turtle"), falling.World.Get<Unit>(Main(falling, 2)).Piece);
+            var (time, seconds) = ActsOf(next, PieceAct.Release).Single();
+            Assert.AreEqual(timing.Grow, seconds);
+            Assert.That(ActsOf(old, PieceAct.Die).Single().Time, Is.EqualTo(time + seconds).Within(Frame));
+        }
+
+        /// <summary>往上走的和上面的换位置，两颗同时动。</summary>
+        [Test]
+        public void One_that_climbs_trades_places_with_the_one_above()
+        {
+            Say('f', "frog");
+            var sandbox = Set(Laid(new[] { "R..", "f..", "#.x" }));
+            PieceView frog = ViewOf(Main(falling, 3)), red = ViewOf(Main(falling, 0));
+            Step(sandbox, 8);
+            Assert.AreEqual(ActsOf(frog, PieceAct.Move).Single(), ActsOf(red, PieceAct.Move).Single());
+            Assert.AreEqual((frog, red), (ViewOf(Main(falling, 0)), ViewOf(Main(falling, 3))));
+        }
+
+        /// <summary>一条传送上的一起往前一格；最后一颗在尾巴上缩小，再从头上长出来，不从中间横穿过去。壳里面看得见的跟着。</summary>
+        [Test]
+        public void The_last_one_on_a_belt_comes_back_in_at_the_head()
+        {
+            Say('b', "belt", With("开局朝向", Directions.Right));
+            Say('t', "cart", Holding("fruit"));
+            var sandbox = Set(Laid(new[] { "RG.t##", "#####x" }, ground: new[] { "bbbb..", "......" }));
+            Entity last = Main(falling, 3), held = HeldIn(3), first = Main(falling, 0);
+            Meet();
+            Assert.IsTrue(sandbox.Destroy(11).Legal);
+            player.Play(falling.Events);
+            var start = Vector3.zero;
+            var end = new Vector3(3f, 0f);
+            float move = new BoardTiming().Move;
+            PieceView cart = ViewOf(last), inside = ViewOf(held);
+            bool shrank = false;
+            for (float time = Frame; player.Busy; time += Frame)
+            {
+                player.Advance(Frame);
+                bool leaving = time < move / 2f - Frame / 2f;
+                Assert.AreEqual(leaving ? end : start, cart.transform.localPosition, "第 " + time + " 秒");
+                Assert.AreEqual((cart.transform.localPosition, cart.transform.localScale), (inside.transform.localPosition, inside.transform.localScale));
+                shrank |= cart.transform.localScale.x < 0.2f;
+            }
+            Assert.IsTrue(shrank);
+            Assert.AreEqual(Vector3.one, cart.transform.localScale);
+            Assert.AreEqual(last, Main(falling, 0));
+            Assert.AreEqual(new Vector3(1f, 0f), ViewOf(first).transform.localPosition);
+        }
+
+        /// <summary>蔓延的从同类那一格伸过来，不是扔过来的；它换掉的那颗等它到位才没有。</summary>
+        [Test]
+        public void One_that_spreads_stretches_out_of_its_neighbour()
+        {
+            Say('m', "bamboo");
+            var sandbox = Set(Laid(new[] { "R..", "m..", "#.x" }));
+            var red = ViewOf(Main(falling, 0));
+            Step(sandbox, 8);
+            var grown = Main(falling, 0);
+            Assert.AreEqual(KindOf("bamboo"), falling.World.Get<Unit>(grown).Piece);
+            var (time, seconds) = ActsOf(ViewOf(grown), PieceAct.Release).Single();
+            Assert.AreEqual(new BoardTiming().Grow, seconds);
+            CollectionAssert.IsEmpty(ActsOf(ViewOf(grown), PieceAct.Land));
+            Assert.That(ActsOf(red, PieceAct.Die).Single().Time, Is.EqualTo(time + seconds).Within(Frame));
+            var path = frames.Where(frame => frame.At.ContainsKey(grown)).Select(frame => frame.At[grown]).ToList();
+            Assert.IsTrue(path.All(at => at.x == 0f && at.y >= 0f && at.y <= 1f), "没有离开这两格");
+            Assert.AreEqual(new Vector2(0f, 1f), path.First());
         }
     }
 }

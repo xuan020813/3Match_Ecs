@@ -20,6 +20,7 @@ namespace Match3.Client
         readonly HashSet<int> needed = new HashSet<int>();                       // 死亡以后还要用它放特效的实体：会飞出去的，要炸好几遍的
         readonly HashSet<int> shooters = new HashSet<int>();                     // 要射光线的彩球
         readonly Dictionary<int, GameEvent> reveals = new Dictionary<int, GameEvent>();   // 会碎的壳 → 里面那一颗露出来
+        readonly HashSet<int> belts = new HashSet<int>();                        // 哪几格铺着传送
         float begin, last;   // 这一轮从什么时候开始；排好的最晚演到什么时候
 
         // 只管一轮的。一轮是两次下落之间。
@@ -53,7 +54,9 @@ namespace Match3.Client
             needed.Clear();
             shooters.Clear();
             reveals.Clear();
+            belts.Clear();
             blasts.Clear();
+            foreach (var piece in pieces.Values) if (state.Config.Pieces[kinds[piece]].Components.TryGet(out Belt _)) belts.Add(CellAt(piece.transform.position));
             for (int i = 0; i < events.Count; i++)
             {
                 var e = events[i];
@@ -123,9 +126,10 @@ namespace Match3.Client
                         PlanGrass(events, i, end, start);
                         break;
                     case EventKind.Left:
-                        // 被吃掉的，等吃它的那颗动身。
-                        bool eaten = i + 1 < end && events[i + 1].Kind == EventKind.Moved && events[i + 1].To == e.To;
-                        PlanVanish(e, Mathf.Max(ReadyOf(e), eaten ? ReadyOf(events[i + 1].Entity) : start));
+                        bool eaten = IsEaten(events, i, end);   // 等吃它的那颗动身
+                        at = Mathf.Max(ReadyOf(e), eaten ? ReadyOf(events[i + 1].Entity) : start);
+                        PlanVanish(e, at);
+                        if (!eaten && !merges.ContainsKey(e.Entity.Id)) Occupy(e.Entity, e.To, at + timing.Shrink);
                         break;
                     case EventKind.Flew:
                         PlanFlight(events, i);
@@ -217,11 +221,17 @@ namespace Match3.Client
             {
                 if (e.Kind == EventKind.Died) continue;
                 bool released = e.Kind == EventKind.Released;
-                float seconds = !released ? timing.Move : e.From != e.To ? timing.Release : IsReveal(e) && IsSeenInside(e.Other) ? 0f : timing.Grow, landing = start + seconds;
-                if (released) agenda.Add(start, time => Emerge(e, time, seconds));
+                bool stretches = IsStretch(e);
+                float seconds = !released ? timing.Move : e.From != e.To && !stretches ? timing.Release : IsReveal(e) && IsSeenInside(e.Other) ? 0f : timing.Grow, landing = start + seconds;
+                if (released) agenda.Add(start, time => Emerge(e, time, seconds, stretches));
                 else
                 {
-                    agenda.Add(start, time => Move(e, time));
+                    if (!IsWrap(e)) agenda.Add(start, time => Move(e, time));
+                    else
+                    {
+                        agenda.Add(start, time => LeaveBelt(e, time));
+                        agenda.Add(start + seconds / 2f, time => EnterBelt(e, time));
+                    }
                     foreach (int cell in CellsOf(e.Entity, e.From)) Occupy(e.Entity, cell, start);
                 }
                 foreach (int cell in CellsOf(e.Entity, e.To)) Occupy(e.Entity, cell, landing);
@@ -234,7 +244,7 @@ namespace Match3.Client
                 foreach (int cell in CellsOf(e.Entity, e.To)) landing = Mathf.Max(landing, cellReady[cell]);
                 agenda.Add(landing, time => Vanish(e, time));
                 Occupy(e.Entity, e.To, landing);
-                if (reveals.TryGetValue(e.Entity.Id, out var inner)) agenda.Add(landing, time => Emerge(inner, time, 0f));   // 露出来的同时又被顶替，只看得见它发动的效果
+                if (reveals.TryGetValue(e.Entity.Id, out var inner)) agenda.Add(landing, time => Emerge(inner, time, 0f, stretches: false));   // 露出来的同时又被顶替，只看得见它发动的效果
             }
             last = Mathf.Max(last, settled);
         }
@@ -393,6 +403,16 @@ namespace Match3.Client
 
         /// <summary>壳没碎的时候，里面那一颗也看得见。</summary>
         bool IsSeenInside(Entity shell) => state.Config.Pieces[KindOf(shell)].Components.TryGet(out Container container) && container.Matches == YesNo.Yes;
+
+        /// <summary>蔓延：从挨着的同类长过来，不是扔过来的。</summary>
+        bool IsStretch(in GameEvent e) => e.Kind == EventKind.Released && e.From != e.To && state.Config.Pieces[e.Piece].Components.TryGet(out Spread _) && KindOf(e.Other) == e.Piece;
+
+        /// <summary>直的一条传送，尾巴上的那一颗回到头上，中间隔着整条。</summary>
+        bool IsWrap(in GameEvent e) => belts.Contains(e.From) && !state.Board.Adjacent(e.From, e.To);
+
+        /// <summary>这个离场的，是被紧接着走进来的头吃掉的。</summary>
+        bool IsEaten(IReadOnlyList<GameEvent> events, int i, int end)
+            => i + 1 < end && events[i + 1].Kind == EventKind.Moved && events[i + 1].To == events[i].To && state.Config.Pieces[KindOf(events[i + 1].Entity)].Components.TryGet(out Chain _);
 
         /// <summary>打空了的这一颗，这一下就死亡，不是留着等什么。</summary>
         static bool DiesNext(IReadOnlyList<GameEvent> events, int hit)

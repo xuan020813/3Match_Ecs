@@ -203,10 +203,17 @@ namespace Match3.Client
                 act(at);
             }
             tweens.Advance(now);
-            foreach (var one in inside) pieces[one.Value].transform.localPosition = pieces[one.Key].transform.localPosition;
+            foreach (var one in inside) Follow(pieces[one.Value], pieces[one.Key]);
             if (!Busy || !agenda.Empty || now < last || tweens.Busy) return;
             Busy = false;
             CheckAgainstState();
+        }
+
+        /// <summary>壳里面看得见的那一颗，和壳一起走，一起变大变小。</summary>
+        void Follow(PieceView held, PieceView shell)
+        {
+            held.transform.localPosition = shell.transform.localPosition;
+            held.transform.localScale = prefabs[kinds[held]].transform.localScale * (shell.transform.localScale.x / prefabs[kinds[shell]].transform.localScale.x);
         }
 
         /// <summary>世界坐标落在哪一格；不在棋盘里就是 −1。</summary>
@@ -348,8 +355,11 @@ namespace Match3.Client
             Acted?.Invoke(b, PieceAct.Swap, timing.Swap);
         }
 
-        /// <summary>放出来的：从放它的那一格沿抛物线飞过去，盖在别的上面，落地才放下；就在原地的，从小变大。壳里早就看得见的，提到平常那一层就行。</summary>
-        void Emerge(in GameEvent e, float start, float seconds)
+        /// <summary>
+        /// 放出来的：从放它的那一格沿抛物线飞过去；就在原地的，从小变大；蔓延的，从那一格边长大边伸过来。都盖在别的上面，到位才放下。
+        /// 壳里早就看得见的，提到平常那一层就行。
+        /// </summary>
+        void Emerge(in GameEvent e, float start, float seconds, bool stretches)
         {
             var to = CenterOf(e.Piece, e.To);
             if (pieces.TryGetValue(e.Entity.Id, out var seen))
@@ -363,16 +373,14 @@ namespace Match3.Client
             bool inPlace = e.From == e.To;
             Appear(e, inPlace ? to : PositionOf(e.From), made: inPlace);
             var piece = pieces[e.Entity.Id];
-            if (inPlace && seconds > 0f) tweens.Grow(piece.transform, start, seconds);
-            else if (!inPlace)
+            if (seconds > 0f) piece.Raise();
+            if (inPlace || stretches) { if (seconds > 0f) tweens.Grow(piece.transform, start, seconds, _ => piece.Lower()); }
+            else tweens.Move(piece.transform, to, start, seconds, height: timing.ReleaseHeight, done: _ =>
             {
-                piece.Raise();
-                tweens.Move(piece.transform, to, start, seconds, height: timing.ReleaseHeight, done: _ =>
-                {
-                    piece.Lower();
-                    Land(piece.transform);
-                });
-            }
+                piece.Lower();
+                Land(piece.transform);
+            });
+            if (stretches) tweens.Move(piece.transform, to, start, seconds);
             Acted?.Invoke(piece, PieceAct.Release, seconds);
         }
 
@@ -381,6 +389,23 @@ namespace Match3.Client
             var piece = pieces[e.Entity.Id];
             tweens.Move(piece.transform, CenterOf(kinds[piece], e.To), start, timing.Move);
             Acted?.Invoke(piece, PieceAct.Move, timing.Move);
+        }
+
+        /// <summary>从传送的尾巴上出去：在那里缩小。</summary>
+        void LeaveBelt(in GameEvent e, float start)
+        {
+            var piece = pieces[e.Entity.Id];
+            tweens.Shrink(piece.transform, start, timing.Move / 2f);
+            Acted?.Invoke(piece, PieceAct.Move, timing.Move);
+        }
+
+        /// <summary>接着从头上长出来。</summary>
+        void EnterBelt(in GameEvent e, float start)
+        {
+            var piece = pieces[e.Entity.Id];
+            piece.transform.localPosition = CenterOf(kinds[piece], e.To);
+            piece.transform.localScale = prefabs[kinds[piece]].transform.localScale;
+            tweens.Grow(piece.transform, start, timing.Move / 2f);
         }
 
         void Land(Transform faller)
