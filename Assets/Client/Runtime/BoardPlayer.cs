@@ -270,6 +270,7 @@ namespace Match3.Client
         {
             if (!pieces.TryGetValue(entity.Id, out var piece)) return;   // 这一下还没演到，它就先离场了
             piece.PlayHurt(left, Fx);
+            Rejoin(entity);
             Acted?.Invoke(piece, PieceAct.Hurt, 0f);
         }
 
@@ -278,6 +279,7 @@ namespace Match3.Client
         {
             if (!pieces.TryGetValue(entity.Id, out var piece)) return;
             piece.PlayHealed(health, Fx);
+            Rejoin(entity);
             Acted?.Invoke(piece, PieceAct.Heal, 0f);
         }
 
@@ -285,6 +287,7 @@ namespace Match3.Client
         {
             if (!pieces.TryGetValue(entity.Id, out var piece)) return;
             piece.PlayRecolored(traits, Fx);
+            Rejoin(entity);
             Acted?.Invoke(piece, PieceAct.Recolor, 0f);
         }
 
@@ -543,13 +546,19 @@ namespace Match3.Client
         void Vanish(in GameEvent e, float start)
         {
             var piece = pieces[e.Entity.Id];
-            float fold = FoldOf(e.Entity);
+            float fold = FoldOf(e.Entity), roll = RollOf(e.Entity);
             pieces.Remove(e.Entity.Id);
             LoseInside(e);
             if (fold > 0f)
             {
                 Acted?.Invoke(piece, e.Kind == EventKind.Died ? PieceAct.Die : PieceAct.Leave, fold);
                 Fold(e.Entity, piece, start, fold);
+                return;
+            }
+            if (roll > 0f && spots.ContainsKey(e.Entity.Id))
+            {
+                Acted?.Invoke(piece, PieceAct.Die, roll);
+                Roll(e.Entity, piece, start);
                 return;
             }
             Unsettle(e.Entity);

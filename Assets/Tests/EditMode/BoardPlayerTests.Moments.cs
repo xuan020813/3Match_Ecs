@@ -230,6 +230,82 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual("l0l1", At(5));
         }
 
+        /// <summary>传送按朝向连，挨着但不是一条的不连；开头那格没有来的，最后一格没有去的。</summary>
+        [Test]
+        public void A_belt_joins_the_way_it_carries()
+        {
+            Dress("belt", _ => { });   // 不在棋子层的，造的时候就加上了四边和内角
+            foreach (var (mark, facing) in new[] { ('r', Directions.Right), ('d', Directions.Down), ('l', Directions.Left) }) Say(mark, "belt", With("开局朝向", facing));
+            Set(Laid(new[] { "...", "..." }, ground: new[] { "rrd", ".ll" }));
+            string At(int cell) => JoinsOf(ViewOf(falling.Board.At(Layer.Ground, cell)));
+            Assert.AreEqual("l3", At(0));
+            Assert.AreEqual("l2l3", At(1), "下面那一格不接它");
+            Assert.AreEqual("l1l2c2", At(2));
+            Assert.AreEqual("l0l2c3", At(5));
+            Assert.AreEqual("l3", At(4));
+        }
+
+        /// <summary>只和外观一样的连：雪化成冰的那一格，旁边的雪马上断开。整片只放一次的特效，按整片几格选，放在正中。</summary>
+        [Test]
+        public void Snow_only_joins_snow_and_a_whole_patch_dies_with_one_effect()
+        {
+            GameObject two = Effect("two"), three = Effect("three"), top = Effect("top");
+            Dress("target", view =>
+            {
+                foreach (var look in view.GetComponent<LookView>().All.Distinct())
+                {
+                    var data = new SerializedObject(AddJoins(look));
+                    data.FindProperty("alike").boolValue = true;
+                    data.ApplyModifiedPropertiesWithoutUndo();
+                }
+                var rows = new SerializedObject(Configure<DeathView>(view));
+                var list = rows.FindProperty("more");
+                list.arraySize = 3;
+                foreach (var (i, whole, open, fx) in new[] { (0, 2, Directions.None, two), (1, 3, Directions.None, three), (2, 0, Directions.Left, top) })
+                {
+                    list.GetArrayElementAtIndex(i).FindPropertyRelative("whole").intValue = whole;
+                    list.GetArrayElementAtIndex(i).FindPropertyRelative("open").intValue = (int)open;
+                    list.GetArrayElementAtIndex(i).FindPropertyRelative("fx").objectReferenceValue = fx;
+                }
+                rows.ApplyModifiedPropertiesWithoutUndo();
+            });
+            Say('t', "target", With("组号", 1));
+            var sandbox = Set(Laid(new[] { "ttt" }));
+            string At(int cell) => JoinsOf(ViewOf(Main(falling, cell)));
+            Assert.AreEqual("l2l3", At(1));
+            Hit(sandbox, 0);
+            Assert.AreEqual("l3", At(1));
+            Assert.AreEqual("", At(0));
+            for (int cell = 0; cell < 3; cell++) while (!Main(falling, cell).IsNone && falling.World.Get<Health>(Main(falling, cell)).Current > 0) Hit(sandbox, cell);
+            CollectionAssert.AreEquivalent(new[] { ("three", new Vector3(1f, 0f)), ("top", Vector3.zero) }, Effects());
+        }
+
+        /// <summary>卷帘挨一下，整片往上冲过头再弹回，最下面一排卷完才没。</summary>
+        [Test]
+        public void A_blind_rolls_up_one_row()
+        {
+            Dress("roller-blind", view => Configure<RollView>(view, ("seconds", 0.5f), ("height", 1.2f)));
+            Say('r', "roller-blind", With("组号", 1));
+            var sandbox = Set(Laid(new[] { "RY", "YR" }, new[] { "rr", "rr" }));
+            var blind = Enumerable.Range(0, 4).Select(cell => ViewOf(falling.Board.At(Layer.Cover, cell))).ToList();
+            float highest = 0f;
+            Meet();
+            Assert.IsTrue(sandbox.Hit(0, DamageKinds.Splash));
+            now = 0f;
+            all.Clear();
+            player.Play(sandbox.State.Events);
+            for (; player.Busy && now < 9f; now += Frame)
+            {
+                player.Advance(Frame);
+                Assert.AreEqual(1, blind.Select(view => view.Gem.localPosition).Distinct().Count(), "整片一起动");
+                highest = Mathf.Max(highest, blind[0].Gem.localPosition.y);
+            }
+            Assert.That(now, Is.EqualTo(0.5f).Within(Frame * 3f));
+            Assert.That(highest, Is.EqualTo(1.2f).Within(0.05f));
+            CollectionAssert.AreEqual(new[] { true, true, false, false }, blind.Select(view => view.gameObject.activeSelf));
+            Assert.IsTrue(blind.All(view => view.Gem.localPosition == Vector3.zero));
+        }
+
         /// <summary>从尾巴往回收：头、中间、尾各有样子，挨一下最末一节缩回前一节，前一节变成尾。</summary>
         [Test]
         public void A_chain_knows_its_head_and_tail_while_it_shrinks()

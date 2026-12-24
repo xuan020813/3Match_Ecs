@@ -128,6 +128,7 @@ namespace Match3.Tests.EditMode
             else if (piece.Components.TryGet(out Health health)) for (int left = -1; left < health.Max; left++) if (left != 0) Add("health", left);
             data.ApplyModifiedPropertiesWithoutUndo();
             if (piece.Layer != Layer.Main) foreach (var one in view.GetComponent<LookView>().All.Distinct()) AddJoins(one);
+            if (piece.Components.TryGet(out RollUp _)) Configure<RollView>(view, ("seconds", 0.3f));
             if (piece.Components.TryGet(out Chain _)) Configure<ChainView>(view, ("seconds", 0.3f));
             if (piece.Components.TryGet(out Becomes _)) Configure<TurnView>(view, ("seconds", 0.2f));
             if (piece.Components.TryGet(out Producer _)) Configure<EmitView>(view, ("wait", 0.1f), ("spreadSeconds", piece.Id == "painter" ? 0.25f : 0f));
@@ -146,10 +147,11 @@ namespace Match3.Tests.EditMode
         }
 
         /// <summary>本体里加上四边和四个内角，哪几个开着就看得出和旁边怎么连着。</summary>
-        static void AddJoins(PieceLook look)
+        static JoinedPicture AddJoins(PieceLook look)
         {
-            var data = new SerializedObject(look.gameObject.AddComponent<JoinedPicture>());
-            foreach (var field in new[] { "links", "corners" })
+            var joins = look.gameObject.AddComponent<JoinedPicture>();
+            var data = new SerializedObject(joins);
+            foreach (var field in new[] { "links", "corners", "middles" })
             {
                 var list = data.FindProperty(field);
                 list.arraySize = 4;
@@ -161,6 +163,7 @@ namespace Match3.Tests.EditMode
                 }
             }
             data.ApplyModifiedPropertiesWithoutUndo();
+            return joins;
         }
 
         static string JoinsOf(PieceView view) => string.Join("", view.Look.GetComponentsInChildren<Transform>().Where(one => one.name.StartsWith("join ")).Select(one => one.name.Substring(5)));

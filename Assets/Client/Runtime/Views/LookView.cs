@@ -40,7 +40,7 @@ namespace Match3.Client
 
             public bool Suits(Traits traits, int left, bool full, in Joined joined)
                 => (color == Colors.None || color == traits.Color) && (axis == Axes.None || axis == traits.Axis)
-                    && (direction == Directions.None || direction == (traits.Direction != Directions.None ? traits.Direction : joined.Sides)) && (part == 0 || part == joined.Part)
+                    && (direction == Directions.None || direction == (traits.Direction != Directions.None ? traits.Direction : joined.All.Sides)) && (part == 0 || part == joined.Part)
                     && (health == 0 || left <= Mathf.Max(0, health)) && (filled == 0 || (filled == Filled.Full) == full);
 
             /// <summary>两行都合适时，它比 <paramref name="other"/> 说得更具体。</summary>

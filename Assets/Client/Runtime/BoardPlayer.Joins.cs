@@ -17,10 +17,20 @@ namespace Match3.Client
             public List<Entity> Members;   // 从头到尾，没了的就去掉
         }
 
-        readonly Dictionary<int, Line> lines = new Dictionary<int, Line>();                             // 实体 → 它在哪一条里
-        readonly Dictionary<int, (int Cell, int Group)> spots = new Dictionary<int, (int, int)>();      // 要看旁边的那几颗：在哪一格，哪一组
-        readonly Dictionary<int, bool> joining = new Dictionary<int, bool>();                           // 哪种棋子的外观要看旁边
-        readonly HashSet<(int Cell, int Kind, int Group)> spotted = new HashSet<(int, int, int)>();
+        /// <summary>要看旁边的一颗。</summary>
+        struct Spot
+        {
+            public Entity Entity;
+            public int Cell, Group;
+            public Directions Carries;   // 传送往哪边送，不是传送的就是 None
+        }
+
+        readonly Dictionary<int, Line> lines = new Dictionary<int, Line>();       // 实体 → 它在哪一条里
+        readonly Dictionary<int, Spot> spots = new Dictionary<int, Spot>();       // 要看旁边的，和有组号的
+        readonly Dictionary<int, bool> joining = new Dictionary<int, bool>();     // 哪种棋子的外观要看旁边
+        readonly Dictionary<(int Cell, int Kind, int Group), (PieceLook Look, Directions Carries)> spotted = new Dictionary<(int, int, int), (PieceLook, Directions)>();
+        readonly Dictionary<(int Cell, int Group), int> stacks = new Dictionary<(int, int), int>();
+        readonly Dictionary<(int Cell, int Kind, int Group), (int First, int Count, Vector3 Center)> patches = new Dictionary<(int, int, int), (int, int, Vector3)>();
         bool unjoined;
 
         void ShowLines()
@@ -33,16 +43,12 @@ namespace Match3.Client
                 var unit = state.World.Get<Unit>(entity);
                 if (!unit.OnBoard) continue;
                 int group = state.World.TryGet(entity, out PieceGroup number) ? number.Number : 0;
-                if (Joins(unit.Piece)) spots[entity.Id] = (unit.Cell, group);
+                if (group != 0 || Joins(unit.Piece)) spots[entity.Id] = new Spot { Entity = entity, Cell = unit.Cell, Group = group, Carries = state.World.Has<Belt>(entity) ? state.World.Get<PieceDirection>(entity).Value : Directions.None };
                 if (!state.World.TryGet(entity, out Chain chain) || lines.ContainsKey(entity.Id)) continue;
                 var members = ChainOrder.In(state, chain.Kind, group);
                 if (members == null) continue;
                 var line = new Line { Kind = chain.Kind, Members = members };
-                foreach (var member in members)
-                {
-                    lines[member.Id] = line;
-                    spots[member.Id] = (state.World.Get<Unit>(member).Cell, group);
-                }
+                foreach (var member in members) lines[member.Id] = line;
             }
             unjoined = true;
             Join();
@@ -57,8 +63,12 @@ namespace Match3.Client
         /// <summary>来了，或者搬到了 <paramref name="cell"/>。</summary>
         void Settle(Entity entity, int kind, int cell)
         {
-            if (spots.TryGetValue(entity.Id, out var spot)) spots[entity.Id] = (cell, spot.Group);
-            else if (Joins(kind)) spots.Add(entity.Id, (cell, 0));
+            if (spots.TryGetValue(entity.Id, out var spot))
+            {
+                spot.Cell = cell;
+                spots[entity.Id] = spot;
+            }
+            else if (Joins(kind)) spots.Add(entity.Id, new Spot { Entity = entity, Cell = cell });
             else return;
             unjoined = true;
         }
@@ -69,17 +79,28 @@ namespace Match3.Client
             unjoined |= spots.Remove(entity.Id);
         }
 
+        /// <summary>它换了样子，旁边只和一样的连的，要重新看。</summary>
+        void Rejoin(Entity entity) => unjoined |= spots.ContainsKey(entity.Id);
+
         /// <summary>有变动，就把每一颗和旁边的重新连一遍。</summary>
         void Join()
         {
             if (!unjoined) return;
             unjoined = false;
             spotted.Clear();
-            foreach (var one in spots) if (pieces.TryGetValue(one.Key, out var piece)) spotted.Add((one.Value.Cell, kinds[piece], one.Value.Group));
+            stacks.Clear();
+            patches.Clear();
             foreach (var one in spots)
             {
                 if (!pieces.TryGetValue(one.Key, out var piece)) continue;
-                piece.PlayJoined(lines.TryGetValue(one.Key, out var line) ? InLine(line, one.Key) : InPatch(one.Value.Cell, kinds[piece], one.Value.Group));
+                spotted[(one.Value.Cell, kinds[piece], one.Value.Group)] = (piece.Look == null ? null : piece.Look.Shown, one.Value.Carries);
+                stacks.TryGetValue((one.Value.Cell, one.Value.Group), out int stacked);
+                stacks[(one.Value.Cell, one.Value.Group)] = stacked + 1;
+            }
+            foreach (var one in spots)
+            {
+                if (!pieces.TryGetValue(one.Key, out var piece)) continue;
+                piece.PlayJoined(lines.TryGetValue(one.Key, out var line) ? InLine(line, one.Key) : InPatch(one.Value, kinds[piece]));
             }
         }
 
@@ -89,19 +110,63 @@ namespace Match3.Client
             var sides = Directions.None;
             if (at > 0) sides |= Toward(line.Members[at], line.Members[at - 1]);
             if (at < last) sides |= Toward(line.Members[at], line.Members[at + 1]);
-            return new Joined(sides, 0, at == 0 || (at == last && line.Kind == ChainKind.BothEnds) ? ChainPart.Head : at == last ? ChainPart.Tail : ChainPart.Middle);
+            return new Joined(new Links(sides, 0), part: at == 0 || (at == last && line.Kind == ChainKind.BothEnds) ? ChainPart.Head : at == last ? ChainPart.Tail : ChainPart.Middle, count: last + 1);
         }
 
-        Joined InPatch(int cell, int kind, int group)
+        static readonly (Directions Side, int Right, int Down)[] Around = { (Directions.Up, 0, -1), (Directions.Down, 0, 1), (Directions.Left, -1, 0), (Directions.Right, 1, 0) };
+
+        Joined InPatch(in Spot spot, int kind)
         {
-            int x = state.Board.X(cell), y = state.Board.Y(cell), corners = 0;
-            bool Same(int right, int down) => state.Board.Inside(x + right, y + down) && spotted.Contains((state.Board.Cell(x + right, y + down), kind, group));
-            var sides = (Same(0, -1) ? Directions.Up : 0) | (Same(0, 1) ? Directions.Down : 0) | (Same(-1, 0) ? Directions.Left : 0) | (Same(1, 0) ? Directions.Right : 0);
-            if (Same(1, -1)) corners |= 1;
-            if (Same(1, 1)) corners |= 2;
-            if (Same(-1, 1)) corners |= 4;
-            if (Same(-1, -1)) corners |= 8;
-            return new Joined(sides, corners);
+            var key = (spot.Cell, kind, spot.Group);
+            var look = spotted[key].Look;
+            bool Same(in Spot from, int right, int down, bool alike)
+                => Beside(from.Cell, right, down, out int cell) && spotted.TryGetValue((cell, kind, from.Group), out var other) && (!alike || other.Look == look);
+            var here = spot;
+            Links LinksOf(bool alike)
+            {
+                var sides = Directions.None;
+                foreach (var (side, right, down) in Around) if (Same(here, right, down, alike) && Connects(here, kind, side, right, down)) sides |= side;
+                int corners = here.Carries != Directions.None ? 0 : (Same(here, 1, -1, alike) ? 1 : 0) | (Same(here, 1, 1, alike) ? 2 : 0) | (Same(here, -1, 1, alike) ? 4 : 0) | (Same(here, -1, -1, alike) ? 8 : 0);
+                return new Links(sides, corners);
+            }
+
+            var all = LinksOf(false);
+            var part = spot.Carries == Directions.None ? 0 : (all.Sides & ~spot.Carries) == 0 ? ChainPart.Head : (all.Sides & spot.Carries) == 0 ? ChainPart.Tail : ChainPart.Middle;
+            if (!patches.TryGetValue(key, out var patch)) patch = Survey(spot, kind);
+            return new Joined(all, LinksOf(true), part, patch.Count, patch.First == spot.Cell ? patch.Center - PositionOf(spot.Cell) : (Vector3?)null, spot.Group != 0 && stacks[(spot.Cell, spot.Group)] == 1);
+        }
+
+        /// <summary>挨着的都算连着；传送的，要一格送到另一格才算。</summary>
+        bool Connects(in Spot from, int kind, Directions side, int right, int down)
+        {
+            if (from.Carries == Directions.None || from.Carries == side) return true;
+            Beside(from.Cell, right, down, out int cell);
+            return spotted[(cell, kind, from.Group)].Carries == Opposite(side);
+        }
+
+        static Directions Opposite(Directions side) => side == Directions.Up ? Directions.Down : side == Directions.Down ? Directions.Up : side == Directions.Left ? Directions.Right : Directions.Left;
+
+        bool Beside(int cell, int right, int down, out int beside)
+        {
+            int x = state.Board.X(cell) + right, y = state.Board.Y(cell) + down;
+            bool inside = state.Board.Inside(x, y);
+            beside = inside ? state.Board.Cell(x, y) : -1;
+            return inside;
+        }
+
+        /// <summary>从这一格走一遍它所在的那一片：第一格是哪一格，一共几格，正中在哪里。</summary>
+        (int First, int Count, Vector3 Center) Survey(in Spot spot, int kind)
+        {
+            var found = new List<int> { spot.Cell };
+            for (int i = 0; i < found.Count; i++)
+                foreach (var (_, right, down) in Around)
+                    if (Beside(found[i], right, down, out int cell) && !found.Contains(cell) && spotted.ContainsKey((cell, kind, spot.Group))) found.Add(cell);
+            var low = PositionOf(found[0]);
+            var high = low;
+            foreach (int cell in found) (low, high) = (Vector3.Min(low, PositionOf(cell)), Vector3.Max(high, PositionOf(cell)));
+            var patch = (found.Min(), found.Count, (low + high) / 2f);
+            foreach (int cell in found) patches[(cell, kind, spot.Group)] = patch;
+            return patch;
         }
 
         /// <summary>从 <paramref name="from"/> 看，<paramref name="to"/> 在哪一边。</summary>
@@ -130,6 +195,28 @@ namespace Match3.Client
             {
                 Unsettle(entity);
                 chain.PlayFolded(Fx, at + way / 2f);
+                Retire(piece);
+            });
+        }
+
+        /// <summary>整片卷起来的，卷掉一排要多久；不是就是 0。</summary>
+        float RollOf(Entity entity) => LookOf(entity).TryGetComponent(out RollView roll) ? roll.Seconds : 0f;
+
+        /// <summary>最下面一排的这一颗和它上面整列一起往上卷，卷完它就没了，上面的回到原位。</summary>
+        void Roll(Entity entity, PieceView piece, float start)
+        {
+            var spot = spots[entity.Id];
+            for (int cell = spot.Cell; Beside(cell, 0, -1, out cell);)
+            {
+                var above = Entity.None;
+                foreach (var one in spots) if (one.Value.Cell == cell && one.Value.Group == spot.Group && pieces.TryGetValue(one.Key, out var other) && kinds[other] == kinds[piece]) above = one.Value.Entity;
+                if (above.IsNone) break;
+                pieces[above.Id].GetComponent<RollView>().Roll(tweens, start);
+            }
+            piece.GetComponent<RollView>().Roll(tweens, start, () =>
+            {
+                Unsettle(entity);
+                piece.PlayRemove(Fx);
                 Retire(piece);
             });
         }

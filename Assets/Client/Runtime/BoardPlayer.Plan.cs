@@ -262,7 +262,7 @@ namespace Match3.Client
             agenda.Add(at, time => Vanish(e, time));
             last = Mathf.Max(last, at);
             bool died = e.Kind == EventKind.Died;
-            float fold = FoldOf(e.Entity), free = at + (fold > 0f ? fold : died ? LookOf(e.Entity).HoldSeconds : timing.Shrink);
+            float busy = Mathf.Max(FoldOf(e.Entity), RollOf(e.Entity)), free = at + (busy > 0f ? busy : died ? LookOf(e.Entity).HoldSeconds : timing.Shrink);
             if (merges.TryGetValue(e.Entity.Id, out int target))
             {
                 free = at + (died ? timing.Merge : timing.Swap);

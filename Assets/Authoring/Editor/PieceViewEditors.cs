@@ -190,11 +190,11 @@ namespace Match3.Authoring.Editor
         }
     }
 
-    /// <summary>两行：特效，偏多少；哪个朝向，哪种颜色。</summary>
+    /// <summary>三行：特效，偏多少；哪个朝向，哪种颜色；哪边没有连着，整片几格。</summary>
     [CustomPropertyDrawer(typeof(DeathView.Row))]
     sealed class DeathRowDrawer : PropertyDrawer
     {
-        public override float GetPropertyHeight(SerializedProperty property, GUIContent label) => Rows.HeightOf(2);
+        public override float GetPropertyHeight(SerializedProperty property, GUIContent label) => Rows.HeightOf(3);
 
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
@@ -203,6 +203,9 @@ namespace Match3.Authoring.Editor
             var second = rows.Next();
             Rows.Field(Rows.Part(second, 0, 2), "只在朝向", 52f, property.FindPropertyRelative("direction"));
             Rows.Field(Rows.Part(second, 1, 2), "只在颜色", 52f, property.FindPropertyRelative("color"));
+            var third = rows.Next();
+            Rows.Field(Rows.Part(third, 0, 2), "没连着的边", 66f, property.FindPropertyRelative("open"));
+            Rows.Field(Rows.Part(third, 1, 2), "整片几格", 52f, property.FindPropertyRelative("whole"));
         }
     }
 

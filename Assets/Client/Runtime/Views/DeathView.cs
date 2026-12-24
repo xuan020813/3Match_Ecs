@@ -16,13 +16,21 @@ namespace Match3.Client
         {
             [SerializeField] Directions direction;
             [SerializeField] Colors color;
+            [Tooltip("那一边没有连着的才放")]
+            [SerializeField] Directions open;
+            [Tooltip("整片有这么多格时才放，而且整片只放一次，放在正中；−1 是不管几格。0 就是每一颗各放各的")]
+            [SerializeField] int whole;
             [SerializeField] GameObject fx;
             [Tooltip("离自己的正中多远，单位是格")]
             [SerializeField] Vector2 offset;
 
             public GameObject Fx => fx;
-            public Vector3 Offset => offset;
-            public bool Suits(Traits traits) => (direction == Directions.None || direction == traits.Direction) && (color == Colors.None || color == traits.Color);
+            /// <summary>放在离自己多远，不合适就是 null。</summary>
+            internal Vector3? PlaceFor(Traits traits, in Joined joined)
+            {
+                if ((direction != Directions.None && direction != traits.Direction) || (color != Colors.None && color != traits.Color) || (open & joined.Sides) != 0) return null;
+                return whole == 0 ? (Vector3)offset : joined.Center != null && (whole < 0 || whole == joined.Count) ? joined.Center + (Vector3)offset : null;
+            }
         }
 
         [SerializeField, Label("死亡特效"), CanBeEmpty] GameObject fx;
@@ -39,9 +47,11 @@ namespace Match3.Client
         Traits traits;
         Colors wanted;   // 自己没有颜色，要收集的有颜色，就跟着它
         bool acted;      // 死前那一段演过了
+        Joined joined;
 
-        public override void OnShow(PieceDef piece, Traits newTraits, int health) => (traits, wanted, acted) = (newTraits, Colors.None, false);
+        public override void OnShow(PieceDef piece, Traits newTraits, int health) => (traits, wanted, acted, joined) = (newTraits, Colors.None, false, default);
         public override void OnRecolored(Traits newTraits) => traits = newTraits;
+        public override void OnJoined(Joined newJoined) => joined = newJoined;
         public override void OnGoal(IReadOnlyList<Collect> collects, IReadOnlyList<int> left, GoalPlace? place) => wanted = collects.Count > 0 ? collects[0].Color : Colors.None;
 
         public override float SecondsBeforeDying(FxPool pool) => before;
@@ -59,19 +69,21 @@ namespace Match3.Client
         {
             var now = traits.Color == Colors.None ? new Traits(wanted, traits.Axis, traits.Direction) : traits;
             var shown = fxByColor[now.Color] != null ? fxByColor[now.Color] : fx;
-            if (shown != null)
-            {
-                var instance = pool.Play(shown, speed, transform.localPosition);
-                if (drawn != Directions.None && now.Direction != Directions.None) instance.transform.localRotation = Quaternion.Euler(0f, 0f, AngleOf(now.Direction) - AngleOf(drawn)) * shown.transform.localRotation;
-            }
+            if (shown != null) Turned(pool.Play(shown, speed, transform.localPosition), shown, now);
             bool played = shown != null;
             foreach (var row in more)
             {
-                if (row.Fx == null || !row.Suits(now)) continue;
-                pool.Play(row.Fx, speed, transform.localPosition + row.Offset);
+                if (row.Fx == null || !(row.PlaceFor(now, joined) is Vector3 place)) continue;
+                Turned(pool.Play(row.Fx, speed, transform.localPosition + place), row.Fx, now);
                 played = true;
             }
             return played;
+        }
+
+        /// <summary>跟着朝向转。写明了只在哪个朝向放的，也一样转。</summary>
+        void Turned(GameObject instance, GameObject prefab, Traits now)
+        {
+            if (drawn != Directions.None && now.Direction != Directions.None) instance.transform.localRotation = Quaternion.Euler(0f, 0f, AngleOf(now.Direction) - AngleOf(drawn)) * prefab.transform.localRotation;
         }
 
         static float AngleOf(Directions direction) => direction == Directions.Up ? 90f : direction == Directions.Left ? 180f : direction == Directions.Down ? 270f : 0f;
