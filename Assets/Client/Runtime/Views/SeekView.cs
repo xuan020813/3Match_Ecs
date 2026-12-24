@@ -12,7 +12,11 @@ namespace Match3.Client
     public sealed class SeekView : PieceViewPart
     {
         [SerializeField, Label("飞行的样子")] GameObject flyer;
+        [Tooltip("横竖不一样的才配。没配的用上面那个")]
+        [SerializeField, Label("按方向"), CanBeEmpty] ByAxis<GameObject> flyerByAxis;
         [SerializeField, Label("落地特效")] GameObject hit;
+        [Tooltip("横竖不一样的才配。没配的用上面那个")]
+        [SerializeField, Label("按方向"), CanBeEmpty] ByAxis<GameObject> hitByAxis;
         [SerializeField, Label("落地特效速度"), Min(0.01f)] float hitSpeed = 1f;
 
         [Tooltip("爆炸都打完以后，隔多少秒起飞")]
@@ -41,6 +45,9 @@ namespace Match3.Client
         [Tooltip("横着每飞一格，往前歪多少度")]
         [SerializeField, Label("每格歪几度")] float tilt = 2f;
         [SerializeField, Label("最少歪几度"), Min(0f)] float leastTilt = 10f;
+
+        public override string[] UnusedBy(PieceDef piece)
+            => piece.Components.TryGet(out PieceAxis _) ? base.UnusedBy(piece) : new[] { nameof(flyerByAxis), nameof(hitByAxis) };
 
         public float Delay => delay;
         public float Interval => interval;
@@ -74,18 +81,18 @@ namespace Match3.Client
             return new Flight(this, fx.Play(FlyerOf(axis), 1f, from, seconds), from, CornerOf(from, to, toLeft), to, toLeft, turn, seconds);
         }
 
-        GameObject FlyerOf(Axes axis) => AxisView.Pick(this, axis, view => view.Flyers, flyer);
+        GameObject FlyerOf(Axes axis) => flyerByAxis.Or(axis, flyer);
 
         internal void PlayHit(FxPool fx, Axes axis, Vector3 at)
         {
-            var shown = AxisView.Pick(this, axis, view => view.Hits, hit);
+            var shown = hitByAxis.Or(axis, hit);
             if (shown != null) fx.Play(shown, hitSpeed, at);
         }
 
         public override void PrepareFx(FxPool pool, int each)
         {
-            foreach (var one in AxisView.Choices(this, view => view.Flyers, flyer)) pool.Prepare(one, 1f, each);
-            foreach (var one in AxisView.Choices(this, view => view.Hits, hit)) pool.Prepare(one, hitSpeed, each);
+            foreach (var one in flyerByAxis.With(flyer)) pool.Prepare(one, 1f, each);
+            foreach (var one in hitByAxis.With(hit)) pool.Prepare(one, hitSpeed, each);
         }
     }
 }

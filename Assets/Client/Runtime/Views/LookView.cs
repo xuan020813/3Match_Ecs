@@ -1,0 +1,107 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Match3.Ecs;
+using Match3.Game;
+using UnityEngine;
+
+namespace Match3.Client
+{
+    /// <summary>
+    /// 这种棋子长什么样：一张表，左边是什么时候，右边用哪个外观预制体。每个棋子都有。
+    /// <para>几行都合适时用条件最多的那一行；一行都不合适就用「默认」；连「默认」也空着，就显示边框和名字。</para>
+    /// </summary>
+    [DisallowMultipleComponent, Label("外观")]
+    public sealed class LookView : PieceViewPart
+    {
+        /// <summary>什么时候用哪个外观。没有写的条件不看。</summary>
+        [Serializable]
+        sealed class Row
+        {
+            [SerializeField] Colors color;
+            [SerializeField] Axes axis;
+            [Tooltip("还剩这么多血，或者更少")]
+            [SerializeField, Min(0)] int health;
+            [SerializeField] PieceLook look;
+
+            public PieceLook Look => look;
+            int Conditions => (color != Colors.None ? 1 : 0) + (axis != Axes.None ? 1 : 0) + (health > 0 ? 1 : 0);
+
+            public bool Suits(Traits traits, int left)
+                => (color == Colors.None || color == traits.Color) && (axis == Axes.None || axis == traits.Axis) && (health <= 0 || (left > 0 && left <= health));
+
+            /// <summary>两行都合适时，它比 <paramref name="other"/> 说得更具体。</summary>
+            public bool Beats(Row other)
+                => Conditions != other.Conditions ? Conditions > other.Conditions : health > 0 && other.health > 0 && health < other.health;
+        }
+
+        [SerializeField, Label("默认")] PieceLook common;
+        [SerializeField] List<Row> rows = new List<Row>();
+#if UNITY_EDITOR
+        // 只有关卡编辑器会画没定颜色的，所以游戏里没有这一格。预制体和图也别打进包：放在名叫 Editor 的文件夹里。
+        [SerializeField, Label("随机颜色"), CanBeEmpty] PieceLook random;
+#endif
+
+        readonly Dictionary<PieceLook, PieceLook> made = new Dictionary<PieceLook, PieceLook>();   // 预制体 → 用到时才创建的那一个，以后留着
+        PieceLook now;
+        Traits traits;
+
+        /// <summary>现在用的是哪个外观预制体，没有就是 null。</summary>
+        public PieceLook Shown { get; private set; }
+
+        public override void OnShow(PieceDef piece, Traits newTraits, int health)
+        {
+            traits = newTraits;
+            Use(Pick(health));
+            if (now != null) now.Rest();
+        }
+
+        public override void OnHurt(int left)
+        {
+            var next = Pick(left);
+            if (next == Shown) return;
+            Use(next);
+            if (now != null) now.Rest();
+        }
+
+        public override void OnMade() { if (now != null) now.Made(); }
+        public override void OnLand() { if (now != null) now.Land(); }
+
+        internal void Perform(AnimationClip clip) { if (now != null) now.Perform(clip); }
+        internal void Highlight(bool on) { if (now != null) now.Highlight(on); }
+
+        PieceLook Pick(int health)
+        {
+            Row best = null;
+            foreach (var row in rows)
+                if (row.Look != null && row.Suits(traits, health) && (best == null || row.Beats(best))) best = row;
+            return best != null ? best.Look : common;
+        }
+
+        void Use(PieceLook look)
+        {
+            if (now != null && look != Shown) now.gameObject.SetActive(false);
+            Shown = look;
+            now = null;
+            if (look == null) return;
+            if (!made.TryGetValue(look, out now)) made.Add(look, now = Instantiate(look, View.Gem, false));
+            now.gameObject.SetActive(true);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>用到的全部外观预制体，空着的不算。同一个可能有几次。</summary>
+        public IEnumerable<PieceLook> All => rows.Select(row => row.Look).Prepend(common).Append(random).Where(look => look != null);
+
+        /// <summary>颜色还没定时用的外观，没有配就是 null。</summary>
+        public PieceLook Random => random;
+
+        /// <summary>上场以后，换成颜色还没定的样子，直到下次上场。没有配就不换。</summary>
+        public void ShowRandom()
+        {
+            if (random == null) return;
+            Use(random);
+            now.Rest();
+        }
+#endif
+    }
+}

@@ -1,78 +1,5 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1001 &5677543757817280519
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 3878772533298591827}
-    m_Modifications:
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5938465950761639480, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-      propertyPath: m_Name
-      value: Body
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects: []
-    m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
---- !u!114 &6776870979939844645 stripped
-MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 1208908326224050722, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-  m_PrefabInstance: {fileID: 5677543757817280519}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
---- !u!4 &7585436228787863008 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 2850301341889725927, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-  m_PrefabInstance: {fileID: 5677543757817280519}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &6778344798011495229
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -81,6 +8,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: common
+      value: 
+      objectReference: {fileID: 5907830300697774386, guid: 4a00a60847d747f478d964d2c38182f1, type: 3}
     - target: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Name
       value: rocket-rocket
@@ -127,32 +58,21 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: 7765806370453613422, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7585436228787863008}
+    m_AddedGameObjects: []
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 4353895759579086721}
-    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 7285271549527917260}
-    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
-      insertIndex: -1
       addedObject: {fileID: 5958596115470718998}
+    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: -1843189866170269630}
   m_SourcePrefab: {fileID: 100100000, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
---- !u!4 &3878772533298591827 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 7765806370453613422, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
-  m_PrefabInstance: {fileID: 6778344798011495229}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &7140890781917631725 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
   m_PrefabInstance: {fileID: 6778344798011495229}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &4353895759579086721
+--- !u!114 &5958596115470718998
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -161,14 +81,19 @@ MonoBehaviour:
   m_GameObject: {fileID: 7140890781917631725}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 73e5c7d2ad186d34f8e8be19b7af194c, type: 3}
+  m_Script: {fileID: 11500000, guid: 8e7784c8516c588458815b3f0ec38642, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Match3.Client::Match3.Client.BodyView
-  player: {fileID: 6776870979939844645}
-  rest: {fileID: 7400000, guid: f1dbd995d5f83fb45a2d1c015ca56f48, type: 2}
-  made: {fileID: 0}
-  land: {fileID: 0}
---- !u!114 &7285271549527917260
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ExplosionView
+  fx: {fileID: 4519842942383522341, guid: 31c88a8075ddf8740b8994408c57cab5, type: 3}
+  fxByAxis:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
+  speed: 1
+  windUp: {fileID: 0}
+  windUpSpeed: 1
+  interval: 0.5
+  between: {fileID: 0}
+--- !u!114 &-1843189866170269630
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -184,19 +109,3 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
---- !u!114 &5958596115470718998
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7140890781917631725}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8e7784c8516c588458815b3f0ec38642, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Match3.Client::Match3.Client.ExplosionView
-  fx: {fileID: 4519842942383522341, guid: 31c88a8075ddf8740b8994408c57cab5, type: 3}
-  speed: 1
-  windUp: {fileID: 0}
-  windUpSpeed: 1

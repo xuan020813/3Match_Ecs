@@ -210,7 +210,7 @@ namespace Match3.Authoring.Editor
             if (target == null) return;
             var looks = stage.LooksOf(target);
             if (looks.Count < 2) return;
-            int at = looks.IndexOf(Traits.Of(sandbox.State.World, sandbox.State.Board.Top(cell)));
+            int at = looks.IndexOf(Traits.Of(sandbox.State.World, sandbox.State.Board.TopOrGround(cell)));
             var next = PreviewMove.Change(cell, looks[(at + step + looks.Count) % looks.Count]);
             KeepGesture();
             if (done.Count > 0 && done[done.Count - 1].Kind == PreviewMove.Kinds.Change && done[done.Count - 1].Cell == cell) done.RemoveAt(done.Count - 1);
@@ -377,7 +377,8 @@ namespace Match3.Authoring.Editor
             var data = new SerializedObject(prefab);
             var seconds = data.FindProperty("holdSeconds");
             var timeline = stage.Timeline;
-            if (timeline.DiedAt >= 0f)
+            if (!stage.FocusHolds) GUI.Label(new Rect(bars.x, row.y, bars.width, row.height), "地面层不占位置，用不着", EditorStyles.centeredGreyMiniLabel);
+            else if (timeline.DiedAt >= 0f)
             {
                 var bar = BarOf(row, bars.x, bars.width, timeline.DiedAt, timeline.HoldSeconds);
                 EditorGUI.DrawRect(bar, HoldColor);

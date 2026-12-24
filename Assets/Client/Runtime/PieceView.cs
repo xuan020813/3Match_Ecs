@@ -10,13 +10,17 @@ namespace Match3.Client
     /// <summary>
     /// 挂在棋子预制体的根上。自己不管长什么样，只把棋盘播到的时刻转给同一个物体上的 <see cref="PieceViewPart"/>，
     /// 并保证同一时间只播一个动画。
-    /// <para>位置由棋盘移动，动画片段只动子物体 <c>Gem</c>（主图）的形状。</para>
+    /// <para>固定三层：根由棋盘移动，停在自己占的那块地方的正中；子物体 <c>Gem</c> 由交换、下落这些动画动；再里面是 <see cref="LookView"/> 选出来的外观。</para>
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PieceView : MonoBehaviour
     {
-        [SerializeField, Label("主图")] SpriteRenderer main;
-        [SerializeField, Label("描边")] SpriteRenderer outline;
+        /// <summary>被彩球射中时亮出的描边在这一层的最上面。</summary>
+        const string TopLayer = "SuperGem";
+        /// <summary>地面层画在格子上面、棋子下面，覆盖层画在棋子上面。</summary>
+        const string GroundLayer = "Tile", CoverLayer = "Chain";
+
+        [SerializeField, Label("动画动的那一层")] Transform gem;
         [SerializeField, Label("动画播放器")] Animation anim;
 
         [Tooltip("死亡以后，上面的棋子隔多久才能掉过这一格。和特效多长无关")]
@@ -30,16 +34,16 @@ namespace Match3.Client
 
         PieceViewPart[] parts, acting;   // 全部的；这种棋子用得上的
         PieceDef shown;
-        Sprite common, commonOutline;
-        SortingGroup raised;
+        LookView look;
+        SortingGroup group;              // 整个并成一组来排画的先后；棋子层平常用不着，各种图和特效各有各的先后
         readonly Dictionary<(AnimationClip, float), string> guests = new Dictionary<(AnimationClip, float), string>();   // 别的棋子让它播的，登记以后叫什么
 
-        public SpriteRenderer Main => main;
-        public SpriteRenderer Outline => outline;
+        public Transform Gem => gem;
+        public LookView Look => look;
         /// <summary>死亡以后还占着这一格多少秒。</summary>
         public float HoldSeconds => holdSeconds;
-        /// <summary>有东西可看：有图，或者有会动的本体。上场以后才准，图可能是上场时才换上的。</summary>
-        public bool HasLook => main.sprite != null || acting.Any(part => part.GivesLook);
+        /// <summary>有东西可看。上场以后才准，不同的颜色、方向、血量用的外观不一样。</summary>
+        public bool HasLook => look != null && look.Shown != null;
 
         void Awake() => Prepare();
 
@@ -47,25 +51,25 @@ namespace Match3.Client
         public void Prepare()
         {
             if (parts != null) return;
-            common = main.sprite;
-            if (outline != null) commonOutline = outline.sprite;
+            look = GetComponent<LookView>();
             acting = parts = GetComponents<PieceViewPart>().OrderBy(part => part is FallbackView).ToArray();   // 占位的放最后，别的都摆好了才知道要不要它
             foreach (var part in parts) part.Attach(this);
         }
 
-        /// <summary>成为这种棋子、这一颗的颜色和方向的样子，回到没有动画的状态。</summary>
-        public void Show(PieceDef piece, Traits traits)
+        /// <summary>成为这种棋子、这一颗的颜色、方向和血量的样子，回到没有动画的状态。</summary>
+        /// <param name="health">还有几点血，没有血量的是 0。</param>
+        public void Show(PieceDef piece, Traits traits, int health = 0)
         {
             if (shown != piece)
             {
                 shown = piece;
                 acting = parts.Where(part => part.Serves(piece)).ToArray();
             }
-            if (raised != null) raised.enabled = false;
+            if (piece.Layer != Layer.Main) Draw(piece.Layer == Layer.Ground ? GroundLayer : CoverLayer, 0);
+            else if (group != null) group.enabled = false;
             Rest();
-            main.sprite = common;
-            if (outline != null) outline.sprite = commonOutline;
-            foreach (var part in acting) part.OnShow(piece, traits);
+            gem.gameObject.SetActive(true);   // 上次死亡之前可能藏起来过
+            foreach (var part in acting) part.OnShow(piece, traits, health);
         }
 
         public void PlayMade() { foreach (var part in acting) part.OnMade(); }
@@ -74,6 +78,8 @@ namespace Match3.Client
         public void PlayBlocked(Vector3 direction) { foreach (var part in acting) part.OnBlocked(direction); }
         public void PlayDrop() { foreach (var part in acting) part.OnDrop(); }
         public void PlayLand() { foreach (var part in acting) part.OnLand(); }
+        /// <param name="left">还剩几点血，不会是 0。</param>
+        public void PlayHurt(int left) { foreach (var part in acting) part.OnHurt(left); }
 
         /// <summary>死亡之前要先演多久，没有要演的就是 0。还没有上场的，问它的预制体。</summary>
         public float SecondsBeforeDying(FxPool fx, PieceDef piece)
@@ -105,27 +111,22 @@ namespace Match3.Client
             var key = (clip.Clip, clip.Speed);
             if (!guests.TryGetValue(key, out string name)) guests.Add(key, name = AddClip(clip.Clip, clip.Speed));
             Play(name);
-            if (outline != null) outline.gameObject.SetActive(true);
+            if (look != null) look.Highlight(true);
         }
 
         /// <summary>不再亮着，回到没有动画的状态。</summary>
         internal void Calm() => Rest();
 
-        /// <summary>换掉「公用」里的图。空着的不换。</summary>
-        internal void Dress(Sprite newMain, Sprite newOutline)
-        {
-            if (newMain != null) main.sprite = newMain;
-            if (newOutline != null && outline != null) outline.sprite = newOutline;
-        }
+        /// <summary>整个盖到别的棋子上面，直到下一次上场。</summary>
+        internal void Raise() => Draw(TopLayer, short.MaxValue);
 
-        /// <summary>整个盖到别的棋子上面，直到下一次上场。各种棋子的图和特效各有各的先后，要并成一组才能一起提上来；描边本来就在最上面，照它的来。</summary>
-        internal void Raise()
+        /// <summary>整个并成一组，画在这一层。</summary>
+        void Draw(string sortingLayer, int order)
         {
-            if (raised == null) raised = gameObject.AddComponent<SortingGroup>();
-            var top = outline != null ? outline : main;
-            raised.sortingLayerID = top.sortingLayerID;
-            raised.sortingOrder = top.sortingOrder;
-            raised.enabled = true;
+            if (group == null && !TryGetComponent(out group)) group = gameObject.AddComponent<SortingGroup>();
+            group.sortingLayerName = sortingLayer;
+            group.sortingOrder = order;
+            group.enabled = true;
         }
 
         /// <summary>登记一个动画，返回播放时用的名字；没有动画就是 null。</summary>
@@ -147,12 +148,12 @@ namespace Match3.Client
 
         void Rest()
         {
-            if (outline != null) outline.gameObject.SetActive(false);
+            if (look != null) look.Highlight(false);
             if (anim == null) return;
             anim.Stop();
-            main.transform.localPosition = Vector3.zero;
-            main.transform.localRotation = Quaternion.identity;
-            main.transform.localScale = Vector3.one;
+            gem.localPosition = Vector3.zero;
+            gem.localRotation = Quaternion.identity;
+            gem.localScale = Vector3.one;
         }
     }
 }

@@ -8,6 +8,26 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.size
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].axis
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].look
+      value: 
+      objectReference: {fileID: 5585451230508670876, guid: f4e0869cafbad8241ad20f4d4bd32b16, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[1].axis
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[1].look
+      value: 
+      objectReference: {fileID: 8673320911580522969, guid: 0afee877174edcd44aafd1ed78ae30b4, type: 3}
     - target: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Name
       value: rocket
@@ -58,20 +78,17 @@ PrefabInstance:
     m_AddedComponents:
     - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 6821527693622750153}
+      addedObject: {fileID: 6572036607423108971}
     - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 1352759310595108784}
-    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: -4927854384739639410}
+      addedObject: {fileID: -4678459736534754236}
   m_SourcePrefab: {fileID: 100100000, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
 --- !u!1 &7871181275946729102 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
   m_PrefabInstance: {fileID: 5779247872362608990}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &6821527693622750153
+--- !u!114 &6572036607423108971
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -87,7 +104,7 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
---- !u!114 &1352759310595108784
+--- !u!114 &-4678459736534754236
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -100,45 +117,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.ExplosionView
   fx: {fileID: 0}
+  fxByAxis:
+    horizontal: {fileID: 9100691364209642680, guid: 939bf21428617d649830d40c9bcda851, type: 3}
+    vertical: {fileID: 1458425773754908959, guid: 456a4831be325134e84792d8c73bd770, type: 3}
   speed: 1
   windUp: {fileID: 0}
   windUpSpeed: 1
---- !u!114 &-4927854384739639410
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 7871181275946729102}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 98185d0cda3ce6d4eacb86238bc83e38, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Match3.Client::Match3.Client.AxisView
-  sprites:
-    horizontal: {fileID: 0}
-    vertical: {fileID: 0}
-  outlines:
-    horizontal: {fileID: 21300000, guid: 467afe49467059948a4be0b2b7e82a10, type: 3}
-    vertical: {fileID: 21300000, guid: 1d2e4ecc57ddac64fb27a0e8f6edbef6, type: 3}
-  bodies:
-    horizontal: {fileID: 5938465950761639480, guid: 2d81c02b5490d5b409432bf26b3908d6, type: 3}
-    vertical: {fileID: 4935972311732539045, guid: 2822d7d1cc11f7046a3bea2b196d6012, type: 3}
-  rests:
-    horizontal: {fileID: 7400000, guid: f1dbd995d5f83fb45a2d1c015ca56f48, type: 2}
-    vertical: {fileID: 7400000, guid: c0bdec39e0ce8e94d8241b70069943d7, type: 2}
-  mades:
-    horizontal: {fileID: 7400000, guid: 67d4eca5848e78c49ae78f5d0731d1a4, type: 2}
-    vertical: {fileID: 7400000, guid: ce2c595ebab42954084928faf1946d12, type: 2}
-  lands:
-    horizontal: {fileID: 0}
-    vertical: {fileID: 0}
-  blasts:
-    horizontal: {fileID: 9100691364209642680, guid: 939bf21428617d649830d40c9bcda851, type: 3}
-    vertical: {fileID: 1458425773754908959, guid: 456a4831be325134e84792d8c73bd770, type: 3}
-  flyers:
-    horizontal: {fileID: 0}
-    vertical: {fileID: 0}
-  hits:
-    horizontal: {fileID: 0}
-    vertical: {fileID: 0}
+  interval: 0.5
+  between: {fileID: 0}

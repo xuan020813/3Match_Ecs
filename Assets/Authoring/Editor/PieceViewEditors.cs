@@ -22,8 +22,6 @@ namespace Match3.Authoring.Editor
             {
                 if (property.name == "m_Script" || System.Array.IndexOf(hidden, property.name) >= 0) continue;
                 var field = data.targetObject.GetType().GetField(property.name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
-                var with = field?.GetCustomAttribute<OnlyWithAttribute>();
-                if (with != null && !((Component)data.targetObject).TryGetComponent(with.Part, out _)) continue;
                 var label = new GUIContent(field?.GetCustomAttribute<LabelAttribute>()?.Name ?? property.displayName, property.tooltip);
                 if (property.propertyType != SerializedPropertyType.ObjectReference) { EditorGUILayout.PropertyField(property, label, true); continue; }
                 var rect = EditorGUILayout.GetControlRect(true, EditorGUI.GetPropertyHeight(property, label));
@@ -57,12 +55,23 @@ namespace Match3.Authoring.Editor
 
         static string HintFor(string type) => type.Contains("Sprite") ? "拖图到这里" : type.Contains("AnimationClip") ? "拖动画到这里" : "拖特效到这里";
 
-        /// <summary>不是哪个参数，由调用的人来存。返回现在选的。</summary>
-        public static GameObject Prefab(GUIContent label, GameObject value, string more = "")
+        /// <summary>
+        /// 放外观的格子：除了预制体，图也能拖进来。返回现在选的，图还是图，由调用的人去做成外观。
+        /// </summary>
+        public static Object Look(Rect rect, GameObject value)
         {
-            var rect = EditorGUILayout.GetControlRect();
-            var chosen = (GameObject)EditorGUI.ObjectField(rect, label, value, typeof(GameObject), false);
-            if (value == null) DrawHint(rect, label, HintFor(nameof(GameObject)), more);
+            var dragged = DragAndDrop.objectReferences.Length == 1 ? DragAndDrop.objectReferences[0] : null;
+            var now = Event.current;
+            if ((now.type == EventType.DragUpdated || now.type == EventType.DragPerform) && (dragged is Sprite || dragged is Texture2D) && rect.Contains(now.mousePosition))
+            {
+                DragAndDrop.visualMode = DragAndDropVisualMode.Copy;
+                bool dropped = now.type == EventType.DragPerform;
+                if (dropped) DragAndDrop.AcceptDrag();
+                now.Use();
+                return dropped ? dragged : value;
+            }
+            var chosen = EditorGUI.ObjectField(rect, value, typeof(GameObject), false);
+            if (value == null) DrawHint(rect, GUIContent.none, "拖图或特效到这里", "");
             return chosen;
         }
 
@@ -78,24 +87,11 @@ namespace Match3.Authoring.Editor
         }
     }
 
-    /// <summary>多一栏「主图」，它其实存在子物体上。</summary>
     [CustomEditor(typeof(PieceView))]
-    public sealed class PieceViewEditor : PieceViewPartEditor
-    {
-        public override void OnInspectorGUI()
-        {
-            var view = (PieceView)target;
-            if (view.Main != null) DrawSprite(view.Main, "主图", "");
-            base.OnInspectorGUI();
-        }
+    public sealed class PieceViewEditor : PieceViewPartEditor { }
 
-        internal static void DrawSprite(SpriteRenderer renderer, string name, string more)
-        {
-            var data = new SerializedObject(renderer);
-            Slot.Field(EditorGUILayout.GetControlRect(), new GUIContent(name), data.FindProperty("m_Sprite"), more);
-            data.ApplyModifiedProperties();
-        }
-    }
+    [CustomEditor(typeof(PieceLook))]
+    public sealed class PieceLookEditor : PieceViewPartEditor { }
 
     /// <summary>名字下面，每种颜色一格，一行两格。</summary>
     [CustomPropertyDrawer(typeof(ByColor<>))]

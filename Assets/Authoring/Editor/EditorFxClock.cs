@@ -10,6 +10,7 @@ namespace Match3.Authoring.Editor
     {
         sealed class Item
         {
+            public int Looks;   // 用过几个外观，用到时才创建
             public FxClipPlayer[] Clips;
             public ParticleSystem[] Particles;
             public FxSortingOrder[] Orders;
@@ -34,7 +35,7 @@ namespace Match3.Authoring.Editor
                 var instance = active[at];
                 bool isPiece = at >= effects.Count;
                 if (!known.TryGetValue(instance, out var item)
-                    || isPiece && item.Clips.Length != instance.GetComponentsInChildren<FxClipPlayer>(true).Length)   // 有的本体用到时才创建
+                    || isPiece && item.Looks != instance.GetComponentsInChildren<PieceLook>(true).Length)
                     known[instance] = item = Prepare(instance);
                 bool started = running.Add(instance);
                 if (started) Rewind(item);
@@ -67,6 +68,7 @@ namespace Match3.Authoring.Editor
         {
             var item = new Item
             {
+                Looks = instance.GetComponentsInChildren<PieceLook>(true).Length,
                 Clips = instance.GetComponentsInChildren<FxClipPlayer>(true),
                 Particles = instance.GetComponentsInChildren<ParticleSystem>(true),
                 Orders = instance.GetComponentsInChildren<FxSortingOrder>(true),

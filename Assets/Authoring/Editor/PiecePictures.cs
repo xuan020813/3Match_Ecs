@@ -59,9 +59,9 @@ namespace Match3.Authoring.Editor
 
         public void Dispose() => Refresh(Array.Empty<PieceAsset>());
 
-        /// <summary>数据和预制体一共改过几次。</summary>
+        /// <summary>数据、预制体和外观一共改过几次。</summary>
         public static int VersionOf(PieceAsset piece)
-            => EditorUtility.GetDirtyCount(piece) + (piece.Prefab == null ? 0
-                : EditorUtility.GetDirtyCount(piece.Prefab) + piece.Prefab.GetComponentsInChildren<Component>(true).Where(component => component != null).Sum(EditorUtility.GetDirtyCount));
+            => EditorUtility.GetDirtyCount(piece) + PiecePrefab.FilesOf(piece.Prefab).Sum(file =>
+                EditorUtility.GetDirtyCount(file) + file.GetComponentsInChildren<Component>(true).Where(component => component != null).Sum(EditorUtility.GetDirtyCount));
     }
 }

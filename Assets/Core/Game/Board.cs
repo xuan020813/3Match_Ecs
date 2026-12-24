@@ -8,10 +8,10 @@ namespace Match3.Game
     /// </summary>
     public sealed class Board
     {
-        public const int LayerCount = 2;
+        public const int LayerCount = 3;
 
         readonly bool[] exists;
-        readonly Entity[] units;   // 层 × 格数 + 格
+        readonly Entity[] units;   // 第几层 × 格数 + 格，最下面的地面层是第 0 层
 
         internal Board(LevelDef level)
         {
@@ -32,18 +32,23 @@ namespace Match3.Game
         public bool Inside(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
         public bool Exists(int cell) => cell >= 0 && cell < CellCount && exists[cell];
 
-        public Entity At(Layer layer, int cell) => units[(int)layer * CellCount + cell];
+        public Entity At(Layer layer, int cell) => units[StartOf(layer) + cell];
 
-        /// <summary>这一格最上层的棋子。挨打、交换、点击都只看它。</summary>
+        /// <summary>这一格最上层的棋子，不算地面。没有就是空格：能放、能落进来、能补充。挨打、交换、点击都看它。</summary>
         public Entity Top(int cell)
         {
-            for (int layer = LayerCount - 1; layer >= 0; layer--)
-            {
-                var entity = units[layer * CellCount + cell];
-                if (!entity.IsNone) return entity;
-            }
-            return Entity.None;
+            var cover = At(Layer.Cover, cell);
+            return cover.IsNone ? At(Layer.Main, cell) : cover;
         }
+
+        /// <summary>这一格看得见的最上面那个，上面空着就是地面。</summary>
+        public Entity TopOrGround(int cell)
+        {
+            var top = Top(cell);
+            return top.IsNone ? At(Layer.Ground, cell) : top;
+        }
+
+        int StartOf(Layer layer) => (layer - Layer.Ground) * CellCount;
 
         /// <summary>两格上下左右紧挨着。</summary>
         public bool Adjacent(int a, int b)
@@ -82,15 +87,16 @@ namespace Match3.Game
 
         void Fill(in Unit unit, Entity entity)
         {
-            int start = (int)unit.Layer * CellCount + unit.Cell;
+            int start = StartOf(unit.Layer) + unit.Cell;
             for (int y = 0; y < unit.Height; y++)
                 for (int x = 0; x < unit.Width; x++)
                     units[start + y * Width + x] = entity;
         }
 
+        /// <summary>不加地面：每个棋子在哪一层哪一格，<see cref="Unit"/> 里已经有了。这样没有地面的关卡，校验码和加这一层以前一样。</summary>
         internal void AddTo(ref Checksum checksum)
         {
-            for (int i = 0; i < units.Length; i++) checksum.Add(units[i].Id);
+            for (int i = StartOf(Layer.Main); i < units.Length; i++) checksum.Add(units[i].Id);
         }
     }
 }

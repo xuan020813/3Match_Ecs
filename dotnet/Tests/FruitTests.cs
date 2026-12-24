@@ -107,7 +107,7 @@ namespace Match3.Tests
         {
             var state = runner.NewGame(TestBoard.Config(new[] { letter + ".", ".." }), 1);
             state.Attacks.Enqueue(new Attack(default, DamageKinds.Explosion, 1, 0), new[] { 0, 1, 2, 3 });
-            new AttackSystem(new Lifecycle(new Reactions(GameSystems.Reactions))).Run(state);
+            new AttackSystem().Run(state);
             Assert.Equal(left, TestBoard.HealthAt(state, 1, 1));
         }
 

@@ -61,7 +61,7 @@ namespace Match3.LevelEditor
                 var view = Object.Instantiate(views[files.IndexOf(piece)], camera.transform.parent);
                 view.Prepare();
                 BoardStage.Dress(view, files, piece, settings);
-                view.transform.position = Stage - new Vector3((piece.Width - 1) / 2f, (1 - piece.Height) / 2f, 0f);   // 它自己的位置是左上角那一格
+                view.transform.position = Stage;
                 camera.orthographicSize = Mathf.Max(piece.Width, piece.Height) / 2f;
                 camera.targetTexture = into;
                 camera.enabled = true;

@@ -103,26 +103,66 @@ namespace Match3.Tests.EditMode
             CollectionAssert.AreEqual(new[] { heir }, PiecePrefab.WhoElseNeeds(piece, view));
         }
 
+        /// <summary>不管给的是图还是特效，做出来都是一样的结构。</summary>
         [Test]
-        public void The_body_is_put_in_swapped_and_taken_out()
+        public void A_picture_or_an_effect_is_made_into_a_look()
         {
-            var piece = PieceLibrary.Create(Id, "测试用");
+            PieceLibrary.Create(Id, "测试用");
+            Sprite red = Load<Sprite>(Pieces + "fruit/Sprites/dot_red.png"), blue = Load<Sprite>(Pieces + "fruit/Sprites/dot_blue.png");
             GameObject bomb = Load(Pieces + "bomb/Fx/FX_Bangalore_Main.prefab"), drone = Load(Pieces + "drone/Fx/FX_UAV_Main.prefab");
-            Assert.IsNull(PiecePrefab.ProblemWithBody(bomb));
-            Assert.IsNotNull(PiecePrefab.ProblemWithBody(PrefabOf("bomb")), "棋子不能当本体");
+            Assert.IsNotNull(LookPrefab.ProblemWith(PrefabOf("bomb")), "棋子不能当外观");
+            Assert.IsNotNull(LookPrefab.ProblemWith(null));
 
-            foreach (var body in new[] { bomb, drone })
+            var look = LookPrefab.Create(red, Id, Id + "-look");
+            StringAssert.StartsWith(Pieces + Id + "/Look/", AssetDatabase.GetAssetPath(look));
+            Assert.AreSame(red, BodyOf(look).GetComponent<SpriteRenderer>().sprite);
+            var clip = Load<AnimationClip>(Pieces + "bomb/Animation/FX_Bangalore_Start.anim");
+            var data = new SerializedObject(look);
+            LookPrefab.AddPlayer(data);
+            data.FindProperty("made").objectReferenceValue = clip;
+            data.ApplyModifiedProperties();
+            Set(Get(look, "outline"), "m_Sprite", red);
+
+            LookPrefab.SetBody(look, blue);
+            Assert.AreSame(blue, BodyOf(look).GetComponent<SpriteRenderer>().sprite);
+            Assert.AreSame(clip, Get(look, "made"), "图换图，动画留着");
+
+            foreach (var effect in new[] { bomb, drone })
             {
-                PiecePrefab.SetBody(piece.Prefab, body);
-                Assert.AreSame(body, PiecePrefab.BodyOf(piece.Prefab));
-                var view = piece.Prefab.GetComponent<BodyView>();
-                Assert.AreSame(body.GetComponentInChildren<FxClipPlayer>(true).Clip, Get(view, "rest"), "「平常」先用它自己的");
-                Assert.IsTrue(((Component)Get(view, "player")).transform.IsChildOf(piece.Prefab.transform));
+                LookPrefab.SetBody(look, effect);
+                Assert.AreSame(effect, PrefabUtility.GetCorrespondingObjectFromOriginalSource(BodyOf(look).gameObject));
+                Assert.AreSame(effect.GetComponentInChildren<FxClipPlayer>(true).Clip, Get(look, "rest"), "「平常」先用它自己的");
+                Assert.IsNull(Get(look, "made"), "换了东西，原来的动画对不上");
+                Assert.IsTrue(((Component)Get(look, "player")).transform.IsChildOf(BodyOf(look)));
+                Assert.AreSame(red, Get(Get(look, "outline"), "m_Sprite"), "描边留着");
             }
-            PiecePrefab.SetBody(piece.Prefab, null);
-            Assert.IsNull(PiecePrefab.BodyOf(piece.Prefab));
-            Assert.IsFalse(piece.Prefab.TryGetComponent<BodyView>(out _));
-            Assert.IsTrue(PiecePrefab.IsBlank(piece.Prefab));
+            Assert.AreNotEqual(AssetDatabase.GetAssetPath(look), AssetDatabase.GetAssetPath(LookPrefab.Create(red, Id, Id + "-look")), "同名的不能盖掉");
+        }
+
+        static T Load<T>(string path) where T : Object => AssetDatabase.LoadAssetAtPath<T>(path);
+        static Transform BodyOf(PieceLook look) => look.transform.Find("Body");
+
+        /// <summary>全部外观都是同一种结构，只用一张图的也是。棋子自己的预制体上不放图。</summary>
+        [Test]
+        public void Every_look_is_built_the_same_way()
+        {
+            var bases = new[] { Load(LookPrefab.Base), Load(LookPrefab.PictureBase) };
+            foreach (var piece in PieceLibrary.All())
+            {
+                Assert.IsTrue(piece.Prefab.TryGetComponent(out LookView view) && view.All.Any(), piece.name + " 没有外观");
+                CollectionAssert.IsEmpty(piece.Prefab.GetComponent<PieceView>().Gem.GetComponents<Renderer>(), piece.name);
+                Assert.IsNull(piece.Prefab.GetComponentInChildren<FxClipPlayer>(true), piece.name);
+                foreach (var look in view.All)
+                {
+                    string name = AssetDatabase.GetAssetPath(look);
+                    CollectionAssert.Contains(bases, PrefabUtility.GetCorrespondingObjectFromSource(look.gameObject), name);
+                    CollectionAssert.AreEquivalent(new[] { "Body", "Outline" }, look.transform.Cast<Transform>().Select(child => child.name), name);
+                    Assert.AreSame(look.transform.Find("Outline"), ((Component)Get(look, "outline")).transform, name);
+                    Assert.IsFalse(look.transform.Find("Outline").gameObject.activeSelf, name);
+                    var player = Get(look, "player");
+                    if (player != null) Assert.IsNotNull(Get(look, "rest"), name + " 会动，但没有配「平常」");
+                }
+            }
         }
 
         /// <summary>
@@ -147,7 +187,7 @@ namespace Match3.Tests.EditMode
             Assert.AreSame(piece.Prefab, PiecePrefab.ParentOf(heir.Prefab));
             foreach (var one in new[] { piece, heir })
             {
-                Assert.AreEqual("FX_Bangalore_Main", PiecePrefab.BodyOf(one.Prefab).name);
+                Assert.AreEqual("bomb-look", Get(one.Prefab.GetComponent<LookView>(), "common").name);
                 Assert.AreEqual("FX_Bangalore_Hit", Get(one.Prefab.GetComponent<ExplosionView>(), "fx").name);
                 Assert.AreSame(Get(drone.GetComponent<SeekView>(), "flyer"), Get(one.Prefab.GetComponent<SeekView>(), "flyer"));
             }
@@ -199,33 +239,28 @@ namespace Match3.Tests.EditMode
         public void Random_color_pictures_stay_out_of_the_bundles()
         {
             foreach (var piece in PieceLibrary.All())
-                if (piece.Prefab != null && piece.Prefab.TryGetComponent(out ColorView look) && look.Random != null)
-                    StringAssert.Contains("/Editor/", AssetDatabase.GetAssetPath(look.Random), piece.name);
+                if (piece.Prefab != null && piece.Prefab.TryGetComponent(out LookView look) && look.Random != null)
+                    foreach (string path in AssetDatabase.GetDependencies(AssetDatabase.GetAssetPath(look.Random)).Where(path => path.StartsWith(Pieces + piece.name + "/")))
+                        StringAssert.Contains("/Editor/", path, piece.name);
         }
 
-        /// <summary>没有图就显示边框和名字；有图，或者有本体动画，就不显示。数据里没有的画面组件不响应。</summary>
+        /// <summary>没有外观就显示边框和名字；有外观，但不是这种颜色的，也一样。</summary>
         [Test]
         public void A_piece_without_a_look_shows_its_name()
         {
             var piece = PieceLibrary.Create(Id, "测试用");
             piece.Add(Type<PieceColor>());
             PiecePrefab.Sync(piece, undoable: false);
-            var picture = AssetDatabase.LoadAssetAtPath<Sprite>(AssetDatabase.GUIDToAssetPath(AssetDatabase.FindAssets("t:Sprite", new[] { Pieces + "fruit" })[0]));
+            var look = LookPrefab.Create(Load<Sprite>(Pieces + "fruit/Sprites/dot_red.png"), Id, Id + "-look");
             Assert.IsTrue(ShowsName(piece));
 
-            var colors = new SerializedObject(piece.Prefab.GetComponent<ColorView>());
-            var items = colors.FindProperty("sprites.items");
-            items.arraySize = 1;
-            items.GetArrayElementAtIndex(0).objectReferenceValue = picture;
-            colors.ApplyModifiedProperties();
+            AddRow(piece.Prefab, Colors.Blue, Axes.None, 0, look);
+            Assert.IsTrue(ShowsName(piece), "只配了蓝的");
+            AddRow(piece.Prefab, Colors.Red, Axes.None, 0, look);
             Assert.IsFalse(ShowsName(piece));
-            piece.Remove(Type<PieceColor>());
-            Assert.IsTrue(ShowsName(piece), "「颜色」还在预制体上，但数据里没有了");
-
-            PiecePrefab.SetBody(piece.Prefab, Load(Pieces + "bomb/Fx/FX_Bangalore_Main.prefab"));
-            Assert.IsFalse(ShowsName(piece));
-            PiecePrefab.SetBody(piece.Prefab, null);
-            PieceViewSprite(piece.Prefab, picture);
+            new SerializedObject(piece.Prefab.GetComponent<LookView>()).With(data => data.FindProperty("rows").arraySize = 0);
+            Assert.IsTrue(ShowsName(piece));
+            Set(piece.Prefab.GetComponent<LookView>(), "common", look);
             Assert.IsFalse(ShowsName(piece));
             PieceLibrary.Save();
 
@@ -242,11 +277,53 @@ namespace Match3.Tests.EditMode
                 }
                 finally { Object.DestroyImmediate(view.gameObject); }
             }
-
-            static void PieceViewSprite(GameObject prefab, Sprite sprite) => Set(prefab.GetComponent<PieceView>().Main, "m_Sprite", sprite);
         }
 
-        /// <summary>火箭横竖各用自己的本体和描边，换来换去只留一个亮着；没配自己本体的，还用「公用」的那个。</summary>
+        static void AddRow(GameObject prefab, Colors color, Axes axis, int health, PieceLook look) => new SerializedObject(prefab.GetComponent<LookView>()).With(data =>
+        {
+            var rows = data.FindProperty("rows");
+            rows.arraySize++;
+            var row = rows.GetArrayElementAtIndex(rows.arraySize - 1);
+            row.FindPropertyRelative("color").intValue = (int)color;
+            row.FindPropertyRelative("axis").intValue = (int)axis;
+            row.FindPropertyRelative("health").intValue = health;
+            row.FindPropertyRelative("look").objectReferenceValue = look;
+        });
+
+        /// <summary>条件多的那一行优先；血量写的是「还剩这么多或更少」，挨了打就换。</summary>
+        [Test]
+        public void The_most_specific_look_is_used_and_changes_with_the_health()
+        {
+            var piece = PieceLibrary.Create(Id, "测试用");
+            var picture = Load<Sprite>(Pieces + "fruit/Sprites/dot_red.png");
+            PieceLook Make(string name) => LookPrefab.Create(picture, Id, name);
+            Set(piece.Prefab.GetComponent<LookView>(), "common", Make("full"));
+            AddRow(piece.Prefab, Colors.None, Axes.None, 1, Make("one"));
+            AddRow(piece.Prefab, Colors.None, Axes.None, 3, Make("three"));
+            AddRow(piece.Prefab, Colors.Red, Axes.None, 0, Make("red"));
+            AddRow(piece.Prefab, Colors.Red, Axes.None, 1, Make("red-one"));
+            PieceLibrary.Save();
+
+            var view = Object.Instantiate(piece.Prefab).GetComponent<PieceView>();
+            try
+            {
+                view.Prepare();
+                view.Show(piece.ToDef(), Colors.Blue, 5);
+                var seen = new List<string> { view.Look.Shown.name };
+                for (int left = 4; left > 0; left--) { view.PlayHurt(left); seen.Add(view.Look.Shown.name); }
+                CollectionAssert.AreEqual(new[] { "full", "full", "three", "three", "one" }, seen);
+                view.Show(piece.ToDef(), Colors.Red, 5);
+                Assert.AreEqual("red", view.Look.Shown.name);
+                view.PlayHurt(1);
+                Assert.AreEqual("red-one", view.Look.Shown.name);
+                view.Show(piece.ToDef(), default);
+                Assert.AreEqual("full", view.Look.Shown.name, "没有血量的，不看血量那几行");
+                Assert.AreEqual(1, view.GetComponentsInChildren<PieceLook>().Length, "同时只有一个亮着");
+            }
+            finally { Object.DestroyImmediate(view.gameObject); }
+        }
+
+        /// <summary>火箭横竖各用自己的本体和描边，换来换去只留一个亮着；没分横竖的，两个方向一样。</summary>
         [Test]
         public void Each_direction_shows_its_own_look()
         {
@@ -262,7 +339,8 @@ namespace Match3.Tests.EditMode
                     {
                         view.Show(piece.ToDef(), axis);
                         Assert.IsNull(view.GetComponentInChildren<TextMesh>(), id + " 应该有样子，不显示名字");
-                        seen.Add(view.GetComponentsInChildren<FxClipPlayer>().Single().name);
+                        Assert.AreEqual(1, view.GetComponentsInChildren<FxClipPlayer>().Length, id + " 同时只有一个亮着");
+                        seen.Add(view.Look.Shown.name);
                     }
                     Assert.AreEqual(seen[0], seen[2]);
                     Assert.AreEqual(own, seen[0] != seen[1], id + "：" + string.Join("、", seen));
@@ -271,7 +349,7 @@ namespace Match3.Tests.EditMode
             }
         }
 
-        /// <summary>把现成的棋子连同预制体复制一份，拿来折腾。</summary>
+        /// <summary>把现成的棋子连同预制体复制一份，拿来折腾。外观还用原来的。</summary>
         static PieceAsset Copy(string id, string to)
         {
             AssetDatabase.CreateFolder(Pieces.TrimEnd('/'), to);
@@ -320,6 +398,15 @@ namespace Match3.Tests.EditMode
                 return holder != null && holder.IsChildOf(prefab.transform) ? "自己的 " + AnimationUtility.CalculateTransformPath(holder, prefab.transform) + value.GetType().Name
                     : AssetDatabase.GetAssetPath(value) + "#" + value.name;
             }
+        }
+    }
+
+    static class SerializedObjectChange
+    {
+        public static void With(this SerializedObject data, System.Action<SerializedObject> change)
+        {
+            change(data);
+            data.ApplyModifiedProperties();
         }
     }
 }

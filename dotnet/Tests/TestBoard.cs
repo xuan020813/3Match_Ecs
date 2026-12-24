@@ -12,7 +12,7 @@ namespace Match3.Tests
     /// <c>-</c> 是横火箭，<c>|</c> 是竖火箭，<c>/</c> 是没有指定方向的；<c>+</c> 是火箭+火箭，<c>#</c> 是火箭+炸弹，<c>~</c>、<c>!</c> 是横着、竖着的无人机+火箭。
     /// <c>@</c> 是彩球，<c>&amp;</c> 是彩球+彩球；<c>1</c>、<c>2</c>、<c>3</c> 是彩球加炸弹、横火箭、无人机，<c>4</c> 是竖着的彩球加火箭，<c>f</c> 是只飞、不炸的无人机。
     /// <c>%</c> 是超级彩球，<c>$</c> 是全盘炸两遍的，<c>5</c> 是超级彩球加炸弹。
-    /// <c>x</c> 吃溅射的箱子，<c>t</c> 只吃爆炸的铁块，<c>q</c> 吃溅射的绿箱子；覆盖层上 <c>i</c> 是冰，<c>w</c> 是 2×2 的冰，<c>b</c> 是吃溅射的罩子。
+    /// <c>x</c> 吃溅射的箱子，<c>t</c> 只吃爆炸的铁块，<c>q</c> 吃溅射的绿箱子；覆盖层上 <c>i</c> 是冰，<c>w</c> 是 2×2 的冰，<c>b</c> 是吃溅射的罩子；地面层上 <c>s</c> 是雪，<c>u</c> 是 2×2 的雪。
     /// </summary>
     static class TestBoard
     {
@@ -76,6 +76,9 @@ namespace Match3.Tests
             ('i', new PieceDef("ice", "冰", new Blueprint(
                 C.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Cover)),
             ('w', new PieceDef("wide-ice", "大冰", new Blueprint(Thin), Layer.Cover, 2, 2)),
+            ('s', new PieceDef("snow", "雪", new Blueprint(
+                C.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Ground)),
+            ('u', new PieceDef("wide-snow", "大雪", new Blueprint(Tough), Layer.Ground, 2, 2)),
             ('/', new PieceDef("rocket", "火箭", new Blueprint(
                 Fragile, C.Value<Swappable>(), C.Value<Fallable>(), ClickOrSwap, Blast(AreaShape.Line, 1), Ways()))),
             ('+', new PieceDef("rocket-rocket", "火箭+火箭", new Blueprint(Fragile, Blast(AreaShape.LineCross, 1)))),
@@ -159,11 +162,11 @@ namespace Match3.Tests
 
         public static ReplaceRule Replace(string key, string from, string to) => new ReplaceRule(key, IndexOf(from), IndexOf(to));
 
-        public static GameConfig Config(string[] main, string[] cover = null, bool refill = false, int moves = 10, BoardRules rules = null, PieceDef custom = null)
+        public static GameConfig Config(string[] main, string[] cover = null, bool refill = false, int moves = 10, BoardRules rules = null, PieceDef custom = null, string[] ground = null)
         {
             int width = main[0].Length, height = main.Length;
             var placements = new List<Placement>();
-            foreach (var grid in cover == null ? new[] { main } : new[] { main, cover })
+            foreach (var grid in new[] { main, cover, ground }.Where(grid => grid != null))
                 for (int y = 0; y < height; y++)
                     for (int x = 0; x < width; x++)
                     {
@@ -227,6 +230,13 @@ namespace Match3.Tests
         static char LetterOf(GameState state, Entity e) => Extra[state.World.Get<Unit>(e).Piece - 1].Letter;
 
         static int ColorIndex(Colors color) => System.Numerics.BitOperations.TrailingZeroCount((int)color);
+
+        /// <summary>地面还剩几点血，已经没有了就是 0。</summary>
+        public static int GroundAt(GameState state, int cell) 
+        {
+            var ground = state.Board.At(Layer.Ground, cell);
+            return ground.IsNone ? 0 : state.World.Get<Health>(ground).Current;
+        }
 
         public static int HealthAt(GameState state, int x, int y) => state.World.Get<Health>(state.Board.Top(state.Board.Cell(x, y))).Current;
     }

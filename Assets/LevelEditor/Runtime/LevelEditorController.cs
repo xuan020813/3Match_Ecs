@@ -42,6 +42,7 @@ namespace Match3.LevelEditor
         ModalLayer modal;
         TrialView trial;
         VisualElement root, editorView;
+        VisualElement keys;   // 在哪里收按键
         Popup popup;
         int settingsVersion;
         IVisualElementScheduledItem checking;
@@ -101,9 +102,9 @@ namespace Match3.LevelEditor
             BindFiles();
             LoadSettings();
             root.Q("editor-cursor").BringToFront();
-            var top = root.panel.visualTree;   // 焦点不在任何东西上时，按键只到这里
-            top.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
-            top.RegisterCallback<KeyUpEvent>(e => { if (IsShift(e.keyCode)) SetShift(false); }, TrickleDown.TrickleDown);
+            keys = root.panel.visualTree;   // 焦点不在任何东西上时，按键只到这里
+            keys.RegisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
+            keys.RegisterCallback<KeyUpEvent>(OnKeyUp, TrickleDown.TrickleDown);
             // 右键一级一级退出，输入框里不算。拖着框再按右键，UI Toolkit 当成移动发过来，见 OnPointerMove。
             editorView.RegisterCallback<PointerDownEvent>(e =>
             {
@@ -131,6 +132,9 @@ namespace Match3.LevelEditor
 
         void OnDestroy()
         {
+            // 它不属于这个场景，场景关了它还在。
+            keys?.UnregisterCallback<KeyDownEvent>(OnKeyDown, TrickleDown.TrickleDown);
+            keys?.UnregisterCallback<KeyUpEvent>(OnKeyUp, TrickleDown.TrickleDown);
             icons?.Dispose();
             assets?.Dispose();
         }
@@ -210,6 +214,8 @@ namespace Match3.LevelEditor
 
         /// <summary>让输入框里填到一半的算数。</summary>
         void Commit() => (root.focusController.focusedElement as VisualElement)?.Blur();
+
+        void OnKeyUp(KeyUpEvent e) { if (IsShift(e.keyCode)) SetShift(false); }
 
         void OnKeyDown(KeyDownEvent e)
         {

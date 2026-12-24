@@ -12,8 +12,8 @@ namespace Match3.Client
     [DisallowMultipleComponent, Label("彩球"), ViewOf(typeof(ColorBall))]
     public sealed class ColorBallView : PieceViewPart
     {
-        [Tooltip("射的时候本体播这个，一直播到射完")]
-        [SerializeField, Label("发射动画"), OnlyWith(typeof(BodyView)), CanBeEmpty] AnimationClip run;
+        [Tooltip("射的时候本体播这个，一直播到射完。本体会动才有用")]
+        [SerializeField, Label("发射动画"), CanBeEmpty] AnimationClip run;
         [SerializeField, Label("光线")] GameObject ray;
         [SerializeField, Label("射中特效"), CanBeEmpty] GameObject hit;
         [Tooltip("被射中的棋子播这个，同时亮出描边，一直到消除")]
@@ -30,10 +30,7 @@ namespace Match3.Client
         /// <summary>射这么多根，一共演多久。</summary>
         internal float SecondsFor(int shots) => shots == 0 ? 0f : Mathf.Max(StartOf(shots) + wait, LandingOf(shots - 1));
 
-        internal void PlayRun()
-        {
-            if (run != null && View.TryGetComponent(out BodyView body)) body.Perform(run);
-        }
+        internal void PlayRun() { if (View.Look != null) View.Look.Perform(run); }
 
         internal void Shoot(FxPool fx, Tweens tweens, Vector3 to, float start)
         {

@@ -37,8 +37,8 @@ namespace Match3.Ecs
         public int Max { get; set; } = int.MaxValue;
         /// <summary>这种枚举平常可以多选，在这里只能选一个。</summary>
         public bool One { get; set; }
-        /// <summary>枚举里不能在这里选的那一项。−1 就是都能选。</summary>
-        public int Except { get; set; } = -1;
+        /// <summary>枚举里不能在这里选的那一项。不写就是都能选。</summary>
+        public int Except { get; set; } = Labels.All;
     }
 
     /// <summary>
@@ -67,10 +67,13 @@ namespace Match3.Ecs
         public string About { get; }
     }
 
-    /// <summary>枚举里标了名字的选项，按代码里的先后，去掉 <c>except</c> 那一项。</summary>
     public static class Labels
     {
-        public static List<(string Name, int Value)> Of(Type type, int except = -1)
+        /// <summary>给 <c>except</c>：哪一项都不去掉。</summary>
+        public const int All = int.MinValue;
+
+        /// <summary>枚举里标了名字的选项，按代码里的先后，去掉 <paramref name="except"/> 那一项。</summary>
+        public static List<(string Name, int Value)> Of(Type type, int except = All)
         {
             var result = new List<(string, int)>();
             foreach (var field in type.GetFields(BindingFlags.Public | BindingFlags.Static))

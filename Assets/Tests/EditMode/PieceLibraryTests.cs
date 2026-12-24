@@ -162,8 +162,8 @@ namespace Match3.Tests.EditMode
             Assert.IsTrue(prefab.TryGetComponent<DeathView>(out _));
             Assert.AreSame(prefab, PiecePrefab.Create(Id, piece), "已经有了就用原来的");
 
-            piece.Add(GameComponents.All.Get<PieceColor>());
-            CollectionAssert.AreEqual(new[] { typeof(ColorView) }, PiecePrefab.MissingParts(piece, prefab));
+            piece.Add(GameComponents.All.Get<Explosion>());
+            CollectionAssert.AreEqual(new[] { typeof(ExplosionView) }, PiecePrefab.MissingParts(piece, prefab));
             PiecePrefab.Sync(piece, undoable: false);
             CollectionAssert.IsEmpty(PiecePrefab.MissingParts(piece, AssetDatabase.LoadAssetAtPath<UnityEngine.GameObject>(PiecePrefab.PathOf(Id))));
         }

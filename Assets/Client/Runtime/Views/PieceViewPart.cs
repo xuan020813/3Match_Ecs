@@ -18,14 +18,6 @@ namespace Match3.Client
     [AttributeUsage(AttributeTargets.Field)]
     public sealed class CanBeEmptyAttribute : Attribute { }
 
-    /// <summary>同一个棋子还有那个画面组件，这一格才用得上，只给编辑器显示。</summary>
-    [AttributeUsage(AttributeTargets.Field)]
-    public sealed class OnlyWithAttribute : Attribute
-    {
-        public OnlyWithAttribute(Type part) { Part = part; }
-        public Type Part { get; }
-    }
-
     /// <summary>
     /// 棋子画面里的一件事，和 <see cref="PieceView"/> 挂在同一个物体上，一种只挂一个。棋盘播到哪个时刻就调用哪个方法，只重写用得到的。
     /// <para>核心先算完一整步，画面才开始播，所以这里不能去读局面，要用的数据都从参数里来。</para>
@@ -48,9 +40,6 @@ namespace Match3.Client
             return view == null || piece.Components.Values.Any(value => value.Type.Type == view.Component);
         }
 
-        /// <summary>有它就看得见这个棋子，不用再显示边框和名字。图不用管，<see cref="PieceView"/> 自己会看。</summary>
-        public virtual bool GivesLook => false;
-
         /// <summary>这种棋子用不上的那几格，编辑器里不显示。写字段的名字。</summary>
         public virtual string[] UnusedBy(PieceDef piece) => Array.Empty<string>();
 
@@ -58,7 +47,8 @@ namespace Match3.Client
         protected virtual void OnAttached() { }
 
         /// <summary>上场。棋子物体会重复使用，每次上场都要把上一次的样子换掉。</summary>
-        public virtual void OnShow(PieceDef piece, Traits traits) { }
+        /// <param name="health">还有几点血，没有血量的是 0。</param>
+        public virtual void OnShow(PieceDef piece, Traits traits, int health) { }
         /// <summary>直接出现在格子里，例如合成出来的。在 <see cref="OnShow"/> 之后；开局摆好的和从上面掉下来的没有这一步。</summary>
         public virtual void OnMade() { }
         public virtual void OnSwap(Vector3 direction) { }
@@ -66,6 +56,9 @@ namespace Match3.Client
         public virtual void OnBlocked(Vector3 direction) { }
         public virtual void OnDrop() { }
         public virtual void OnLand() { }
+        /// <summary>挨了一下，没有死。</summary>
+        /// <param name="left">还剩几点血。</param>
+        public virtual void OnHurt(int left) { }
         /// <summary>死亡之前要先演一段的，演多久，演完才算死亡；没有就是 0。在预制体上也会问，这时 <see cref="View"/> 是空的。</summary>
         public virtual float SecondsBeforeDying(FxPool fx) => 0f;
         /// <summary>开始演死亡之前的那一段。</summary>

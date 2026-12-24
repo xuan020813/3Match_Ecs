@@ -17,7 +17,7 @@ namespace Match3.Tests.EditMode
         LevelFiles files;
         LevelDraft draft;
         EditorLayers layers;
-        PieceDef fruit, box, big, ice;
+        PieceDef fruit, box, big, ice, snow;
 
         [SetUp]
         public void SetUp()
@@ -29,11 +29,13 @@ namespace Match3.Tests.EditMode
             Write("box", "棋子层", "1x1");
             Write("big", "棋子层", "2x2");
             Write("ice", "覆盖层", "1x1");
+            Write("snow", "地面层", "1x1");
             files = new LevelFiles(root);
             fruit = Piece("fruit");
             box = Piece("box");
             big = Piece("big");
             ice = Piece("ice");
+            snow = Piece("snow");
             layers = new EditorLayers();
             draft = new LevelDraft(files.Pieces);
             draft.Resize(4, 4);
@@ -48,7 +50,7 @@ namespace Match3.Tests.EditMode
         {
             var health = GameComponents.All.Value(new Health { Max = 3, Takes = DamageKinds.Splash });
             int side = size == "2x2" ? 2 : 1;
-            File.WriteAllText(root + "/pieces/" + id + ".json", PieceFile.Write(new PieceDef(id, id, new Blueprint(health), layer == "覆盖层" ? Layer.Cover : Layer.Main, side, side), new PieceDef[0]));
+            File.WriteAllText(root + "/pieces/" + id + ".json", PieceFile.Write(new PieceDef(id, id, new Blueprint(health), (Layer)Labels.Of(typeof(Layer)).Single(one => one.Name == layer).Value, side, side), new PieceDef[0]));
         }
 
         PieceDef Piece(string id) => files.Pieces.Single(piece => piece.Id == id);
@@ -160,7 +162,7 @@ namespace Match3.Tests.EditMode
         {
             EditorLayer Mine() => new EditorLayer("mine", "箱子", "◇", true, piece => piece == box);
             layers.SetCustom(new[] { Mine() });
-            layers.All[3].Locked = true;
+            layers.All[4].Locked = true;
             Assert.AreEqual("「箱子」锁着", layers.WhyNot(box));
             Assert.IsNull(layers.WhyNot(big));
             Assert.IsTrue(layers.Press("F6"));
@@ -169,6 +171,33 @@ namespace Match3.Tests.EditMode
             Assert.IsTrue(layers.Locked(box) && !layers.InFocus(big), "重新读配置以后，状态还在");
             layers.SetCustom(new EditorLayer[0]);
             Assert.IsNull(layers.Focus);
+        }
+
+        /// <summary>地面和上面的互不影响：不占随机的格子，点选、橡皮都排在最下面。</summary>
+        [Test]
+        public void The_ground_lies_under_everything_else()
+        {
+            Assert.IsTrue(draft.Put(snow, At(0, 0)));
+            Assert.AreEqual(Ground.Random, draft.GroundAt(At(0, 0)), "上面还是随机的");
+            draft.Put(box, At(1, 0));
+            draft.Put(snow, At(1, 0));
+            draft.Put(ice, At(1, 0));
+            CollectionAssert.AreEqual(new[] { ice, box, snow }, draft.At(At(1, 0)).Select(one => one.Piece));
+
+            var picker = new Picker();
+            string Click(int x) { picker.Click(draft, layers, At(x, 0)); return !picker.TryGet(draft, layers, out var one) ? "" : one == null ? "?" : one.Piece.Id; }
+            CollectionAssert.AreEqual(new[] { "?", "snow", "?" }, new[] { Click(0), Click(0), Click(0) });
+
+            Assert.IsTrue(layers.Press("F11"));
+            Assert.AreEqual("地面层", layers.Focus.Name);
+            BoxTools.Erase(draft, layers, new RectInt(1, 0, 1, 1));
+            CollectionAssert.AreEqual(new[] { ice, box }, draft.At(At(1, 0)).Select(one => one.Piece));
+
+            var read = new LevelDraft(files.Pieces);
+            read.Load(files.ConfigOf("a", Text).Level);
+            CollectionAssert.AreEqual(new[] { snow }, read.At(At(0, 0)).Select(one => one.Piece));
+            Assert.AreEqual(Ground.Random, read.GroundAt(At(0, 0)));
+            Assert.IsEmpty(files.Check(draft, Text).Where(issue => issue.Stops));
         }
 
         // ---- 撤销、文件 ----

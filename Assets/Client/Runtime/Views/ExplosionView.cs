@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
@@ -9,6 +10,8 @@ namespace Match3.Client
     public sealed class ExplosionView : PieceViewPart
     {
         [SerializeField, Label("爆炸特效")] GameObject fx;
+        [Tooltip("横竖不一样的才配。没配的用上面那个")]
+        [SerializeField, Label("按方向"), CanBeEmpty] ByAxis<GameObject> fxByAxis;
         [SerializeField, Label("速度"), Min(0.01f)] float speed = 1f;
         [Tooltip("爆炸之前先放这个，放完才爆炸，这段时间棋子自己不显示。不需要就空着")]
         [SerializeField, Label("前摇特效"), CanBeEmpty] GameObject windUp;
@@ -22,20 +25,21 @@ namespace Match3.Client
         GameObject shown;
 
         public override string[] UnusedBy(PieceDef piece)
-            => piece.Components.TryGet(out Explosion explosion) && explosion.Count > 1 ? base.UnusedBy(piece) : new[] { nameof(interval), nameof(between) };
-
-        public override void OnShow(PieceDef piece, Traits traits)
         {
-            View.Main.gameObject.SetActive(true);
-            shown = AxisView.Pick(this, traits.Axis, axis => axis.Blasts, fx);
+            var unused = new List<string>();
+            if (!piece.Components.TryGet(out PieceAxis _)) unused.Add(nameof(fxByAxis));
+            if (!piece.Components.TryGet(out Explosion explosion) || explosion.Count < 2) unused.AddRange(new[] { nameof(interval), nameof(between) });
+            return unused.ToArray();
         }
+
+        public override void OnShow(PieceDef piece, Traits traits, int health) => shown = fxByAxis.Or(traits.Axis, fx);
 
         public override float SecondsBeforeDying(FxPool pool) => windUp == null ? 0f : pool.SecondsOf(windUp, windUpSpeed);
 
         public override void OnDying(FxPool pool)
         {
             if (windUp == null) return;
-            View.Main.gameObject.SetActive(false);
+            View.Gem.gameObject.SetActive(false);
             pool.Play(windUp, windUpSpeed, transform.localPosition);
         }
 
@@ -62,7 +66,7 @@ namespace Match3.Client
 
         public override void PrepareFx(FxPool pool, int each)
         {
-            foreach (var one in AxisView.Choices(this, axis => axis.Blasts, fx)) pool.Prepare(one, speed, each);
+            foreach (var one in fxByAxis.With(fx)) pool.Prepare(one, speed, each);
             if (windUp != null) pool.Prepare(windUp, windUpSpeed, each);
             if (between != null) pool.Prepare(between, 1f, each);
         }

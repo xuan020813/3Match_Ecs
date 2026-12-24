@@ -33,8 +33,7 @@ namespace Match3.Authoring.Editor
         List<GameObject> parents;   // 可以沿用哪些
         HashSet<Type> known;   // 上一次有哪些画面组件，换了棋子就重新算
         SerializedObject common;
-        BodyView body;
-        SerializedObject bodyData;
+        LookTable looks;
         Vector2 scroll;
 
         /// <summary>预览正在播，窗口要不停重画。</summary>
@@ -65,6 +64,7 @@ namespace Match3.Authoring.Editor
             using (var view = new EditorGUILayout.ScrollViewScope(scroll))
             {
                 scroll = view.scrollPosition;
+                DrawLooks(piece);
                 DrawCommon(piece, root);
                 foreach (var card in cards) DrawCard(piece, card);
             }
@@ -84,8 +84,8 @@ namespace Match3.Authoring.Editor
             cards.Clear();
             names.Clear();
             parents = null;
-            common = bodyData = null;
-            body = null;
+            common = null;
+            looks = null;
             preview.Dispose();
         }
 
@@ -93,14 +93,14 @@ namespace Match3.Authoring.Editor
         void Collect(PieceAsset piece, PieceView root)
         {
             if (common == null || common.targetObject != root) common = new SerializedObject(root);
-            if (!root.TryGetComponent(out BodyView found)) body = null;
-            else if (body != found || bodyData == null) bodyData = new SerializedObject(body = found);
+            if (!root.TryGetComponent(out LookView look)) looks = null;   // 自己拼的预制体，不是从底板来的
+            else if (looks == null || looks.View != look) looks = new LookTable(look);
 
             var before = cards;
             cards = new List<Card>();
             var baseParts = AssetDatabase.LoadAssetAtPath<GameObject>(PiecePrefab.Base).GetComponents<PieceViewPart>().Select(part => part.GetType()).ToList();
             foreach (var part in root.GetComponents<PieceViewPart>()
-                         .Where(part => !(part is BodyView) && !(part is FallbackView))
+                         .Where(part => !(part is LookView) && !(part is FallbackView))
                          .OrderBy(part => baseParts.Contains(part.GetType())).ThenBy(part => PiecePrefab.ComponentOf(part.GetType())?.Index ?? int.MaxValue))
             {
                 var last = before.FirstOrDefault(old => old.Part == part);
@@ -170,39 +170,19 @@ namespace Match3.Authoring.Editor
 
         // ---- 卡片 ----
 
-        void DrawCommon(PieceAsset piece, PieceView root)
+        void DrawLooks(PieceAsset piece)
         {
-            using (var box = Open("公用", "每个棋子都有", piece, "公用", true))
-            {
-                if (!box.Open) return;
-                bool colored = piece.Has(Game.GameComponents.All.Get<Game.PieceColor>());
-                string byColor = colored ? "，按颜色的在「颜色」里配" : "";
-                PieceViewEditor.DrawSprite(root.Main, "主图", body != null ? "。有本体动画，可以空着" : byColor);
-                if (root.Outline != null) PieceViewEditor.DrawSprite(root.Outline, "描边", byColor);
-                DrawBody(piece.Prefab);
-                PieceViewPartEditor.Draw(common, "main", "outline", "anim", "holdSeconds");   // 前三个是底板搭好的；占用该格在时间轴最下面一行改
-            }
+            if (looks == null) return;
+            var source = PrefabUtility.GetCorrespondingObjectFromSource(looks.View);
+            string note = PiecePrefab.IsConfigured(looks.View) || source == null ? "什么时候长什么样，每个棋子都有"
+                : looks.View.All.Any() ? "用" + NameOf(source.gameObject) + "的" : "还没有配，游戏里只有边框和名字";
+            using (var box = Open("外观", note, piece, "外观", true)) if (box.Open) looks.Draw(piece);
         }
 
-        void DrawBody(GameObject prefab)
+        void DrawCommon(PieceAsset piece, PieceView root)
         {
-            var now = PiecePrefab.BodyOf(prefab);
-            var chosen = Slot.Prefab(new GUIContent("本体动画", "自己会动的主图，例如转着的螺旋桨。选好以后下面能配它在各个时刻播哪一段"), now, Slot.Optional);
-            if (chosen != now)
-            {
-                string problem = chosen == null ? null : PiecePrefab.ProblemWithBody(chosen);
-                if (problem != null) EditorUtility.DisplayDialog("不能放在这里", problem + "。", "知道了");
-                else
-                {
-                    PiecePrefab.SetBody(prefab, chosen);
-                    Refresh();
-                }
-                GUIUtility.ExitGUI();
-            }
-            if (body == null) return;
-            EditorGUI.indentLevel++;
-            PieceViewPartEditor.Draw(bodyData, "player");
-            EditorGUI.indentLevel--;
+            using (var box = Open("公用", "每个棋子都有", piece, "公用", false))
+                if (box.Open) PieceViewPartEditor.Draw(common, "gem", "anim", "holdSeconds");   // 前两个是底板搭好的；占用该格在时间轴最下面一行改
         }
 
         void DrawCard(PieceAsset piece, Card card)
@@ -248,6 +228,7 @@ namespace Match3.Authoring.Editor
             (nameof(PieceViewPart.OnBlocked), "换不动"),
             (nameof(PieceViewPart.OnDrop), "下落"),
             (nameof(PieceViewPart.OnLand), "落地"),
+            (nameof(PieceViewPart.OnHurt), "挨打"),
             (nameof(PieceViewPart.OnDying), "前摇"),
             (nameof(PieceViewPart.OnDied), "死亡"),
         };

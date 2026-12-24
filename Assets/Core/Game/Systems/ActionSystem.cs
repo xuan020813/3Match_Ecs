@@ -8,13 +8,11 @@ namespace Match3.Game
     /// </summary>
     sealed class ActionSystem
     {
-        readonly Reactions reactions;
         readonly MatchSystem match;
         readonly MergeSystem merge;
 
-        public ActionSystem(Reactions reactions, MatchSystem match, MergeSystem merge)
+        public ActionSystem(MatchSystem match, MergeSystem merge)
         {
-            this.reactions = reactions;
             this.match = match;
             this.merge = merge;
         }
@@ -34,8 +32,8 @@ namespace Match3.Game
             if (merge.TryCombine(state, a, b, from, to)) return Reject.None;   // 组合了就不换位置，也不各自触发
             Exchange(state, a, b);
             state.Events.Add(GameEvent.Swapped(a, b, from, to));
-            reactions.Swapped(state, a, b);
-            reactions.Swapped(state, b, a);
+            state.Reactions.Swapped(state, a, b);
+            state.Reactions.Swapped(state, b, a);
             if (state.Attacks.Count > 0 || match.Any(state)) return Reject.None;
 
             Exchange(state, a, b);
@@ -49,7 +47,7 @@ namespace Match3.Game
             var entity = state.Board.Top(cell);
             if (entity.IsNone) return Reject.NotClickable;
             state.Events.Add(GameEvent.Clicked(entity, cell));
-            reactions.Clicked(state, entity);
+            state.Reactions.Clicked(state, entity);
             if (state.Attacks.Count > 0) return Reject.None;
             state.Events.Clear();
             return Reject.NotClickable;

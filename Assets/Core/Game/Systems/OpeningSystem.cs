@@ -12,16 +12,14 @@ namespace Match3.Game
         /// <summary>换色最多看几遍，走不了时最多重抽几次。平常一两遍就好，只有颜色太少、地方太小的关才会用完，那就随它去。</summary>
         const int MaxPasses = 50, MaxDraws = 20;
 
-        readonly Lifecycle lifecycle;
         readonly FallSystem fall;
         readonly RefillSystem refill;
         readonly ActionSystem action;
         readonly HashSet<Entity> chosen = new HashSet<Entity>();   // 关卡指定了颜色的
         readonly List<Entity> loose = new List<Entity>();          // 颜色可以换的
 
-        public OpeningSystem(Lifecycle lifecycle, FallSystem fall, RefillSystem refill, ActionSystem action)
+        public OpeningSystem(FallSystem fall, RefillSystem refill, ActionSystem action)
         {
-            this.lifecycle = lifecycle;
             this.fall = fall;
             this.refill = refill;
             this.action = action;
@@ -30,7 +28,7 @@ namespace Match3.Game
         public void Run(GameState state)
         {
             Lay(state);
-            foreach (int cell in state.Config.Level.RandomCells) lifecycle.Spawn(state, RefillSystem.PickPiece(state), cell);
+            foreach (int cell in state.Config.Level.RandomCells) Lifecycle.Spawn(state, RefillSystem.PickPiece(state), cell);
             fall.Run(state);
             refill.Run(state);
 
@@ -46,7 +44,7 @@ namespace Match3.Game
             foreach (var placement in state.Config.Level.Placements)
             {
                 var components = state.Config.Pieces[placement.Piece].Components.With(placement.Openings);
-                var entity = lifecycle.Spawn(state, placement.Piece, placement.Cell, components: components);
+                var entity = Lifecycle.Spawn(state, placement.Piece, placement.Cell, components: components);
                 if (components.TryGet(out PieceColor color) && color.Value != Colors.None) chosen.Add(entity);
             }
         }

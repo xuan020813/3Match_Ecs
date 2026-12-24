@@ -126,18 +126,17 @@ namespace Match3.Authoring.Editor
 
         // ---- 存盘 ----
 
-        /// <summary>棋子或它的预制体改过，还没有存盘。</summary>
+        /// <summary>棋子、它的预制体或外观改过，还没有存盘。</summary>
         public static bool IsUnsaved(PieceAsset piece)
-            => EditorUtility.IsDirty(piece)
-               || (piece.Prefab != null && (EditorUtility.IsDirty(piece.Prefab)
-                   || piece.Prefab.GetComponentsInChildren<Component>(true).Any(component => component != null && EditorUtility.IsDirty(component))));
+            => EditorUtility.IsDirty(piece) || PiecePrefab.FilesOf(piece.Prefab).Any(file =>
+                EditorUtility.IsDirty(file) || file.GetComponentsInChildren<Component>(true).Any(component => component != null && EditorUtility.IsDirty(component)));
 
-        /// <summary>全部棋子、它们的预制体，还有棋盘规则。存盘就会导出。</summary>
+        /// <summary>全部棋子、它们的预制体和外观，还有棋盘规则。存盘就会导出。</summary>
         public static void Save()
         {
             foreach (var piece in All())
             {
-                if (piece.Prefab != null) AssetDatabase.SaveAssetIfDirty(piece.Prefab);
+                foreach (var file in PiecePrefab.FilesOf(piece.Prefab)) AssetDatabase.SaveAssetIfDirty(file);
                 AssetDatabase.SaveAssetIfDirty(piece);
             }
             if (RulesExport.Asset != null) AssetDatabase.SaveAssetIfDirty(RulesExport.Asset);

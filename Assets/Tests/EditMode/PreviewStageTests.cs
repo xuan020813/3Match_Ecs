@@ -278,18 +278,14 @@ namespace Match3.Tests.EditMode
             Assert.IsTrue(timeline.Others.All(row => row.Spans.Single().Start < timeline.DiedAt + 0.5f), "第一遍就都打掉了");
         }
 
-        /// <summary>只炸一遍的，画面卡片里不显示「每遍间隔」和「间隔特效」。</summary>
-        [Test]
-        public void Only_repeated_blasts_ask_for_what_goes_between()
+        /// <summary>用不上的那几格，画面卡片里不显示：只炸一遍的没有「每遍间隔」和「间隔特效」，不分横竖的没有「按方向」。</summary>
+        [TestCase("bomb", "fxByAxis", "interval", "between")]
+        [TestCase("rocket", "interval", "between")]
+        [TestCase("super-rainbow-rainbow", "fxByAxis")]
+        public void The_blast_card_only_asks_for_what_the_piece_can_use(string id, params string[] unused)
         {
-            Assert.AreEqual(2, UnusedIn("bomb"));
-            Assert.AreEqual(0, UnusedIn("super-rainbow-rainbow"));
-
-            static int UnusedIn(string id)
-            {
-                var piece = AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf(id));
-                return piece.Prefab.GetComponent<ExplosionView>().UnusedBy(piece.ToDef()).Length;
-            }
+            var piece = AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf(id));
+            CollectionAssert.AreEqual(unused, piece.Prefab.GetComponent<ExplosionView>().UnusedBy(piece.ToDef()));
         }
 
         /// <summary>勾了「开局带有」，五连做出来的就是换过的那一种。</summary>

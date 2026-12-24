@@ -143,7 +143,7 @@ namespace Match3.Authoring
             EditorGUI.indentLevel = indent;
         }
 
-        public static void Choice(string label, SerializedProperty property, System.Type type, int except = -1)
+        public static void Choice(string label, SerializedProperty property, System.Type type, int except = Labels.All)
         {
             var options = Labels.Of(type, except);
             int now = options.FindIndex(o => o.Value == property.intValue);

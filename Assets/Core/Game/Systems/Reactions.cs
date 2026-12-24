@@ -16,8 +16,32 @@ namespace Match3.Game
     /// <summary>玩家把这个棋子换到了新位置。两个棋子各通知一次；组合成了新棋子就不通知。只能发起攻击，不能直接改局面：换了没有效果时要原样退回。</summary>
     public interface IOnSwapped : IReaction { void OnSwapped(GameState state, Entity entity, Entity other); }
 
+    /// <summary>
+    /// 挨打前：这一下打不打得动它。匹配、攻击、寻路选终点都来问，所以只能看，不能改局面。有一个说打不动，就打不动。
+    /// 自己触发的那一下不问。
+    /// </summary>
+    public interface IGuard : IReaction { bool CanHurt(GameState state, Entity entity, DamageKinds kind, Colors color); }
+
+    /// <summary>
+    /// 挨打后：已经扣了血，还没有看是不是打空了，所以打死它的那一下也算。
+    /// 同一次攻击对同一个棋子只通知一次；带「按格受伤」的，每格一次。
+    /// </summary>
+    public interface IOnHurt : IReaction { void OnHurt(GameState state, Entity entity, in Attack attack, DamageKinds kind, int cell); }
+
+    /// <summary>打空时：血量到 0，还没有死亡。返回 true 就留下：血量还是 0 的不再挨打，直到有人给它回血，或者让它死亡。</summary>
+    public interface IOnEmptied : IReaction { bool OnEmptied(GameState state, Entity entity); }
+
     /// <summary>棋子死亡，还没有从棋盘上拿走。离场不算死亡，不会通知。</summary>
     public interface IOnDied : IReaction { void OnDied(GameState state, Entity entity); }
+
+    /// <summary>一轮打完：匹配、爆炸、寻路都结算完了，还没有下落。又发起了攻击，就打完再来一次。</summary>
+    public interface IOnAttacksDone : IReaction { void OnAttacksDone(GameState state); }
+
+    /// <summary>玩家这次操作的第一次下落结束：已经补充完，还没有看有没有新的匹配。每次操作只有一次，开局没有。</summary>
+    public interface IOnFirstFall : IReaction { void OnFirstFall(GameState state); }
+
+    /// <summary>回合结束：玩家这次操作引起的全都停下来了。做完又有东西要打、要落，就接着算到停。每次操作只有一次，开局没有。</summary>
+    public interface IOnTurnEnd : IReaction { void OnTurnEnd(GameState state); }
 
     /// <summary>把每个时刻分给关心它的系统，先后就是登记的先后。</summary>
     sealed class Reactions
@@ -26,6 +50,12 @@ namespace Match3.Game
         readonly IOnClicked[] clicked;
         readonly IOnSwapped[] swapped;
         readonly IOnDied[] died;
+        readonly IGuard[] guards;
+        readonly IOnHurt[] hurt;
+        readonly IOnEmptied[] emptied;
+        readonly IOnAttacksDone[] attacksDone;
+        readonly IOnFirstFall[] firstFall;
+        readonly IOnTurnEnd[] turnEnd;
 
         public Reactions(IReadOnlyList<IReaction> systems)
         {
@@ -33,11 +63,47 @@ namespace Match3.Game
             clicked = systems.OfType<IOnClicked>().ToArray();
             swapped = systems.OfType<IOnSwapped>().ToArray();
             died = systems.OfType<IOnDied>().ToArray();
+            guards = systems.OfType<IGuard>().ToArray();
+            hurt = systems.OfType<IOnHurt>().ToArray();
+            emptied = systems.OfType<IOnEmptied>().ToArray();
+            attacksDone = systems.OfType<IOnAttacksDone>().ToArray();
+            firstFall = systems.OfType<IOnFirstFall>().ToArray();
+            turnEnd = systems.OfType<IOnTurnEnd>().ToArray();
         }
 
         public void Spawned(GameState state, Entity entity) { foreach (var system in spawned) system.OnSpawned(state, entity); }
         public void Clicked(GameState state, Entity entity) { foreach (var system in clicked) system.OnClicked(state, entity); }
         public void Swapped(GameState state, Entity entity, Entity other) { foreach (var system in swapped) system.OnSwapped(state, entity, other); }
         public void Died(GameState state, Entity entity) { foreach (var system in died) system.OnDied(state, entity); }
+        public void Hurt(GameState state, Entity entity, in Attack attack, DamageKinds kind, int cell) { foreach (var system in hurt) system.OnHurt(state, entity, attack, kind, cell); }
+        public void AttacksDone(GameState state) { foreach (var system in attacksDone) system.OnAttacksDone(state); }
+
+        public bool CanHurt(GameState state, Entity entity, DamageKinds kind, Colors color)
+        {
+            foreach (var guard in guards) if (!guard.CanHurt(state, entity, kind, color)) return false;
+            return true;
+        }
+
+        /// <summary>有没有系统要它留下。每个都通知到。</summary>
+        public bool Emptied(GameState state, Entity entity)
+        {
+            bool stays = false;
+            foreach (var system in emptied) stays |= system.OnEmptied(state, entity);
+            return stays;
+        }
+
+        /// <summary>没有系统关心就返回 false，局面一定没有变。</summary>
+        public bool FirstFall(GameState state)
+        {
+            foreach (var system in firstFall) system.OnFirstFall(state);
+            return firstFall.Length > 0;
+        }
+
+        /// <summary>没有系统关心就返回 false，局面一定没有变。</summary>
+        public bool TurnEnd(GameState state)
+        {
+            foreach (var system in turnEnd) system.OnTurnEnd(state);
+            return turnEnd.Length > 0;
+        }
     }
 }

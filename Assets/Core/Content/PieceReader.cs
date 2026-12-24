@@ -76,6 +76,12 @@ namespace Match3.Content
                 && piece.Components.TryGet(out Health health) && (health.Takes & DamageKinds.Match) == 0)
                 file.Error("「颜色」勾了「可匹配」，「血量」的「吃哪类伤害」就要选「匹配」，不然它不会参与匹配");
 
+            if (piece.Layer == Layer.Ground)
+            {
+                if (color.Matchable == YesNo.Yes) file.Error("地面层的棋子不参与匹配，「颜色」不能勾「可匹配」");
+                if (piece.Components.Has(GameComponents.All.Get<Trigger>())) file.Error("地面层的棋子点不到、也换不动，不能加「触发」");
+            }
+
             if (piece.Components.TryGet(out Trigger trigger))
             {
                 if (trigger.OnClick == YesNo.No && trigger.OnSwap == YesNo.No) file.Error("「触发」的「点击时」和「交换时」至少要勾一个");

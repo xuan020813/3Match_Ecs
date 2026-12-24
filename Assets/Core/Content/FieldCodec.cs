@@ -17,7 +17,7 @@ namespace Match3.Content
         /// <param name="one">可以多选的枚举，在这里只能选一个。</param>
         /// <param name="except">枚举里不能选的那一项。</param>
         /// <param name="ids">全部棋子的编号，<see cref="PieceRef"/> 照它找。</param>
-        public static bool TryRead(JToken token, Type type, out object value, out string problem, int min = int.MinValue, int max = int.MaxValue, bool one = false, int except = -1, IReadOnlyList<string> ids = null)
+        public static bool TryRead(JToken token, Type type, out object value, out string problem, int min = int.MinValue, int max = int.MaxValue, bool one = false, int except = Labels.All, IReadOnlyList<string> ids = null)
         {
             value = null;
             problem = null;

@@ -16,11 +16,8 @@ namespace Match3.Game
             public int End;              // 它的成员在 members 里到哪里为止
         }
 
-        readonly Lifecycle lifecycle;
         readonly List<Plan> plans = new List<Plan>();
         readonly List<(Entity Entity, int Cell)> members = new List<(Entity, int)>();
-
-        public MergeSystem(Lifecycle lifecycle) { this.lifecycle = lifecycle; }
 
         /// <summary>记下这一组匹配要合成什么，等伤害打完再放。</summary>
         public void Prepare(GameState state, MatchRule rule, List<int> group, int landing, int other)
@@ -40,7 +37,7 @@ namespace Match3.Game
                 {
                     for (int i = start; i < plan.End; i++)
                         if (!state.World.IsAlive(members[i].Entity)) state.Events.Add(GameEvent.Merged(members[i].Entity, members[i].Cell, cell));
-                    var made = lifecycle.Spawn(state, plan.Rule.Product, cell, plan.Rule.Axis);
+                    var made = Lifecycle.Spawn(state, plan.Rule.Product, cell, plan.Rule.Axis);
                     state.JustMade.Add(made);
                     if (plan.Rule.Trigger) TriggerSystem.SetOff(state, made);
                 }
@@ -83,9 +80,9 @@ namespace Match3.Game
             var axis = (traits.Axis != Axes.None ? traits : Traits.Of(state.World, b)).For(state.Config.Pieces[product]).Axis;
             state.Events.Add(GameEvent.Merged(a, from, to));
             state.Events.Add(GameEvent.Merged(b, to, to));
-            lifecycle.Leave(state, a);
-            lifecycle.Leave(state, b);
-            TriggerSystem.SetOff(state, lifecycle.Spawn(state, product, to, axis));
+            Lifecycle.Leave(state, a);
+            Lifecycle.Leave(state, b);
+            TriggerSystem.SetOff(state, Lifecycle.Spawn(state, product, to, axis));
             return true;
         }
 

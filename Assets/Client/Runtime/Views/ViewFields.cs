@@ -38,6 +38,17 @@ namespace Match3.Client
         [SerializeField] T horizontal, vertical;
 
         public T this[Axes axis] => axis == Axes.Horizontal ? horizontal : axis == Axes.Vertical ? vertical : null;
+
+        /// <summary>这个方向配了就用配的，没有就用 <paramref name="common"/>。</summary>
+        public T Or(Axes axis, T common) => this[axis] != null ? this[axis] : common;
+
+        /// <summary>会用到的全部，不重复。</summary>
+        public HashSet<T> With(T common)
+        {
+            var all = new HashSet<T>();
+            foreach (var one in new[] { common, horizontal, vertical }) if (one != null) all.Add(one);
+            return all;
+        }
     }
 
     /// <summary>一个动画和它的播放速度。片段都是 1 秒长，速度 4 就是 0.25 秒播完。</summary>

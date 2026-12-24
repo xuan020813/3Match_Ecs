@@ -19,13 +19,15 @@ namespace Match3.Content
             var legend = new List<string>();
             var main = level.Exists.Select(exists => exists ? LevelReader.Empty : LevelReader.NoCell).ToArray();
             var cover = Enumerable.Repeat(LevelReader.Empty, main.Length).ToArray();
+            var ground = (char[])cover.Clone();
             foreach (int cell in level.RandomCells) main[cell] = LevelReader.Random;
             foreach (var placement in level.Placements.OrderBy(p => pieces[p.Piece].Layer).ThenBy(p => p.Cell))
             {
                 string entry = EntryOf(placement, pieces);
                 int at = legend.IndexOf(entry);
                 if (at < 0) { at = legend.Count; legend.Add(entry); }
-                (pieces[placement.Piece].Layer == Layer.Main ? main : cover)[placement.Cell] = LetterOf(at);
+                var layer = pieces[placement.Piece].Layer;
+                (layer == Layer.Main ? main : layer == Layer.Cover ? cover : ground)[placement.Cell] = LetterOf(at);
             }
 
             var text = new StringBuilder("{\n");
@@ -37,7 +39,8 @@ namespace Match3.Content
             if (legend.Count > 0)
                 text.Append("  \"图例\": {\n").Append(string.Join(",\n", legend.Select((entry, at) => "    " + FieldCodec.Quote(LetterOf(at).ToString()) + ": " + entry))).Append("\n  },\n");
             AppendGrid(text, "棋盘", main, level.Width);
-            if (cover.Any(letter => letter != LevelReader.Empty)) AppendGrid(text.Append(",\n"), "覆盖", cover, level.Width);
+            foreach (var (name, letters) in new[] { ("覆盖", cover), ("地面", ground) })
+                if (letters.Any(letter => letter != LevelReader.Empty)) AppendGrid(text.Append(",\n"), name, letters, level.Width);
             return text.Append("\n}\n").ToString();
         }
 

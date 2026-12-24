@@ -127,7 +127,7 @@ namespace Match3.Tests
         public void A_bomb_that_leaves_does_not_blow_up()
         {
             var state = runner.NewGame(TestBoard.Config(OneBomb), 1);
-            new Lifecycle(new Reactions(GameSystems.Reactions)).Leave(state, state.Board.Top(state.Board.Cell(3, 3)));
+            Lifecycle.Leave(state, state.Board.Top(state.Board.Cell(3, 3)));
             Assert.Equal(0, state.Attacks.Count);
             Assert.Equal(EventKind.Left, Assert.Single(state.Events).Kind);
             Assert.Equal('.', TestBoard.Draw(state)[3][3]);

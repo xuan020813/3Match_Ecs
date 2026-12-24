@@ -14,7 +14,7 @@ namespace Match3.Client
 
         GameObject shown;
 
-        public override void OnShow(PieceDef piece, Traits traits)
+        public override void OnShow(PieceDef piece, Traits traits, int health)
         {
             shown = fxByColor[traits.Color];
             if (shown == null) shown = fx;

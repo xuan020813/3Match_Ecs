@@ -3,9 +3,6 @@ namespace Match3.Game
     /// <summary>补充：每一列从顶上往下，把空着的格子补满，遇到第一个棋子为止。</summary>
     sealed class RefillSystem
     {
-        readonly Lifecycle lifecycle;
-        public RefillSystem(Lifecycle lifecycle) { this.lifecycle = lifecycle; }
-
         public void Run(GameState state)
         {
             if (state.Config.Level.Spawns.Count == 0) return;
@@ -25,7 +22,7 @@ namespace Match3.Game
                 for (int y = bottom; y >= 0; y--)
                 {
                     int cell = board.Cell(x, y);
-                    if (board.Exists(cell)) lifecycle.Spawn(state, PickPiece(state), cell, entrance: entrance--);
+                    if (board.Exists(cell)) Lifecycle.Spawn(state, PickPiece(state), cell, entrance: entrance--);
                 }
             }
         }

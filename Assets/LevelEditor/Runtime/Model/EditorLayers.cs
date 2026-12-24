@@ -30,14 +30,15 @@ namespace Match3.LevelEditor
     {
         /// <summary>自定义层最多几个，层栏第二行放得下这么多。</summary>
         public const int MostCustom = 5;
-        /// <summary>空出 F5 给试玩。</summary>
-        static readonly string[] Keys = { "F2", "F3", "F4", "F6", "F7", "F8", "F9", "F10" };
+        /// <summary>空出 F5 给试玩。地面层是后来加的，用 F11，别的层就都不用换键。</summary>
+        static readonly string[] Keys = { "F2", "F3", "F4", "F11", "F6", "F7", "F8", "F9", "F10" };
 
         readonly List<EditorLayer> all = new List<EditorLayer>
         {
             new EditorLayer("cells", "格子", "▦", false, _ => false),
             new EditorLayer("main", "棋子层", "●", false, piece => piece == null || piece.Layer == Layer.Main),
             new EditorLayer("cover", "覆盖层", "▢", false, piece => piece != null && piece.Layer == Layer.Cover),
+            new EditorLayer("ground", "地面层", "▤", false, piece => piece != null && piece.Layer == Layer.Ground),
         };
 
         public IReadOnlyList<EditorLayer> All => all;

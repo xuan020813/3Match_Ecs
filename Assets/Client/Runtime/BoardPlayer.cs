@@ -32,11 +32,13 @@ namespace Match3.Client
         [Label("光线")] Ray,
         /// <summary>被彩球射中，亮着等。</summary>
         [Label("射中")] Struck,
+        /// <summary>挨了一下，没有死。</summary>
+        [Label("挨打")] Hurt,
     }
 
     /// <summary>
     /// 播放棋盘。开局按局面摆一遍，之后只照事件记录播放，不自己推算结果。
-    /// 一格是一个单位，(列, −行) 是格子中心，整个棋盘居中。
+    /// 一格是一个单位，(列, −行) 是格子中心，整个棋盘居中。占几格的棋子放在那几格的正中。
     /// <para>时间由外面用 <see cref="Advance"/> 往前推，所以游戏和编辑器里的预览用的是同一份。</para>
     /// <para>这个文件写每件事怎么演，什么时候演在 BoardPlayer.Plan.cs 里排。</para>
     /// </summary>
@@ -118,7 +120,8 @@ namespace Match3.Client
             {
                 var entity = state.World.At(i);
                 var unit = state.World.Get<Unit>(entity);
-                Appear(entity, unit.Piece, Traits.Of(state.World, entity), PositionOf(unit.Cell), made: false);
+                state.World.TryGet(entity, out Health health);
+                Appear(entity, unit.Piece, Traits.Of(state.World, entity), health.Current, CenterOf(unit.Piece, unit.Cell), made: false);
             }
         }
 
@@ -182,6 +185,14 @@ namespace Match3.Client
             Acted?.Invoke(piece, PieceAct.Blocked, 0f);
         }
 
+        /// <summary>挨了一下，还剩 <paramref name="left"/> 点血。</summary>
+        void Hurt(Entity entity, int left)
+        {
+            if (!pieces.TryGetValue(entity.Id, out var piece)) return;   // 这一下还没演到，它就先离场了
+            piece.PlayHurt(left);
+            Acted?.Invoke(piece, PieceAct.Hurt, 0f);
+        }
+
         void WindUp(Entity entity)
         {
             var piece = pieces[entity.Id];
@@ -230,13 +241,13 @@ namespace Match3.Client
             var old = pieces[left.Entity.Id];
             pieces.Remove(left.Entity.Id);
             Retire(old);
-            Appear(spawned.Entity, spawned.Piece, spawned.Traits, PositionOf(spawned.To), made: true);
+            Appear(spawned, CenterOf(spawned.Piece, spawned.To), made: true);
         }
 
         /// <summary>寻路的飞出去，到 <paramref name="landing"/> 正好落地。</summary>
         void Launch(in GameEvent e, SeekView seek, bool toLeft, float landing)
         {
-            Vector3 from = PositionOf(e.From), to = PositionOf(e.To);
+            Vector3 from = CenterOf(e.Piece, e.From), to = PositionOf(e.To);
             if (landing > now && seek.SecondsFor(e.Traits.Axis, from, to, toLeft) > 0f)
                 flights.Add(seek.Launch(Fx, e.Traits.Axis, from, to, toLeft, landing - now));
             Acted?.Invoke(gone[e.Entity.Id], PieceAct.Fly, 0f);
@@ -262,8 +273,8 @@ namespace Match3.Client
 
         void Fall(in GameEvent e, float start, float seconds)
         {
-            var to = PositionOf(e.To);
-            if (e.Kind == EventKind.Spawned) Appear(e.Entity, e.Piece, e.Traits, new Vector3(to.x, -e.From, 0f), made: false);   // −1 是顶上一格，往上依次排
+            var to = CenterOf(KindOf(e.Entity), e.To);
+            if (e.Kind == EventKind.Spawned) Appear(e, to + Vector3.up * (state.Board.Y(e.To) - e.From), made: false);   // From 是第几行：−1 是顶上一格，往上依次排
             var piece = pieces[e.Entity.Id];
             piece.PlayDrop();
             tweens.Move(piece.transform, to, start, seconds, speedUp: true, land);
@@ -277,15 +288,22 @@ namespace Match3.Client
             Acted?.Invoke(piece, PieceAct.Land, 0f);
         }
 
+        /// <summary>这一步里新来的，血都是满的。</summary>
+        void Appear(in GameEvent spawned, Vector3 position, bool made)
+        {
+            state.Config.Pieces[spawned.Piece].Components.TryGet(out Health health);
+            Appear(spawned.Entity, spawned.Piece, spawned.Traits, health.Max, position, made);
+        }
+
         /// <param name="made">直接出现在格子里，例如合成出来的。</param>
-        void Appear(Entity entity, int kind, Traits traits, Vector3 position, bool made)
+        void Appear(Entity entity, int kind, Traits traits, int health, Vector3 position, bool made)
         {
             var piece = spares[kind].Count > 0 ? spares[kind].Pop() : Object.Instantiate(prefabs[kind], root);
             piece.Prepare();
             piece.transform.localPosition = position;
             piece.transform.localScale = prefabs[kind].transform.localScale;
             piece.gameObject.SetActive(true);
-            piece.Show(state.Config.Pieces[kind], traits);
+            piece.Show(state.Config.Pieces[kind], traits, health);
             if (made) piece.PlayMade();
             pieces.Add(entity.Id, piece);
             kinds[piece] = kind;
@@ -373,6 +391,13 @@ namespace Match3.Client
 
         Vector3 PositionOf(int cell) => new Vector3(state.Board.X(cell), -state.Board.Y(cell), 0f);
 
+        /// <summary>这种棋子的左上角在 <paramref name="cell"/> 时，它占的那块地方的正中。只占一格的就是那一格。</summary>
+        Vector3 CenterOf(int kind, int cell)
+        {
+            var def = state.Config.Pieces[kind];
+            return PositionOf(cell) + new Vector3((def.Width - 1) / 2f, (1 - def.Height) / 2f, 0f);
+        }
+
         /// <summary>播完以后，画面上的棋子要和局面里的完全一样。不一样说明漏播了事件。</summary>
         [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
         void CheckAgainstState()
@@ -381,8 +406,8 @@ namespace Match3.Client
             for (int i = 0; same && i < state.World.Count; i++)
             {
                 var entity = state.World.At(i);
-                same = pieces.TryGetValue(entity.Id, out var piece)
-                       && piece.transform.localPosition == PositionOf(state.World.Get<Unit>(entity).Cell);
+                var unit = state.World.Get<Unit>(entity);
+                same = pieces.TryGetValue(entity.Id, out var piece) && piece.transform.localPosition == CenterOf(unit.Piece, unit.Cell);
             }
             if (!same) Debug.LogError("画面和核心的局面不一致，第 " + state.StepCount + " 步。");
         }

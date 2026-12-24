@@ -8,7 +8,7 @@ namespace Match3.Content
 {
     /// <summary>
     /// 读一个关卡文件。棋盘用文字画：<c>?</c> 随机放「补充」里的棋子，<c>.</c> 是空格，空格字符是没有格子，其他字符查「图例」。
-    /// 占多格的棋子写在左上角，其余几格写 <c>.</c>。「覆盖」是盖在上面的另一张，可以不写。
+    /// 占多格的棋子写在左上角，其余几格写 <c>.</c>。「覆盖」是盖在上面的另一张，「地面」是铺在下面的另一张，都可以不写。
     /// </summary>
     static class LevelReader
     {
@@ -27,25 +27,26 @@ namespace Match3.Content
             var legend = ReadLegend(file.Child("图例", required: false), pieces);
             var main = file.Lines("棋盘");
             var cover = file.Lines("覆盖", required: false);
+            var ground = file.Lines("地面", required: false);
             file.Done();
             if (main == null) return level;
 
             level.Height = main.Length;
             level.Width = main[0].Length;
-            foreach (var grid in new[] { main, cover })
+            foreach (var grid in new[] { main, cover, ground })
                 if (grid != null && (grid.Length != level.Height || grid.Any(row => row.Length != level.Width)))
                 {
-                    file.Error("棋盘每一行要一样长，「覆盖」要和「棋盘」一样大");
+                    file.Error("棋盘每一行要一样长，「覆盖」「地面」要和「棋盘」一样大");
                     return level;
                 }
 
             level.Exists = string.Concat(main).Select(c => c != NoCell).ToArray();
             var placements = new List<Placement>();
             var random = new List<int>();
-            var taken = new bool[Board.LayerCount, level.Width * level.Height];
-            Place(file, level, legend, pieces, main, Layer.Main, placements, random, taken);
-            if (cover != null) Place(file, level, legend, pieces, cover, Layer.Cover, placements, random, taken);
-            foreach (int cell in random) if (taken[(int)Layer.Main, cell]) file.Error(At(level, cell) + "被占多格的棋子盖住了，要写成 .");
+            var taken = Place(file, level, legend, pieces, main, Layer.Main, placements, random);
+            if (cover != null) Place(file, level, legend, pieces, cover, Layer.Cover, placements, random);
+            if (ground != null) Place(file, level, legend, pieces, ground, Layer.Ground, placements, random);
+            foreach (int cell in random) if (taken[cell]) file.Error(At(level, cell) + "被占多格的棋子盖住了，要写成 .");
             if (random.Count > 0 && level.Spawns.Count == 0) file.Error("棋盘里有 ?，「补充」就不能是空的");
             foreach (int piece in placements.Where(p => p.Openings.All(opening => opening.Field.Component.Type != typeof(PieceColor))).Select(p => p.Piece).Concat(level.Spawns.Select(s => s.Piece)).Distinct())
                 if (pieces[piece].Components.TryGet(out PieceColor color) && (color.Options & level.Colors) == 0)
@@ -55,9 +56,11 @@ namespace Match3.Content
             return level;
         }
 
-        static void Place(Reader file, LevelDef level, Dictionary<char, Placement> legend, IReadOnlyList<PieceDef> pieces,
-            string[] grid, Layer layer, List<Placement> placements, List<int> random, bool[,] taken)
+        /// <returns>这一层里哪些格子有棋子，包括占多格的盖住的。</returns>
+        static bool[] Place(Reader file, LevelDef level, Dictionary<char, Placement> legend, IReadOnlyList<PieceDef> pieces,
+            string[] grid, Layer layer, List<Placement> placements, List<int> random)
         {
+            var taken = new bool[level.Exists.Length];
             for (int cell = 0; cell < level.Exists.Length; cell++)
             {
                 char letter = grid[cell / level.Width][cell % level.Width];
@@ -69,9 +72,10 @@ namespace Match3.Content
                 if (!Take(level, piece, cell, taken)) { file.Error(At(level, cell) + "放不下" + piece.Name + "：出了棋盘，或和别的棋子重叠"); continue; }
                 placements.Add(new Placement(item.Piece, cell, item.Openings.ToArray()));
             }
+            return taken;
         }
 
-        static bool Take(LevelDef level, PieceDef piece, int cell, bool[,] taken)
+        static bool Take(LevelDef level, PieceDef piece, int cell, bool[] taken)
         {
             int left = cell % level.Width, top = cell / level.Width;
             if (left + piece.Width > level.Width || top + piece.Height > level.Height) return false;
@@ -79,8 +83,8 @@ namespace Match3.Content
                 for (int x = left; x < left + piece.Width; x++)
                 {
                     int at = y * level.Width + x;
-                    if (!level.Exists[at] || taken[(int)piece.Layer, at]) return false;
-                    taken[(int)piece.Layer, at] = true;
+                    if (!level.Exists[at] || taken[at]) return false;
+                    taken[at] = true;
                 }
             return true;
         }

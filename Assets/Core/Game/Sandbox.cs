@@ -50,8 +50,13 @@ namespace Match3.Game
             var click = PlayerInput.Click(cell);
             var result = runner.Step(State, click);
             if (result.Reject != Reject.NotClickable) return result;
-            var entity = State.Board.Top(cell);
+            var entity = State.Board.TopOrGround(cell);
             if (entity.IsNone || !State.World.TryGet(entity, out Health health)) return result;
+            if (State.Board.Top(cell).IsNone)   // 地面点不到，直接打掉
+            {
+                runner.Hit(State, cell, DamageKinds.None, health.Current);
+                return new StepResult(Reject.None, State.Events, State.Outcome, State.MovesLeft, State.Checksum());
+            }
             // 先排好一次足够打死它的攻击再点：点击引起了攻击，这一步就成立，后面照平常结算。
             State.Attacks.Enqueue(new Attack(Entity.None, DamageKinds.None, health.Current, cell), stackalloc int[] { cell });
             return runner.Step(State, click);
@@ -59,12 +64,13 @@ namespace Match3.Game
 
         /// <summary>
         /// 对这一格造成 1 点这种伤害，后面照平常结算。只打这一格，不带颜色，也不带溅射。
-        /// 最上层的不吃这种伤害就什么也不发生，返回 false。
+        /// 最上层的和地面都打不动，就什么也不发生，返回 false。
         /// </summary>
         public bool Hit(int cell, DamageKinds kind)
         {
-            var entity = State.Board.Top(cell);
-            if (entity.IsNone || !AttackSystem.Accepts(State, entity, kind, Colors.None)) return false;
+            Entity top = State.Board.Top(cell), ground = State.Board.At(Layer.Ground, cell);
+            bool hurts = !top.IsNone && AttackSystem.Accepts(State, top, kind, Colors.None);
+            if (!hurts && (ground.IsNone || !AttackSystem.ReachesGround(State, cell) || !AttackSystem.Accepts(State, ground, kind, Colors.None))) return false;
             runner.Hit(State, cell, kind, 1);
             return true;
         }
@@ -72,7 +78,7 @@ namespace Match3.Game
         /// <summary>换一种颜色或方向，它要能是这个样子。不会马上连线，要等下一次操作。</summary>
         public void Change(int cell, Traits traits)
         {
-            var entity = State.Board.Top(cell);
+            var entity = State.Board.TopOrGround(cell);
             if (!entity.IsNone && traits.Suits(State.Config.Pieces[State.World.Get<Unit>(entity).Piece])) traits.Write(State.World, entity);
         }
     }

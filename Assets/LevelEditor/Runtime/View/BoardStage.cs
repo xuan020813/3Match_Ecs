@@ -20,7 +20,7 @@ namespace Match3.LevelEditor
         readonly IReadOnlyList<PieceView> views;
         readonly SpriteRenderer veil;
         readonly int topLayer = SortingLayer.layers[SortingLayer.layers.Length - 1].id;
-        readonly List<SortingGroup> raised = new List<SortingGroup>();
+        readonly List<(SortingGroup Group, int Layer, int Order, bool Enabled)> raised = new List<(SortingGroup, int, int, bool)>();   // 提上来的，和原来画在哪里
         readonly List<GameObject> hidden = new List<GameObject>();
 
         public BoardStage(LevelFiles files, BoardView board, IReadOnlyList<PieceView> views)
@@ -48,7 +48,7 @@ namespace Match3.LevelEditor
 
             var cells = board.transform.Find("Cells").gameObject;
             if (layers.Cells.Hidden) Hide(cells);
-            else if (layers.Focus == layers.Cells) Raise(cells);
+            else if (layers.Focus == layers.Cells) Raise(cells, 1);
             for (int i = 0; i < state.World.Count; i++)
             {
                 var entity = state.World.At(i);
@@ -57,7 +57,7 @@ namespace Match3.LevelEditor
                 if (!board.TryGetView(entity, out var view)) continue;
                 if (anyColor.Contains((unit.Piece, unit.Cell))) ShowRandomColor(view);
                 if (!layers.Visible(piece)) { Hide(view.gameObject); continue; }
-                if (layers.Focus != null && layers.InFocus(piece)) Raise(view.gameObject);
+                if (layers.Focus != null && layers.InFocus(piece)) Raise(view.gameObject, 1 + (piece.Layer - Layer.Ground));   // 一起置顶的，还是上面的盖着下面的
             }
             veil.gameObject.SetActive(layers.Focus != null);
             veil.transform.localScale = new Vector3(draft.Width, draft.Height, 1f);
@@ -66,7 +66,7 @@ namespace Match3.LevelEditor
         /// <summary>改过的样子都还原。同一批棋子接着要拿去试玩，或者重新摆。</summary>
         public void Restore()
         {
-            foreach (var group in raised) group.enabled = false;
+            foreach (var (group, layer, order, enabled) in raised) (group.sortingLayerID, group.sortingOrder, group.enabled) = (layer, order, enabled);
             foreach (var one in hidden) one.SetActive(true);
             raised.Clear();
             hidden.Clear();
@@ -79,13 +79,15 @@ namespace Match3.LevelEditor
             hidden.Add(one);
         }
 
-        void Raise(GameObject one)
+        /// <param name="order">大于 0，才在灰纱上面。</param>
+        void Raise(GameObject one, int order)
         {
-            if (!one.TryGetComponent(out SortingGroup group)) group = one.AddComponent<SortingGroup>();
+            bool had = one.TryGetComponent(out SortingGroup group);
+            if (!had) group = one.AddComponent<SortingGroup>();
+            raised.Add((group, group.sortingLayerID, group.sortingOrder, had && group.enabled));
             group.sortingLayerID = topLayer;
-            group.sortingOrder = 1;
+            group.sortingOrder = order;
             group.enabled = true;
-            raised.Add(group);
         }
 
         // ---- 开局才随机的 ----
@@ -105,7 +107,7 @@ namespace Match3.LevelEditor
             => field.Type != typeof(int) && HasChoice(component, field) && settings.All(setting => setting.Field != field);
 
         /// <summary>配了「随机颜色」的图就换上，没配的还是挑好的那种颜色。</summary>
-        static void ShowRandomColor(PieceView view) { if (view.TryGetComponent(out ColorView look)) look.ShowRandom(); }
+        static void ShowRandomColor(PieceView view) { if (view.Look != null) view.Look.ShowRandom(); }
 
         /// <summary>没有图可以表示随机的，画面上总得选一种来画。按格子来选，这样改别处时它不会跟着变。</summary>
         static Placement Settled(LevelFiles files, Placement placement)
@@ -124,17 +126,19 @@ namespace Match3.LevelEditor
         /// <summary>单独一个，照它单独设过的几项来画。</summary>
         public static void Dress(PieceView view, LevelFiles files, PieceDef piece, IReadOnlyList<Opening> settings)
         {
-            view.Show(piece, TraitsOf(files, piece, settings));
+            var state = Alone(files, piece, settings);
+            state.World.TryGet(state.World.At(0), out Health health);
+            view.Show(piece, Traits.Of(state.World, state.World.At(0)), health.Current);
             if (IsRandom(piece, typeof(Colors), settings)) ShowRandomColor(view);
         }
 
-        static Traits TraitsOf(LevelFiles files, PieceDef piece, IReadOnlyList<Opening> settings)
+        /// <summary>只摆了这一个的棋盘。</summary>
+        static GameState Alone(LevelFiles files, PieceDef piece, IReadOnlyList<Opening> settings)
         {
             int index = files.IndexOf(piece);
             var level = new LevelDef { Width = piece.Width, Height = piece.Height, Moves = 1, Colors = Colors.None, Exists = Enumerable.Repeat(true, piece.Width * piece.Height).ToArray() };
             level.Placements = new[] { Settled(files, new Placement(index, 0, settings.ToArray())) };
-            var state = Sandbox.Lay(new GameConfig(files.Pieces, files.Rules, level));
-            return Traits.Of(state.World, state.World.At(0));
+            return Sandbox.Lay(new GameConfig(files.Pieces, files.Rules, level));
         }
 
         /// <summary>棋子右下角写什么：设过的写设成了什么；开局才随机，图上又看不出来的，写问号。</summary>
@@ -151,7 +155,7 @@ namespace Match3.LevelEditor
             return text;
         }
 
-        bool HasRandomColor(PieceDef piece) => views[files.IndexOf(piece)].TryGetComponent(out ColorView look) && look.Random != null;
+        bool HasRandomColor(PieceDef piece) => views[files.IndexOf(piece)].TryGetComponent(out LookView look) && look.Random != null;
 
         public static string NameOf(OpeningField field, int value) => field.Type == typeof(int) ? value.ToString() : Labels.Of(field.Type).Find(label => label.Value == value).Name;
     }

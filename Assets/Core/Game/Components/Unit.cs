@@ -2,9 +2,13 @@ using Match3.Ecs;
 
 namespace Match3.Game
 {
-    /// <summary>棋子在哪一层。同一格里数字大的在上面，先挨打。</summary>
+    /// <summary>
+    /// 棋子在哪一层。同一格里数字大的在上面，先挨打。
+    /// 地面铺在下面，不占位置：放、掉、补、换、点、匹配都当它不在。它什么时候跟着挨打，见 <see cref="AttackSystem.ReachesGround"/>。
+    /// </summary>
     public enum Layer
     {
+        [Label("地面层")] Ground = -1,
         [Label("棋子层")] Main = 0,
         [Label("覆盖层")] Cover = 1,
     }

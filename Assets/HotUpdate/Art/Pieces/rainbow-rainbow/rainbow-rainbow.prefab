@@ -78,6 +78,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.ExplosionView
   fx: {fileID: 3302410355637997117, guid: 9b7a2bafb42099d42bdf112891e95acf, type: 3}
+  fxByAxis:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
   speed: 1
   windUp: {fileID: 4798569647889247918, guid: bde022063aca68c4d9b27fa746616135, type: 3}
   windUpSpeed: 1
+  interval: 0.5
+  between: {fileID: 0}

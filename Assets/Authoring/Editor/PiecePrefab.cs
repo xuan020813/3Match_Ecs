@@ -13,14 +13,14 @@ using Object = UnityEngine.Object;
 namespace Match3.Authoring.Editor
 {
     /// <summary>
-    /// 棋子的预制体：照着数据组件自动搭好，再跟着增减。人只往格子里放图、动画和特效。
+    /// 棋子的预制体：照着数据组件自动搭好，再跟着增减。人只往格子里放图、动画和特效。长什么样在外观预制体里，见 <see cref="LookPrefab"/>。
     /// <para>预制体就是唯一的一份，配的东西都存在里面。它是「沿用」的那个预制体的变体，只记不同的地方。</para>
     /// </summary>
     public static class PiecePrefab
     {
-        /// <summary>全部棋子最底下的那一个：主图、描边、交换和下落的动画，还有没配图时的边框和名字。改它就一起改到。</summary>
+        /// <summary>全部棋子最底下的那一个：交换和下落的动画，还有没有外观时的边框和名字。改它就一起改到。</summary>
         public const string Base = ArtFolder + "/Common/MovablePiece.prefab";
-        const string ArtFolder = "Assets/HotUpdate/Art/Pieces", BodyName = "Body";
+        public const string ArtFolder = "Assets/HotUpdate/Art/Pieces";
 
         static readonly Dictionary<Type, ComponentType> Views = TypeCache.GetTypesWithAttribute<ViewOfAttribute>().ToDictionary(part => part,
             part => GameComponents.All.Types.First(component => component.Type == ((ViewOfAttribute)Attribute.GetCustomAttribute(part, typeof(ViewOfAttribute))).Component));
@@ -103,58 +103,16 @@ namespace Match3.Authoring.Editor
             else PrefabUtility.RevertObjectOverride(part, InteractionMode.UserAction);
         }
 
-        // ---- 本体动画 ----
+        // ---- 外观 ----
 
-        /// <summary>本体动画用的是哪个特效；没有就是 null。</summary>
-        public static GameObject BodyOf(GameObject prefab)
-        {
-            var body = BodyIn(prefab);
-            if (body == null) return null;
-            var asset = body.gameObject;
-            while (asset != null && asset.transform.parent != null) asset = SourceOf(asset);   // 沿用来的，要一级一级往上找
-            return asset;
-        }
+        /// <summary>这个棋子的画面都存在哪几个文件里：它的预制体，和用到的外观预制体。</summary>
+        public static IEnumerable<GameObject> FilesOf(GameObject prefab)
+            => prefab == null ? Enumerable.Empty<GameObject>()
+                : prefab.TryGetComponent(out LookView looks) ? looks.All.Select(look => look.gameObject).Distinct().Prepend(prefab) : new[] { prefab };
 
-        static Transform BodyIn(GameObject root) => root.GetComponent<PieceView>().Main.transform.Find(BodyName);
-
-        /// <summary>这个特效为什么不能当本体动画；能就是 null。</summary>
-        public static string ProblemWithBody(GameObject body)
-        {
-            if (!PrefabUtility.IsPartOfPrefabAsset(body) || body.transform.parent != null) return "要选一个预制体";
-            return body.GetComponentInChildren<PieceView>(true) != null ? "这是棋子的预制体，不是特效" : null;
-        }
-
-        /// <summary>换掉会动的本体，空着就是去掉。「平常」先用特效自己的动画，别的动画要重新选，因为换了东西就对不上了。马上存盘，不能撤销。</summary>
-        public static void SetBody(GameObject prefab, GameObject body)
-        {
-            if (BodyOf(prefab) == body) return;
-            AssetDatabase.SaveAssetIfDirty(prefab);   // 下面从硬盘上读，先把没存的改动存下来
-            using var edit = new PrefabUtility.EditPrefabContentsScope(AssetDatabase.GetAssetPath(prefab));
-            PutBody(edit.prefabContentsRoot, body);
-        }
-
-        static void PutBody(GameObject root, GameObject body)
-        {
-            var old = BodyIn(root);
-            if (old != null) Object.DestroyImmediate(old.gameObject);
-            bool had = root.TryGetComponent(out BodyView part);
-            if (body == null)
-            {
-                if (had) Object.DestroyImmediate(part);
-                return;
-            }
-            var placed = (GameObject)PrefabUtility.InstantiatePrefab(body, root.GetComponent<PieceView>().Main.transform);
-            placed.name = BodyName;
-            placed.transform.localPosition = Vector3.zero;
-            var player = placed.GetComponentInChildren<FxClipPlayer>(true);
-            if (player == null) player = placed.AddComponent<FxClipPlayer>();
-            if (!had) part = root.AddComponent<BodyView>();
-            var data = new SerializedObject(part);
-            data.FindProperty("player").objectReferenceValue = player;
-            data.FindProperty("rest").objectReferenceValue = player.Clip;
-            data.FindProperty("made").objectReferenceValue = data.FindProperty("land").objectReferenceValue = null;
-            data.ApplyModifiedPropertiesWithoutUndo();
-        }
+        /// <summary>除了这个棋子和沿用它的，还有谁也用这个外观。</summary>
+        public static List<PieceAsset> WhoElseUses(PieceAsset piece, PieceLook look)
+            => PieceLibrary.All().Where(other => other != piece && other.Prefab != null && !Follows(other.Prefab, piece.Prefab) && FilesOf(other.Prefab).Contains(look.gameObject)).ToList();
 
         // ---- 外观沿用 ----
 
@@ -188,8 +146,8 @@ namespace Match3.Authoring.Editor
             {
                 var added = one.GetComponentsInChildren<Transform>(true).FirstOrDefault(at => at != one.transform && SourceOf(at) == null);
                 if (added != null) return NameOf(one) + "的预制体里手动加过「" + added.name + "」，换了会丢掉。先在预制体里去掉它";
-                var removed = PrefabUtility.GetRemovedGameObjects(one).Select(gone => gone.assetGameObject.name).Where(name => name != BodyName)
-                    .Concat(PrefabUtility.GetRemovedComponents(one).Where(gone => !(gone.assetComponent is BodyView)).Select(gone => gone.assetComponent.GetType().Name)).FirstOrDefault();
+                var removed = PrefabUtility.GetRemovedGameObjects(one).Select(gone => gone.assetGameObject.name)
+                    .Concat(PrefabUtility.GetRemovedComponents(one).Select(gone => gone.assetComponent.GetType().Name)).FirstOrDefault();
                 if (removed != null) return NameOf(one) + "的预制体里手动删过「" + removed + "」，换了会回来。先在预制体里还原它";
             }
             return null;
@@ -245,15 +203,11 @@ namespace Match3.Authoring.Editor
             readonly string path;
             readonly GameObject copy;   // 和谁都没有关系的一份，值从这里抄
             readonly List<(string At, Type Type, int Index, List<string> Values)> own = new List<(string, Type, int, List<string>)>();
-            readonly GameObject body;
-            readonly bool ownBody;   // 本体是自己换的，或者自己去掉的
 
             public Record(GameObject prefab, Scene scene)
             {
                 path = AssetDatabase.GetAssetPath(prefab);
                 ParentPath = AssetDatabase.GetAssetPath(ParentOf(prefab));
-                body = BodyOf(prefab);
-                ownBody = body == null ? BodyOf(ParentOf(prefab)) != null : SourceOf(BodyIn(prefab).gameObject) == body;
                 foreach (var (at, values) in OwnValues(prefab))
                 {
                     var (name, index) = AddressOf(at, prefab.transform);
@@ -268,13 +222,8 @@ namespace Match3.Authoring.Editor
             public void Rebuild(string parentPath, Scene scene)
             {
                 var made = (GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>(parentPath), scene);
-                if (ownBody && BodyOf(made) != body) PutBody(made, body);
-                bool sameBody = BodyOf(made) == body;
-                string bodyPath = AnimationUtility.CalculateTransformPath(copy.GetComponent<PieceView>().Main.transform, copy.transform) + "/" + BodyName;
                 foreach (var (at, type, index, values) in own)
                 {
-                    // 换了一个本体，给原来那个配的就用不上了。
-                    if (!sameBody && (type == typeof(BodyView) || (at + "/").StartsWith(bodyPath + "/", StringComparison.Ordinal))) continue;
                     var to = Find(made, at, type, index, add: true);
                     if (to != null) Apply(Find(copy, at, type, index, add: false), to, values, made);
                 }
@@ -328,7 +277,7 @@ namespace Match3.Authoring.Editor
 
         /// <summary>还是刚建好的样子，什么也没有配过。</summary>
         public static bool IsBlank(GameObject prefab)
-            => AssetDatabase.GetAssetPath(ParentOf(prefab)) == Base && BodyIn(prefab) == null && ProblemWithRebuilding(prefab) == null && !OwnValues(prefab).Any();
+            => AssetDatabase.GetAssetPath(ParentOf(prefab)) == Base && ProblemWithRebuilding(prefab) == null && !OwnValues(prefab).Any();
 
         /// <summary>这个预制体自己配过的地方，沿用来的不算。</summary>
         static IEnumerable<(Object At, List<string> Values)> OwnValues(GameObject prefab)

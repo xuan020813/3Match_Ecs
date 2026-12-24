@@ -172,7 +172,7 @@ namespace Match3.Tests.PlayMode
             Drag(editor.Frame, At(3, 2), At(4, 2));
             var picture = Fruits().First().Random;
             Assert.IsNotNull(picture, "水果没有配「随机颜色」的图");
-            CollectionAssert.AreEqual(new[] { picture, picture }, Fruits().Select(SpriteOf));
+            CollectionAssert.AreEqual(new[] { picture, picture }, Fruits().Select(fruit => fruit.Shown));
             CollectionAssert.AreEqual(new[] { "", "" }, editor.Session.Draft.Pieces.Select(editor.Stage.BadgeOf));
 
             Press(KeyCode.Escape);
@@ -181,17 +181,16 @@ namespace Match3.Tests.PlayMode
             Click(Middle(editor.Frame, At(3, 2)));
             yield return null;
             Click(Ui.Q("brush-box").Query<Button>(className: "choice").ToList().Single(button => button.text == "红").worldBound.center);
-            Assert.AreEqual(1, Fruits().Count(fruit => SpriteOf(fruit) == picture));
+            Assert.AreEqual(1, Fruits().Count(fruit => fruit.Shown == picture));
             CollectionAssert.AreEquivalent(new[] { "红", "" }, editor.Session.Draft.Pieces.Select(editor.Stage.BadgeOf));
 
             Press(KeyCode.F5);
             yield return null;
             Assert.Greater(Fruits().Count(), 2);
-            Assert.IsFalse(Fruits().Any(fruit => SpriteOf(fruit) == picture));
+            Assert.IsFalse(Fruits().Any(fruit => fruit.Shown == picture));
             Press(KeyCode.F5);
 
-            static IEnumerable<ColorView> Fruits() => Object.FindAnyObjectByType<BoardView>().GetComponentsInChildren<ColorView>();
-            static Sprite SpriteOf(ColorView fruit) => fruit.GetComponent<PieceView>().Main.sprite;
+            static IEnumerable<LookView> Fruits() => Object.FindAnyObjectByType<BoardView>().GetComponentsInChildren<LookView>();
         }
 
         [UnityTest, Timeout(120000)]

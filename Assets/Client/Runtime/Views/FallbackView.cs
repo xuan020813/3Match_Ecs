@@ -16,16 +16,13 @@ namespace Match3.Client
         [SerializeField, Label("边框")] SpriteRenderer border;
         [SerializeField, Label("名字")] TextMesh title;
 
-        public override void OnShow(PieceDef piece, Traits traits)
+        public override void OnShow(PieceDef piece, Traits traits, int health)
         {
             bool needed = !View.HasLook;
             border.gameObject.SetActive(needed);
             title.gameObject.SetActive(needed);
             if (!needed) return;
 
-            // 占多格的棋子，自己的位置是左上角那一格。
-            var center = new Vector3((piece.Width - 1) / 2f, -(piece.Height - 1) / 2f, 0f);
-            border.transform.localPosition = title.transform.localPosition = center;
             border.size = new Vector2(piece.Width - Gap, piece.Height - Gap);
 
             // 名字长就写小一点，不超出边框；再长就分两行。

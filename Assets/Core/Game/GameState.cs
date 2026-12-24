@@ -6,8 +6,9 @@ namespace Match3.Game
     /// <summary>一局的全部状态。只有 <see cref="BoardRunner"/> 和它的系统会改它。</summary>
     public sealed class GameState
     {
-        internal GameState(GameConfig config, ulong seed)
+        internal GameState(GameConfig config, ulong seed, Reactions reactions)
         {
+            Reactions = reactions;
             Config = config;
             World = new World(GameComponents.All, config.Level.Width * config.Level.Height * Board.LayerCount);
             Board = new Board(config.Level);
@@ -18,6 +19,8 @@ namespace Match3.Game
         public GameConfig Config { get; }
         public World World { get; }
         public Board Board { get; }
+        /// <summary>这一局用哪些反应系统。开局以后不变，不算局面。</summary>
+        internal Reactions Reactions { get; }
         /// <summary>随机数的状态。是字段，因为抽一次就要改它。</summary>
         public Rng Rng;
 

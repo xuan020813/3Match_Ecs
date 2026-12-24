@@ -97,6 +97,11 @@ namespace Match3.Client
                         at = Mathf.Max(ReadyOf(e), start + (center < 0 ? 0f : Spread(center, e.To)));
                         Occupy(e.Entity, e.To, at);
                         if (e.Kind == EventKind.Died) PlanDeath(e, at);
+                        else if (e.Value > 0)
+                        {
+                            agenda.Add(at, _ => Hurt(e.Entity, e.Value));
+                            last = Mathf.Max(last, at);
+                        }
                         break;
                     case EventKind.Left:
                         PlanVanish(e, Mathf.Max(ReadyOf(e), start));
@@ -106,7 +111,7 @@ namespace Match3.Client
                         break;
                     case EventKind.Spawned:
                         at = Mathf.Max(ReadyOf(e), gathered[e.To]);
-                        agenda.Add(at, _ => Appear(e.Entity, e.Piece, e.Traits, PositionOf(e.To), made: true));
+                        agenda.Add(at, _ => Appear(e, CenterOf(e.Piece, e.To), made: true));
                         Occupy(e.Entity, e.To, at);
                         settled = Mathf.Max(settled, at);
                         break;
@@ -161,7 +166,7 @@ namespace Match3.Client
             PlanVanish(e, at + seconds);
         }
 
-        /// <summary>死亡或离场。格子先占住，等它不见了，上面的才能掉过来。</summary>
+        /// <summary>死亡或离场。格子先占住，等它不见了，上面的才能掉过来；铺在地上的不占位置，不用等。</summary>
         void PlanVanish(GameEvent e, float at)
         {
             agenda.Add(at, time => Vanish(e, time));
@@ -179,7 +184,7 @@ namespace Match3.Client
                 {
                     int cell = e.To + state.Board.Cell(x, y);
                     Occupy(e.Entity, cell, at);
-                    holds.Hold(cell, free);
+                    if (def.Layer != Layer.Ground) holds.Hold(cell, free);
                 }
         }
 
@@ -252,7 +257,7 @@ namespace Match3.Client
             bool toLeft = flown % 2 == 0;   // 轮着往两边弯；会弯到棋盘外面的，就换另一边
             if (seek != null)
             {
-                Vector3 from = PositionOf(e.From), to = PositionOf(e.To);
+                Vector3 from = CenterOf(e.Piece, e.From), to = PositionOf(e.To);
                 if (!OnBoard(seek.CornerOf(from, to, toLeft)) && OnBoard(seek.CornerOf(from, to, !toLeft))) toLeft = !toLeft;
                 start += seek.Delay;
                 seconds = seek.SecondsFor(e.Traits.Axis, from, to, toLeft);
@@ -304,14 +309,17 @@ namespace Match3.Client
         static bool IsOwnBlast(IReadOnlyList<GameEvent> events, int i)
             => events[i].Kind == EventKind.Attacked && events[i].Damage == DamageKinds.Explosion && !events[i].Entity.IsNone && (i == 0 || events[i - 1].Kind != EventKind.Flew);
 
-        /// <summary>这次攻击直接打中的，是第几个事件：挨打的，和被转换的。只受溅射的不算。</summary>
-        static List<int> TargetsOf(IReadOnlyList<GameEvent> events, int attack)
+        /// <summary>这次攻击直接打中的，是第几个事件：挨打的，和被转换的。只受溅射的不算；地面是跟着上面的一起挨打的，也不算。</summary>
+        List<int> TargetsOf(IReadOnlyList<GameEvent> events, int attack)
         {
             var targets = new List<int>();
             for (int i = attack + 1; i < events.Count; i++)
             {
                 var e = events[i];
-                if (e.Kind == EventKind.Left || (e.Kind == EventKind.Damaged && e.Damage != DamageKinds.Splash)) targets.Add(i);
+                if (e.Kind == EventKind.Left || (e.Kind == EventKind.Damaged && e.Damage != DamageKinds.Splash))
+                {
+                    if (state.Config.Pieces[KindOf(e.Entity)].Layer != Layer.Ground) targets.Add(i);
+                }
                 else if (e.Kind != EventKind.Damaged && e.Kind != EventKind.Died && (e.Kind != EventKind.Spawned || Falls(e))) break;
             }
             return targets;

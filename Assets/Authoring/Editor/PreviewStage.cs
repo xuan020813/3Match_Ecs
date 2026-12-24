@@ -78,6 +78,8 @@ namespace Match3.Authoring.Editor
         public bool FocusAlive { get; private set; }
         /// <summary>棋盘放不放得下本棋子。</summary>
         public bool FocusFits => FocusCell >= 0;
+        /// <summary>死亡以后，上面的棋子要等一会儿才能掉过来。铺在地上的不占位置，不用等。</summary>
+        public bool FocusHolds => FocusDef.Layer != Layer.Ground;
 
         /// <summary>现在还被本棋子占着的格子，没有就是 −1。</summary>
         public int HeldCell => Timeline.DiedAt >= 0f && Time >= Timeline.DiedAt && Time < Timeline.DiedAt + Timeline.HoldSeconds ? heldCell : -1;
@@ -88,7 +90,8 @@ namespace Match3.Authoring.Editor
             get
             {
                 if (focusView == null || !player.Pieces.Contains(focusView)) return null;
-                return new Rect(PlaceOf(focusView) - new Vector2(0.5f, 0.5f), new Vector2(FocusDef.Width, FocusDef.Height));
+                var size = new Vector2(FocusDef.Width, FocusDef.Height);
+                return new Rect(PlaceOf(focusView) - size / 2f, size);
             }
         }
 
@@ -179,7 +182,7 @@ namespace Match3.Authoring.Editor
         /// <summary>这一格最上面的棋子是哪一个，没有就是 null。</summary>
         public PieceAsset PieceAt(Sandbox sandbox, int cell)
         {
-            var entity = sandbox.State.Board.Top(cell);
+            var entity = sandbox.State.Board.TopOrGround(cell);
             return entity.IsNone ? null : pieces[sandbox.State.World.Get<Unit>(entity).Piece];
         }
 
@@ -231,16 +234,21 @@ namespace Match3.Authoring.Editor
         /// <summary>让核心算出结果，再按结果播放，和 <see cref="PlayController.Submit"/> 一样。</summary>
         void Play(Sandbox sandbox, in PreviewMove move)
         {
-            string who = NameAt(sandbox.State, move.Cell);
-            int health = HealthAt(sandbox.State, move.Cell);
+            var board = sandbox.State.Board;
+            Entity top = board.TopOrGround(move.Cell), ground = board.At(Layer.Ground, move.Cell);
+            var (who, health) = Describe(sandbox.State, top);
+            var under = Describe(sandbox.State, ground);
             var reject = Apply(sandbox, move, ref focus);
             var events = sandbox.State.Events;
+            if (IsHurt(ground) && !IsHurt(top)) (who, health) = under;   // 上面的不吃，只打到了地面
             foreach (var e in events)
                 if (e.Kind == EventKind.Died && e.Entity == focus) heldCell = e.To;
             Timeline.Title = TitleOf(move, who, health, reject);
             if (reject == Reject.None) player.Play(events);
             else if (reject == Reject.NoEffect) player.PlaySwapBack(move.Cell, move.To);
             else if (reject == Reject.NotSwappable) player.PlayBlocked(move.Cell, move.To);
+
+            bool IsHurt(Entity entity) => events.Any(e => e.Kind == EventKind.Damaged && e.Entity == entity);
         }
 
         /// <param name="health">这一格的棋子原来有几点血，没有血量就是 0。</param>
@@ -305,7 +313,7 @@ namespace Match3.Authoring.Editor
             foreach (float left in effects) Timeline.AddOwn(effect, Time, left);
             if (act != PieceAct.Die) return;
             Timeline.DiedAt = Time;
-            Timeline.HoldSeconds = piece.HoldSeconds;
+            Timeline.HoldSeconds = FocusHolds ? piece.HoldSeconds : 0f;
         }
 
         static string MovingName(PieceAct act)
@@ -337,27 +345,25 @@ namespace Match3.Authoring.Editor
             }
         }
 
-        string NameAt(GameState state, int cell)
+        /// <summary>怎么称呼它，还有几点血；没有血量就是 0。</summary>
+        (string Name, int Health) Describe(GameState state, Entity entity)
         {
-            var entity = state.Board.Top(cell);
-            return entity.IsNone ? "" : entity == focus ? "本棋子" : NameOf(state, entity);
-        }
-
-        static int HealthAt(GameState state, int cell)
-        {
-            var entity = state.Board.Top(cell);
-            return !entity.IsNone && state.World.TryGet(entity, out Health health) ? health.Current : 0;
+            if (entity.IsNone) return ("", 0);
+            state.World.TryGet(entity, out Health health);
+            return (entity == focus ? "本棋子" : NameOf(state, entity), health.Current);
         }
 
         string NameOf(GameState state, Entity entity)
         {
             var board = state.Board;
-            int cell = state.World.Get<Unit>(entity).Cell;
+            var unit = state.World.Get<Unit>(entity);
+            int cell = unit.Cell;
+            string what = unit.Layer == Layer.Ground ? "地面" : "棋子";
             if (!state.World.IsAlive(focus)) return "第" + (board.X(cell) + 1) + "列第" + (board.Y(cell) + 1) + "行";
             int from = state.World.Get<Unit>(focus).Cell, dx = board.X(cell) - board.X(from), dy = board.Y(cell) - board.Y(from);
             string x = dx < 0 ? "左" : dx > 0 ? "右" : "", y = dy < 0 ? "上" : dy > 0 ? "下" : "";
-            if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1) return (dx == 0 ? "" : x + Math.Abs(dx)) + (dy == 0 ? "" : y + Math.Abs(dy)) + "的棋子";
-            return dx == 0 && dy == 0 ? "同一格的棋子" : dx == 0 ? y + "面的棋子" : dy == 0 ? x + "边的棋子" : x + y + "的棋子";
+            if (Math.Abs(dx) > 1 || Math.Abs(dy) > 1) return (dx == 0 ? "" : x + Math.Abs(dx)) + (dy == 0 ? "" : y + Math.Abs(dy)) + "的" + what;
+            return (dx == 0 && dy == 0 ? "同一格的" : dx == 0 ? y + "面的" : dy == 0 ? x + "边的" : x + y + "的") + what;
         }
 
         static AnimationState Playing(PieceView piece)

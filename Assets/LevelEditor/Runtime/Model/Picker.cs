@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Match3.Game;
 using UnityEngine;
 
 namespace Match3.LevelEditor
@@ -37,7 +38,11 @@ namespace Match3.LevelEditor
         {
             if (!(Cell is Vector2Int at) || !draft.Inside(at)) return new List<Placed>();
             var all = draft.At(at);
-            if (draft.GroundAt(at) == Ground.Random) all.Add(null);
+            if (draft.GroundAt(at) == Ground.Random)   // 随机的在棋子层，下面还可以有地面
+            {
+                int below = all.FindIndex(one => one.Piece.Layer < Layer.Main);
+                all.Insert(below < 0 ? all.Count : below, null);
+            }
             return all.Where(one => layers.Visible(one?.Piece)).OrderBy(one => layers.InFocus(one?.Piece) ? 0 : 1).ToList();
         }
     }
