@@ -172,7 +172,7 @@ namespace Match3.Tests
             Assert.Equal("m.m.N........", board.Draw(sandbox.State)[0]);
         }
 
-        /// <summary>炼金坩埚：放完时场上的爪子够完成目标了，它自己关上，别的等轮到了再说；目标已经完成的，不放就关。没有写目标就一直开着。</summary>
+        /// <summary>炼金坩埚：有一颗放完时，场上的爪子够完成目标了，全场的一起关，同时打空、排在后面的那颗也不再放。没有写目标就一直开着。</summary>
         [Fact]
         public void A_cauldron_shuts_when_there_are_enough_claws()
         {
@@ -187,14 +187,12 @@ namespace Match3.Tests
             int[] Kinds(Sandbox sandbox) => new[] { 0, 2, 4 }.Select(cell => PieceAt(sandbox.State, cell) - First).ToArray();
             int[] Claws(Sandbox sandbox) => Enumerable.Range(0, 18).Where(cell => !sandbox.State.Board.Top(cell).IsNone && PieceAt(sandbox.State, cell) == First + 1).ToArray();
 
-            var sandbox = Lay(new Goal(First + 1, CountKind.Cleared, 2));
+            var sandbox = Lay(new Goal(First + 1, CountKind.Cleared, 4));
             sandbox.Hit(0, DamageKinds.Explosion);
-            Assert.Equal((3, 2, 0, 0), (Claws(sandbox).Length, Kinds(sandbox)[0], Kinds(sandbox)[1], Kinds(sandbox)[2]));
-            sandbox.Hit(2, DamageKinds.Explosion);   // 还差两个，照样放
-            Assert.Equal((6, 2, 0), (Claws(sandbox).Length, Kinds(sandbox)[1], Kinds(sandbox)[2]));
-            foreach (int cell in Claws(sandbox).Take(2)) sandbox.Hit(cell, DamageKinds.Explosion);
-            sandbox.Hit(4, DamageKinds.Explosion);
-            Assert.Equal((4, 2), (Claws(sandbox).Length, Kinds(sandbox)[2]));
+            Assert.Equal((3, 0, 0, 0), (Claws(sandbox).Length, Kinds(sandbox)[0], Kinds(sandbox)[1], Kinds(sandbox)[2]));
+            sandbox.State.Attacks.Enqueue(new Attack(Entity.None, DamageKinds.Explosion, 1, 4), new[] { 4 });
+            sandbox.Hit(2, DamageKinds.Explosion);   // 两颗同一轮打空
+            Assert.Equal((6, 2, 2, 2), (Claws(sandbox).Length, Kinds(sandbox)[0], Kinds(sandbox)[1], Kinds(sandbox)[2]));
 
             sandbox = Lay();
             sandbox.Hit(0, DamageKinds.Explosion);

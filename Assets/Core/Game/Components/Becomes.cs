@@ -17,7 +17,7 @@ namespace Match3.Game
         [Field("看哪种棋子的目标", Optional = true)] public PieceRef Whose;
         /// <summary>不勾就是这一轮打完、下落以前；勾上就等到回合结束。</summary>
         [Field("等到回合结束再变", Optional = true)] public YesNo Waits;
-        /// <summary>要有「产出」。总数放完了；没有总数的，是场上的已经够完成目标了。</summary>
+        /// <summary>要有「产出」。总数放完了；没有总数的，是场上的已经够完成目标了，全场同一种的一起变。</summary>
         [Field("不用再放时", Optional = true)] public Fate Spent;
     }
 }
