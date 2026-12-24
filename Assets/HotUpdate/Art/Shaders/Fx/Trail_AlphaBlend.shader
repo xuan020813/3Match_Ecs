@@ -130,7 +130,8 @@ Shader "FX/Trail_AlphaBlend"
                 finalColor = ( i.ase_color * ( _MainTexColor * tex2DNode1 * _MainTexColorPower * SAMPLE_TEXTURE2D(_HueTex, sampler_HueTex, uv_HueTex) ) )
                            * ( i.ase_color.a * ( pow( tex2DNode1.r, _MainTexContrast ) * ( pow( tex2DNode11.r * tex2DNode11.a, _MaskPower ) * _MaskScale ) ) );
 
-                return finalColor;
+                // 场景的相机开着 HDR：透明度超过 1 会把底下的颜色减成负的，混出花斑。先夹回来，和不开 HDR 时一样。
+                return saturate(finalColor);
             }
             ENDHLSL
         }
