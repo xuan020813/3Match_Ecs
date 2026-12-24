@@ -163,7 +163,7 @@ namespace Match3.Authoring.Editor
             var events = sandbox.Place(kind, cell, LooksOf(piece).FirstOrDefault());
             var placed = events.First(e => e.Kind == EventKind.Spawned).Entity;
             foreach (var e in events)
-                if (e.Kind == EventKind.Fell && e.Entity == placed) return e.To;
+                if (e.Kind == EventKind.Fell && e.Entity == placed) cell = e.To;   // 可以分好几段掉
             return cell;
         }
 

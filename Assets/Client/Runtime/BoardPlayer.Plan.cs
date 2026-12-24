@@ -10,7 +10,7 @@ namespace Match3.Client
     /// 每一步开播以前，先从头到尾排一遍：每件事什么时候演，都记进 <see cref="agenda"/>，之后到点就演。
     /// <para>一件事只等两样：引起它的那件事演到；它要碰的棋子和格子，前面的事演完。互不相干的同时演，不排队。
     /// 事件里起因总在结果前面，所以从前往后算一遍就够。</para>
-    /// <para>下落要等这一轮全部打完，而且自己经过的格子都空出来；下一轮等全部落稳。</para>
+    /// <para>下落要等这一轮全部打完，而且自己经过的格子都空出来，在 BoardPlayer.Falls.cs 里排；下一轮等全部落稳。</para>
     /// </summary>
     public sealed partial class BoardPlayer
     {
@@ -131,23 +131,6 @@ namespace Match3.Client
                 }
             }
             agenda.Add(settled, _ => Release());
-        }
-
-        /// <summary>排好从第 <paramref name="i"/> 个事件开始的一批下落，返回排到了哪里。</summary>
-        int PlanFalls(IReadOnlyList<GameEvent> events, int i)
-        {
-            begin = Mathf.Max(settled, last);
-            holds.BeginFalls();
-            for (; i < events.Count && Falls(events[i]); i++)
-            {
-                var e = events[i];
-                float start = Mathf.Max(settled, holds.StartOf(e));
-                float seconds = timing.Fall(state.Board.Y(e.To) - (e.Kind == EventKind.Fell ? state.Board.Y(e.From) : e.From));
-                agenda.Add(start, time => Fall(e, time, seconds));
-                begin = Mathf.Max(begin, start + seconds);
-            }
-            last = begin;
-            return i;
         }
 
         /// <summary>第 <paramref name="attack"/> 个事件是一次攻击：它什么时候打出去。来源自己要先演什么，也在这里排好。</summary>

@@ -93,6 +93,16 @@ namespace Match3.Authoring
         public void Piece(string member, string stored, string nothing)
             => pieces.Draw(EditorGUILayout.GetControlRect(), card.FindPropertyRelative(stored), nothing, Info(member).Name);
 
+        /// <summary>到了时候怎么办：不变、离场，还是某种棋子。选了「某种棋子」，下面多一行选是哪一种。</summary>
+        /// <param name="stored">卡片上存着它的那个 <see cref="FateChoice"/>。</param>
+        public void Fate(string member, string stored)
+        {
+            var choice = card.FindPropertyRelative(stored);
+            var kind = choice.FindPropertyRelative("kind");
+            Choice(Info(member).Name, kind, typeof(FateChoice.Kinds));
+            if (kind.intValue == (int)FateChoice.Kinds.Turns) pieces.Draw(EditorGUILayout.GetControlRect(), choice.FindPropertyRelative("into"), "（还没有选）", " ");
+        }
+
         /// <summary>选几种棋子，一种一行，不分先后。每行右边的减号去掉这一行，最后一行的加号添一行。</summary>
         /// <param name="stored">卡片上存着这些棋子的那个列表。组件里的只有运行时才有。</param>
         public void Pieces(string member, string stored)
@@ -197,6 +207,9 @@ namespace Match3.Authoring
             int next = EditorGUILayout.DelayedIntField(label, property.intValue);
             if (EditorGUI.EndChangeCheck()) property.intValue = Mathf.Clamp(next, min, max);
         }
+
+        /// <summary>这个参数现在填的是什么，枚举和开关也是数字。用来决定要不要画别的参数。</summary>
+        public int Read(string member) => Property(member).intValue;
 
         ComponentField Info(string member) => component.Fields.First(f => f.MemberName == member);
         SerializedProperty Property(string member) => value.FindPropertyRelative(member);

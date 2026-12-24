@@ -18,7 +18,7 @@ namespace Match3.Tests.EditMode
         LevelFiles files;
         LevelDraft draft;
         EditorLayers layers;
-        PieceDef fruit, box, big, ice, snow, arrow;
+        PieceDef fruit, box, big, ice, snow, arrow, vault;
 
         [SetUp]
         public void SetUp()
@@ -32,7 +32,12 @@ namespace Match3.Tests.EditMode
             Write("ice", "覆盖层", "1x1");
             Write("snow", "地面层", "1x1");
             var arrows = new Blueprint(GameComponents.All.Value(new PieceDirection()), GameComponents.All.Value(new PieceGroup()));
-            File.WriteAllText(root + "/pieces/arrow.json", PieceFile.Write(new PieceDef("arrow", "箭头", arrows), new PieceDef[0]));
+            var refs = new[] { new PieceDef("fruit", "水果", new Blueprint()), new PieceDef("arrow", "箭头", arrows) };
+            File.WriteAllText(root + "/pieces/arrow.json", PieceFile.Write(refs[1], refs));
+            var any = PieceSet.Of(new[] { PieceRef.To(0), PieceRef.To(1) });
+            var all = GameComponents.All;
+            File.WriteAllText(root + "/pieces/vault.json", PieceFile.Write(new PieceDef("vault", "宝库", new Blueprint(all.Value(new Health { Max = 9, Takes = DamageKinds.Match }),
+                all.Value(new PieceGroup()), all.Value(new PieceGoal { Allowed = any }), all.Value(new Container { Allowed = any }), all.Value(new ColorHit()))), refs));
             files = new LevelFiles(root);
             fruit = Piece("fruit");
             box = Piece("box");
@@ -40,6 +45,7 @@ namespace Match3.Tests.EditMode
             ice = Piece("ice");
             snow = Piece("snow");
             arrow = Piece("arrow");
+            vault = Piece("vault");
             layers = new EditorLayers();
             draft = new LevelDraft(files.Pieces);
             draft.Resize(4, 4);
@@ -249,18 +255,20 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(Colors.Green, state.World.Get<PieceColor>(state.Board.At(Layer.Main, 14)).Value);
         }
 
-        /// <summary>编辑器里还没有地方改的：标记、目标、组的要求，打开再存，和撤销以后，都和原来一样。</summary>
+        /// <summary>编辑器里还没有地方改的：标记、目标、组的要求、颜色次数、里面装着的，打开再存，和撤销以后，都和原来一样。</summary>
         [Test]
         public void What_cannot_be_edited_yet_is_kept_as_it_is()
         {
             draft.Put(arrow, At(0, 0), new[] { Set("组号", 12), Set("开局朝向", (int)Directions.Left) });
             draft.Put(arrow, At(1, 0));
+            var inside = new Opening(GameComponents.All.FindOpening("里面装着"), PieceRef.To(files.Pieces.ToList().IndexOf(fruit)), new[] { Set("开局颜色", (int)Colors.Red) });
+            draft.Put(vault, At(2, 0), new[] { Set("组号", 12), new Opening(GameComponents.All.FindOpening("颜色次数"), new ColorCounts { Red = 2, Blue = 1 }), inside });
             var level = draft.ToDef();
             level.ExitCells = new[] { 12, 14 };
             level.BirthCells = new[] { 0, 3 };
             level.WaterCells = new[] { 5, 6, 7 };
             int kind = files.Pieces.ToList().IndexOf(fruit), target = files.Pieces.ToList().IndexOf(arrow);
-            level.Goals = new[] { new Goal(kind, CountKind.Cleared, 20, Colors.Red | Colors.Blue), new Goal(target, CountKind.Cleared, Goal.All) };
+            level.Goals = new[] { new Goal(kind, CountKind.Cleared, 20, Colors.Red | Colors.Blue), new Goal(target, CountKind.Cleared, Goal.All), Goal.AllWatered };
             level.Groups = new[] { new GroupGoal(12, new[] { new Collect(kind, 5, Colors.Green), new Collect(target, 1) }) };
             string text = LevelFile.Write(level, files.Pieces);
             files.Write("a", text);

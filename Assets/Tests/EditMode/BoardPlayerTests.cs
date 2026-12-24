@@ -21,7 +21,7 @@ namespace Match3.Tests.EditMode
     /// 谁等谁：一件事只等引起它的，和它要碰的；不相干的同时演。
     /// 盘面用文字摆：大写字母是水果，<c>d</c> 无人机，<c>@</c> 彩球，<c>*</c> 炸弹，<c>x</c> 吃溅射的箱子（只在测试里有）。不补充，水果上面空了也没有新的掉下来。
     /// </summary>
-    public class BoardPlayerTests
+    public partial class BoardPlayerTests
     {
         const float Frame = 1f / 60f;
 
@@ -51,10 +51,10 @@ namespace Match3.Tests.EditMode
             pieces = content.Pieces.Append(new PieceDef("box", "箱子", new Blueprint(GameComponents.All.Value(health))))
                 .Append(new PieceDef("wide-box", "大箱子", new Blueprint(GameComponents.All.Value(health)), width: 3, height: 2))
                 .Append(new PieceDef("snow", "雪", new Blueprint(GameComponents.All.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Ground))
-                .Append(new PieceDef("ice", "冰", new Blueprint(GameComponents.All.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Cover)).ToList();
+                .Append(new PieceDef("ice", "冰", new Blueprint(GameComponents.All.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Cover)).Concat(Obstacles()).ToList();
             var fallback = AssetDatabase.LoadAssetAtPath<GameObject>(GameAssets.Root + LevelAssets.Fallback);
             views = content.Pieces.Select(piece => AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf(piece.Id)).Prefab)
-                .Concat(Enumerable.Repeat(fallback, 4)).Select(prefab => prefab.GetComponent<PieceView>()).ToList();
+                .Concat(Enumerable.Repeat(fallback, pieces.Count - content.Pieces.Count)).Select(prefab => prefab.GetComponent<PieceView>()).ToList();
             scene = EditorSceneManager.NewPreviewScene();
             root = new GameObject("Board").transform;
             SceneManager.MoveGameObjectToScene(root.gameObject, scene);

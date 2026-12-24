@@ -47,7 +47,7 @@ namespace Match3.Client
     /// 播放棋盘。开局按局面摆一遍，之后只照事件记录播放，不自己推算结果。
     /// 一格是一个单位，(列, −行) 是格子中心，整个棋盘居中。占几格的棋子放在那几格的正中。
     /// <para>时间由外面用 <see cref="Advance"/> 往前推，所以游戏和编辑器里的预览用的是同一份。</para>
-    /// <para>这个文件写每件事怎么演，什么时候演在 BoardPlayer.Plan.cs 里排。</para>
+    /// <para>这个文件写每件事怎么演，什么时候演在 BoardPlayer.Plan.cs 里排，下落的在 BoardPlayer.Falls.cs。</para>
     /// </summary>
     public sealed partial class BoardPlayer
     {
@@ -118,7 +118,7 @@ namespace Match3.Client
 
             bool sameCells = state != null && SameCells(state.Board, newState.Board);
             state = newState;
-            holds = new CellHolds(state.Board);
+            holds = new CellHolds(state.Board.CellCount);
             now = 0f;
             root.position = new Vector3(-(state.Board.Width - 1) / 2f, (state.Board.Height - 1) / 2f, 0f);
             if (!sameCells) BuildCells();
@@ -353,16 +353,6 @@ namespace Match3.Client
             Acted?.Invoke(piece, PieceAct.Move, timing.Move);
         }
 
-        void Fall(in GameEvent e, float start, float seconds)
-        {
-            var to = CenterOf(KindOf(e.Entity), e.To);
-            if (e.Kind == EventKind.Spawned) Appear(e, to + Vector3.up * (state.Board.Y(e.To) - e.From), made: false);   // From 是第几行：−1 是顶上一格，往上依次排
-            var piece = pieces[e.Entity.Id];
-            piece.PlayDrop();
-            tweens.Move(piece.transform, to, start, seconds, speedUp: true, land);
-            Acted?.Invoke(piece, PieceAct.Drop, seconds);
-        }
-
         void Land(Transform faller)
         {
             var piece = faller.GetComponent<PieceView>();
@@ -474,9 +464,10 @@ namespace Match3.Client
         Vector3 PositionOf(int cell) => new Vector3(state.Board.X(cell), -state.Board.Y(cell), 0f);
 
         /// <summary>这种棋子的左上角在 <paramref name="cell"/> 时，它占的那块地方的正中。只占一格的就是那一格。</summary>
-        Vector3 CenterOf(int kind, int cell)
+        Vector3 CenterOf(int kind, int cell) => CenterOf(state.Config.Pieces[kind], cell);
+
+        Vector3 CenterOf(PieceDef def, int cell)
         {
-            var def = state.Config.Pieces[kind];
             return PositionOf(cell) + new Vector3((def.Width - 1) / 2f, (1 - def.Height) / 2f, 0f);
         }
 
