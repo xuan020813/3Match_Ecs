@@ -60,6 +60,17 @@ namespace Match3.Tests.EditMode
         }
 
         [Test]
+        public void An_unfinished_replacement_is_explained_and_skipped()
+        {
+            Edit("replaces.Array.data[0].key", key => key.stringValue = "");
+            StringAssert.Contains("「key」不能是空的", Problems().Single());
+
+            Edit("replaces.Array.data[0].to", to => to.objectReferenceValue = null);
+            Assert.AreEqual("替换第 1 行：两个棋子都要选", Problems().Single());
+            Assert.IsEmpty(rules.ToRules(PieceLibrary.All(), new List<string>()).Replaces);
+        }
+
+        [Test]
         public void A_deleted_piece_is_not_the_same_as_no_piece()
         {
             var gone = ScriptableObject.CreateInstance<PieceAsset>();
@@ -77,6 +88,8 @@ namespace Match3.Tests.EditMode
             CollectionAssert.AreEqual(new[] { "由无人机和无人机组合成" }, RulesExport.MentionsOf(Piece("double-drone")).Select(one => one.Text));
             Assert.IsEmpty(RulesExport.MentionsOf(Piece("fruit")));
             CollectionAssert.IsSubsetOf(new[] { "合成（竖）", "合成（横）" }, RulesExport.MentionsOf(Piece("rocket")).Select(one => one.Text));
+            CollectionAssert.Contains(RulesExport.MentionsOf(Piece("rainbow")).Select(one => one.Text), "带有 super_ball 时，换成超级彩球");
+            Assert.AreEqual("带有 super_ball 时，替换彩球", RulesExport.MentionsOf(Piece("super-rainbow")).First().Text);
         }
     }
 }

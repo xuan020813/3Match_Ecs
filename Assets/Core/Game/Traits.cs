@@ -29,6 +29,14 @@ namespace Match3.Game
             return (Color & ~color.Options) == 0 && (Axis & ~axis.Options) == 0;
         }
 
+        /// <summary>变成 <paramref name="piece"/> 以后沿用哪些。它没有这一项，或者不能是这个样子，就是 None。</summary>
+        internal Traits For(PieceDef piece)
+        {
+            piece.Components.TryGet(out PieceColor color);
+            piece.Components.TryGet(out PieceAxis axis);
+            return new Traits(Color & color.Options, Axis & axis.Options);
+        }
+
         /// <summary>指定了的都写给这个棋子。它要有对应的组件。</summary>
         internal void Write(World world, Entity entity)
         {

@@ -12,6 +12,7 @@ namespace Match3.Game
         [Label("整排")] Line,
         /// <summary>一整行加一整列，和方向无关。</summary>
         [Label("行列十字")] LineCross,
+        [Label("全盘")] Board,
     }
 
     /// <summary>以一个棋子或一格为中心的一片，例如方形 5。</summary>
@@ -48,8 +49,9 @@ namespace Match3.Game
             // 十字的两条和棋子一样宽，行列十字的两条是「大小」那么宽。
             var (armLeft, armRight, armTop, armBottom) = Shape == AreaShape.LineCross ? (left, right, top, bottom) : (x, x + width, y, y + height);
             bool cross = Shape == AreaShape.Cross || Shape == AreaShape.LineCross;
-            if (Shape == AreaShape.LineCross || Shape == AreaShape.Line && axis == Axes.Horizontal) { left = 0; right = board.Width; }
-            if (Shape == AreaShape.LineCross || Shape == AreaShape.Line && axis == Axes.Vertical) { top = 0; bottom = board.Height; }
+            bool all = Shape == AreaShape.Board || Shape == AreaShape.LineCross;
+            if (all || Shape == AreaShape.Line && axis == Axes.Horizontal) { left = 0; right = board.Width; }
+            if (all || Shape == AreaShape.Line && axis == Axes.Vertical) { top = 0; bottom = board.Height; }
 
             int count = 0;
             for (int row = Math.Max(0, top); row < Math.Min(board.Height, bottom); row++)

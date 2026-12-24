@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Match3.Client;
 using Match3.Content;
+using Match3.Game;
 using UnityEditor;
 using UnityEngine;
 
@@ -22,15 +23,38 @@ namespace Match3.Authoring.Editor
 
         public static string OutputOf(string assetPath) => Output + "/" + Path.GetFileNameWithoutExtension(assetPath) + ".json";
 
-        public static string TextOf(PieceAsset piece) => PieceFile.Write(piece.ToDef());
+        public static string TextOf(PieceAsset piece)
+        {
+            var used = UsedBy(piece);
+            return PieceFile.Write(piece.ToDef(used), DefsOf(used));
+        }
+
+        /// <summary>参数里选的别的棋子，读得出来的。</summary>
+        static List<PieceAsset> UsedBy(PieceAsset piece) => piece.References.Select(one => one.Piece).Where(one => one != null && !one.HasBrokenCards).Distinct().ToList();
+
+        static List<PieceDef> DefsOf(IEnumerable<PieceAsset> pieces) => pieces.Select(piece => piece.ToDef()).ToList();
 
         /// <summary>没有预制体、没有配图都不算问题，游戏里显示边框和名字；预制体不能当棋子用才算。</summary>
         public static IReadOnlyList<string> Problems(PieceAsset piece)
         {
+            var problems = OwnProblems(piece).ToList();
+            // 用到的棋子没有导出，这一个导出了游戏也读不了。
+            var reached = new List<PieceAsset> { piece };
+            for (int i = 0; i < reached.Count; i++) reached.AddRange(UsedBy(reached[i]).Except(reached).ToList());
+            foreach (var other in reached.Skip(1))
+                if (OwnProblems(other).Count > 0) problems.Add(piece.name + "：用到的「" + other.DisplayName + "」自己还没配好");
+            return problems;
+        }
+
+        static IReadOnlyList<string> OwnProblems(PieceAsset piece)
+        {
             var same = PieceAsset.PathsOf(piece.name);
             if (same.Length > 1) return new[] { "编号 " + piece.name + " 有 " + same.Length + " 个棋子在用，改掉多余的：" + string.Join("、", same) };
             if (piece.HasBrokenCards) return new[] { piece.name + "：有组件读不出来" };
-            var problems = PieceFile.Check(TextOf(piece), piece.name).ToList();
+            var problems = PieceFile.Check(TextOf(piece), piece.name, DefsOf(UsedBy(piece))).ToList();
+            foreach (var (card, other) in piece.References)
+                if (other == null) problems.Add(piece.name + "：「" + card.Component.Name + "」选的棋子已经被删掉了");
+                else if (other.HasBrokenCards) problems.Add(piece.name + "：「" + card.Component.Name + "」选的「" + other.DisplayName + "」有组件读不出来");
             if (piece.Prefab != null && !piece.Prefab.TryGetComponent<PieceView>(out _)) problems.Add(piece.name + "：预制体 " + piece.Prefab.name + " 的根上没有 PieceView");
             return problems;
         }
@@ -45,7 +69,11 @@ namespace Match3.Authoring.Editor
                 if (left != null) Export(left);
                 else if (File.Exists(OutputOf(path))) AssetDatabase.DeleteAsset(OutputOf(path));
             }
-            if (imported.Concat(moved).Concat(deleted).Any(path => IsPiece(path) || path == BoardRulesAsset.Path)) RulesExport.Export();
+            var changed = imported.Concat(moved).Concat(deleted).ToList();
+            // 用到了别的棋子的，内容里写着它的编号；它改名、删掉、配好了，都要重来一遍。
+            if (changed.Any(IsPiece))
+                foreach (var piece in PieceLibrary.All().Where(piece => piece.References.Any())) Export(AssetDatabase.GetAssetPath(piece));
+            if (changed.Any(path => IsPiece(path) || path == BoardRulesAsset.Path)) RulesExport.Export();
         }
 
         static void Export(string path)

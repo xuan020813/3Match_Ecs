@@ -20,18 +20,22 @@ namespace Match3.Tests.PlayMode
     public class PlayOneGameTests
     {
         [UnityTest, Timeout(300000)]
-        public IEnumerator A_whole_game_can_be_played_and_saved()
+        public IEnumerator A_whole_game_can_be_played_and_saved([Values(false, true)] bool super)
         {
             yield return SceneManager.LoadSceneAsync("Play");
             var play = Object.FindAnyObjectByType<PlayController>();
             for (float limit = Time.realtimeSinceStartup + 30f; play.State == null && Time.realtimeSinceStartup < limit;) yield return null;
             Assert.IsNotNull(play.State, "资源没有载入");
-            UseSeed(play, SeedWithEverything(play.State.Config));
+            var config = play.State.Config;
+            var keys = super ? new[] { "super_ball" } : new string[0];
+            typeof(PlayController).GetField("keys", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(play, keys);
+            UseSeed(play, SeedWithEverything(config, keys));
+            CollectionAssert.AreEqual(keys, play.Replay.Keys);
             Time.timeScale = 10f;
 
             // 用同样的种子另开一局来找能走的操作，不碰正在玩的这一局。
             var scout = new BoardRunner();
-            var copy = scout.NewGame(play.State.Config, play.Replay.Seed);
+            var copy = scout.NewGame(config, play.Replay.Seed, keys);
             var picker = new Rng(play.Replay.Seed);
             while (play.State.Outcome == Outcome.Playing
                    && RandomPlayer.TryStep(scout, copy, ref picker, out var input, out var expected))
@@ -86,21 +90,33 @@ namespace Match3.Tests.PlayMode
             play.NewGame();
         }
 
-        /// <summary>照着随机走完整一局，合成、寻路、组合都出现过。</summary>
-        static ulong SeedWithEverything(GameConfig config)
+        /// <summary>照着随机走完整一局，合成、寻路、组合、彩球都出现过；换成超级彩球的，要一次选中两种颜色。</summary>
+        static ulong SeedWithEverything(GameConfig config, string[] keys)
         {
             var wanted = new[] { EventKind.Merged, EventKind.Flew, EventKind.Left };
             var scout = new BoardRunner();
             for (ulong seed = 1; seed < 3000; seed++)
             {
-                var game = scout.NewGame(config, seed);
+                var game = scout.NewGame(config, seed, keys);
                 var picker = new Rng(seed);
                 var seen = new HashSet<EventKind>();
+                bool ball = false;
                 while (game.Outcome == Outcome.Playing && RandomPlayer.TryStep(scout, game, ref picker, out _, out var result))
-                    foreach (var e in result.Events) seen.Add(e.Kind);
-                if (wanted.All(seen.Contains)) return seed;
+                    foreach (var e in result.Events)
+                    {
+                        seen.Add(e.Kind);
+                        ball |= e.Kind == EventKind.Attacked && !e.Entity.IsNone && Count(e.Traits.Color) == (keys.Length > 0 ? 2 : 1);
+                    }
+                if (ball && wanted.All(seen.Contains)) return seed;
             }
             throw new AssertionException("没有找到这样的一局");
+
+            static int Count(Colors colors)
+            {
+                int count = 0;
+                for (int bits = (int)colors; bits != 0; bits &= bits - 1) count++;
+                return count;
+            }
         }
 
         /// <summary>第一步是横着三连，什么也没有生成，也没有接着连消。</summary>

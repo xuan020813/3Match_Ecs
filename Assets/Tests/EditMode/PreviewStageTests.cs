@@ -196,6 +196,106 @@ namespace Match3.Tests.EditMode
             float StartOf(PreviewTimeline timeline, string name) => timeline.Others.Single(row => row.Name == name).Spans.Single(span => span.Name == "死亡").Start;
         }
 
+        /// <summary>彩球一根一根射，射中的亮着等，射完再和它一起死。没射到的只是掉下来。</summary>
+        [Test]
+        public void A_ball_shoots_one_by_one_and_then_everything_dies_together()
+        {
+            stage.Dispose();
+            stage = new PreviewStage(AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("rainbow")), 5, 4, new BoardTiming());
+            var timeline = Show(PreviewMove.Destroy(Focus), Fruit(Right), Fruit(15), Fruit(16, Colors.Red), Fruit(Above));
+            CollectionAssert.AreEqual(new[] { "发射动画", "光线", "收尾特效" }, Names(timeline.Own));
+            var rays = timeline.Own[1].Spans;
+            Assert.AreEqual(3, rays.Count);
+            Assert.Greater(rays[1].Start, rays[0].Start + 0.05f);
+            Assert.Greater(rays[2].Start, rays[1].Start + 0.05f);
+
+            var struck = timeline.Others.Where(row => Spans(row).Contains("亮着等")).ToArray();
+            CollectionAssert.AreEquivalent(new[] { "右边的棋子", "左2的棋子", "上面的棋子" }, Names(struck));
+            Assert.AreEqual(3, struck.Select(row => row.Spans[0].Start).Distinct().Count());
+            foreach (var row in struck)
+            {
+                Assert.AreEqual(timeline.DiedAt, row.Spans[0].End, Frame * 1.5f);
+                Assert.AreEqual(timeline.DiedAt, row.Spans.Single(span => span.Name == "死亡").Start, Frame * 1.5f);
+            }
+            stage.Seek(timeline.Length);
+            Assert.AreEqual(1, stage.Others.Count(), "左边那个红的不是这种颜色");
+        }
+
+        /// <summary>超级彩球：最多的两种颜色一起选中，一起死；第三种留着。</summary>
+        [Test]
+        public void A_super_ball_strikes_two_colors()
+        {
+            stage.Dispose();
+            stage = new PreviewStage(AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("super-rainbow")), 5, 4, new BoardTiming());
+            var timeline = Show(PreviewMove.Destroy(Focus), Fruit(Right), Fruit(15), Fruit(16, Colors.Red), Fruit(Above, Colors.Red), Fruit(19, Colors.Green));
+            Assert.AreEqual(4, timeline.Own.Single(row => row.Name == "光线").Spans.Count);
+            var struck = timeline.Others.Where(row => Spans(row).Contains("亮着等")).ToArray();
+            Assert.AreEqual(4, struck.Length);
+            Assert.IsTrue(struck.All(row => Mathf.Abs(row.Spans.Single(span => span.Name == "死亡").Start - timeline.DiedAt) < Frame * 1.5f));
+            stage.Seek(timeline.Length);
+            Assert.AreEqual(1, stage.Others.Count());
+        }
+
+        /// <summary>全盘炸两遍：炸完一遍，等够间隔，再炸一遍；上面的等两遍都炸完才掉。</summary>
+        [Test]
+        public void A_double_blast_waits_and_blows_up_again()
+        {
+            stage.Dispose();
+            var piece = AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("super-rainbow-rainbow"));
+            stage = new PreviewStage(piece, 5, 4, new BoardTiming());
+            var timeline = Show(PreviewMove.Destroy(Focus), Fruit(Right), Fruit(15));
+            CollectionAssert.AreEqual(new[] { "前摇特效", "死亡特效", "间隔特效", "再炸特效" }, Names(timeline.Own));
+            var between = timeline.Own[2].Spans.Single();
+            Assert.AreEqual(timeline.DiedAt, timeline.Own[1].Spans.Single().Start, Frame * 1.5f);
+            Assert.AreEqual(timeline.DiedAt, between.Start, Frame * 1.5f);
+            Assert.AreEqual(between.End, timeline.Own[3].Spans.Single().Start, Frame * 1.5f);
+            Assert.AreEqual(1.9f, between.Seconds, Frame * 1.5f);
+            Assert.IsTrue(timeline.Others.All(row => row.Spans.Single().Start < timeline.DiedAt + 0.5f), "第一遍就都打掉了");
+        }
+
+        /// <summary>只炸一遍的，画面卡片里不显示「每遍间隔」和「间隔特效」。</summary>
+        [Test]
+        public void Only_repeated_blasts_ask_for_what_goes_between()
+        {
+            Assert.AreEqual(2, UnusedIn("bomb"));
+            Assert.AreEqual(0, UnusedIn("super-rainbow-rainbow"));
+
+            static int UnusedIn(string id)
+            {
+                var piece = AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf(id));
+                return piece.Prefab.GetComponent<ExplosionView>().UnusedBy(piece.ToDef()).Length;
+            }
+        }
+
+        /// <summary>勾了「开局带有」，五连做出来的就是换过的那一种。</summary>
+        [TestCase(null, "rainbow")]
+        [TestCase("super_ball", "super-rainbow")]
+        public void A_line_of_five_makes_what_the_opening_key_says(string key, string made)
+        {
+            stage.Dispose();
+            stage = new PreviewStage(fruit, 5, 4, new BoardTiming(), key == null ? null : new[] { key });
+            var sandbox = stage.Replay(new[]
+            {
+                PreviewMove.Change(Focus, Colors.Red), Fruit(15), Fruit(16), Fruit(Right), Fruit(19), Fruit(Above), PreviewMove.Swap(Focus, Above),
+            });
+            Assert.AreEqual(made, stage.PieceAt(sandbox, Focus).name);
+        }
+
+        /// <summary>转换为炸弹：射中就变，全部变完才一起炸，自己的格子里也有一个。</summary>
+        [Test]
+        public void A_converting_ball_changes_each_one_when_it_is_struck()
+        {
+            stage.Dispose();
+            stage = new PreviewStage(AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("rainbow-bomb")), 5, 4, new BoardTiming());
+            var timeline = Show(PreviewMove.Destroy(Focus), Fruit(Right), Fruit(15), Fruit(16, Colors.Red));
+            var made = timeline.Others.Where(row => row.Name == "新放的棋子").ToArray();
+            Assert.AreEqual(3, made.Length);
+            Assert.AreEqual(2, made.Count(row => Spans(row).Contains("亮着等") && row.Spans[0].Start < timeline.DiedAt - 0.3f));
+            Assert.IsTrue(made.All(row => row.Spans.Single(span => span.Name == "死亡").Start >= timeline.DiedAt - Frame));
+            stage.Seek(timeline.Length);
+            Assert.IsEmpty(stage.Others);
+        }
+
         [Test]
         public void The_next_piece_of_the_same_kind_takes_over_after_the_focused_one_is_gone()
         {

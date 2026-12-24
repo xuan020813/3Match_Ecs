@@ -1,3 +1,4 @@
+using System;
 using Match3.Ecs;
 
 namespace Match3.Game
@@ -49,6 +50,31 @@ namespace Match3.Game
         {
             int dx = X(a) - X(b), dy = Y(a) - Y(b);
             return dx * dx + dy * dy == 1;
+        }
+
+        /// <summary>在前 <paramref name="count"/> 格后面，接上它们上下左右的格子，每格只写一次。返回一共几格。</summary>
+        internal int AddNeighbours(Span<int> cells, int count)
+        {
+            Span<bool> taken = stackalloc bool[CellCount];
+            taken.Clear();
+            for (int i = 0; i < count; i++) taken[cells[i]] = true;
+            int total = count;
+            for (int i = 0; i < count; i++)
+            {
+                int x = X(cells[i]), y = Y(cells[i]);
+                Add(x, y - 1, cells, taken, ref total);
+                Add(x - 1, y, cells, taken, ref total);
+                Add(x + 1, y, cells, taken, ref total);
+                Add(x, y + 1, cells, taken, ref total);
+            }
+            return total;
+        }
+
+        void Add(int x, int y, Span<int> cells, Span<bool> taken, ref int total)
+        {
+            if (!Inside(x, y) || taken[Cell(x, y)]) return;
+            taken[Cell(x, y)] = true;
+            cells[total++] = Cell(x, y);
         }
 
         internal void Put(Entity entity, in Unit unit) => Fill(unit, entity);

@@ -14,7 +14,6 @@ namespace Match3.Game
         readonly MergeSystem merge;
         Colors[] colors = Array.Empty<Colors>();
         bool[] matched = Array.Empty<bool>();
-        bool[] taken = Array.Empty<bool>();
         readonly List<int> group = new List<int>();
         int[] cells = Array.Empty<int>();
 
@@ -35,7 +34,8 @@ namespace Match3.Game
                 group.Sort();
                 var rule = RuleFor(state.Config.Rules.Matches, state.Board.Width);
                 if (rule.Product != MatchRule.Nothing) merge.Prepare(state, rule, group, landing, other);
-                int count = AddNeighbours(state.Board);
+                group.CopyTo(cells);
+                int count = state.Board.AddNeighbours(cells, group.Count);
                 var attack = new Attack(default, DamageKinds.Match, 1, group[0], colors[cell], splash: count - group.Count);
                 state.Attacks.Enqueue(attack, new ReadOnlySpan<int>(cells, 0, count));
             }
@@ -65,7 +65,7 @@ namespace Match3.Game
         /// 这一格能匹配的颜色；没有颜色或不可匹配就是 None。
         /// 最上层的吃得下这次匹配才参与；不然打了也没有变化，会一直匹配下去。
         /// </summary>
-        static Colors ColorAt(GameState state, int cell)
+        public static Colors ColorAt(GameState state, int cell)
         {
             var entity = state.Board.At(Layer.Main, cell);
             if (entity.IsNone || !state.World.TryGet(entity, out PieceColor color)) return Colors.None;
@@ -80,7 +80,6 @@ namespace Match3.Game
             {
                 colors = new Colors[board.CellCount];
                 matched = new bool[board.CellCount];
-                taken = new bool[board.CellCount];
                 cells = new int[board.CellCount];
             }
             for (int cell = 0; cell < colors.Length; cell++) colors[cell] = ColorAt(state, cell);
@@ -155,30 +154,6 @@ namespace Match3.Game
                 Join(board, start, x + 1, y);
                 Join(board, start, x, y + 1);
             }
-        }
-
-        /// <summary>把这一组写进 <see cref="cells"/>，后面接上它的邻格，每格只写一次。返回一共几格。</summary>
-        int AddNeighbours(Board board)
-        {
-            int count = 0;
-            foreach (int cell in group) Take(cell, ref count);
-            for (int i = 0; i < group.Count; i++)
-            {
-                int x = board.X(group[i]), y = board.Y(group[i]);
-                if (board.Inside(x, y - 1)) Take(board.Cell(x, y - 1), ref count);
-                if (board.Inside(x - 1, y)) Take(board.Cell(x - 1, y), ref count);
-                if (board.Inside(x + 1, y)) Take(board.Cell(x + 1, y), ref count);
-                if (board.Inside(x, y + 1)) Take(board.Cell(x, y + 1), ref count);
-            }
-            for (int i = 0; i < count; i++) taken[cells[i]] = false;
-            return count;
-        }
-
-        void Take(int cell, ref int count)
-        {
-            if (taken[cell]) return;
-            taken[cell] = true;
-            cells[count++] = cell;
         }
 
         void Join(Board board, int start, int x, int y)

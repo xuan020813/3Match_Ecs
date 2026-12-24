@@ -16,6 +16,7 @@ namespace Match3.Game
             new ExplosionSystem(),
             new SeekSystem(),
             new AxisSystem(),
+            new ColorBallSystem(),
         };
     }
 }

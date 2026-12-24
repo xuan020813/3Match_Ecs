@@ -21,7 +21,7 @@ namespace Match3.Authoring.Editor
         public static IReadOnlyList<string> Problems(BoardRulesAsset rules, out string text)
         {
             var pieces = PieceLibrary.All().Where(piece => PieceExport.Problems(piece).Count == 0).ToList();
-            var defs = pieces.Select(piece => piece.ToDef()).ToList();
+            var defs = pieces.Select(piece => piece.ToDef(pieces)).ToList();
             var problems = new List<string>();
             var made = rules.ToRules(pieces, problems);
             text = RulesFile.Write(made, defs);
@@ -44,13 +44,19 @@ namespace Match3.Authoring.Editor
             AssetDatabase.ImportAsset(Output);
         }
 
-        /// <summary>规则里提到这个棋子的地方：由什么合成，和谁组合。<c>Shape</c> 是形状，不是匹配表里的就是空的。</summary>
+        /// <summary>规则里提到这个棋子的地方：由什么合成，换成谁，和谁组合。<c>Shape</c> 是形状，不是匹配表里的就是空的。</summary>
         public static IEnumerable<(string[] Shape, string Text)> MentionsOf(PieceAsset piece)
         {
             var rules = Asset;
             if (rules == null) yield break;
             foreach (var row in rules.Matches)
                 if (row.product == piece) yield return (row.shape, "合成" + AxisText(row.axis & BoardRulesAsset.AxesOf(piece)) + (row.trigger ? "，并立即触发" : ""));
+            foreach (var row in rules.Replaces)
+            {
+                if (row.from == null || row.to == null) continue;
+                if (row.from == piece) yield return (null, "带有 " + row.key + " 时，换成" + row.to.DisplayName);
+                if (row.to == piece) yield return (null, "带有 " + row.key + " 时，替换" + row.from.DisplayName);
+            }
             foreach (var row in rules.Combines)
             {
                 if (row.first == null || row.second == null || row.product == null) continue;

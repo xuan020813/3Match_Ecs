@@ -10,13 +10,14 @@ using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，「十字 3」这样的范围，还有排好先后的「终点规则」。</summary>
+    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，「十字 3」这样的范围，排好先后的「终点规则」，还有棋子的编号，没有选就是 null。</summary>
     static class FieldCodec
     {
         /// <summary>读不出来时返回 false，<paramref name="problem"/> 说明应该怎么写。</summary>
         /// <param name="one">可以多选的枚举，在这里只能选一个。</param>
         /// <param name="except">枚举里不能选的那一项。</param>
-        public static bool TryRead(JToken token, Type type, out object value, out string problem, int min = int.MinValue, int max = int.MaxValue, bool one = false, int except = -1)
+        /// <param name="ids">全部棋子的编号，<see cref="PieceRef"/> 照它找。</param>
+        public static bool TryRead(JToken token, Type type, out object value, out string problem, int min = int.MinValue, int max = int.MaxValue, bool one = false, int except = -1, IReadOnlyList<string> ids = null)
         {
             value = null;
             problem = null;
@@ -42,6 +43,13 @@ namespace Match3.Content
             {
                 if (token is JArray list && TryReadOrder(list, out var order)) { value = order; return true; }
                 problem = "要写成一串，排在前面的先比，每项最多写一次，能选的有：" + string.Join("、", Labels.Of(typeof(SeekRule)).Select(l => l.Name));
+                return false;
+            }
+            if (type == typeof(PieceRef))
+            {
+                int at = token.Type == JTokenType.String ? ids.ToList().IndexOf((string)token) : -1;
+                if (at >= 0 || token.Type == JTokenType.Null) { value = PieceRef.To(at); return true; }
+                problem = "没有「" + token + "」这个棋子。不选就写 null，能选的有：" + string.Join("、", ids);
                 return false;
             }
             if (type.IsEnum)
@@ -119,12 +127,13 @@ namespace Match3.Content
         }
 
         /// <summary>写成文件里的样子，和 <see cref="TryRead"/> 反过来。</summary>
-        public static string Write(object value, Type type, bool one = false)
+        public static string Write(object value, Type type, bool one = false, IReadOnlyList<string> ids = null)
         {
             if (type == typeof(int)) return ((int)value).ToString(CultureInfo.InvariantCulture);
             if (type == typeof(YesNo)) return (YesNo)value == YesNo.Yes ? "true" : "false";
             if (type == typeof(Area)) return Quote(value.ToString());
             if (type == typeof(SeekOrder)) return "[" + string.Join(", ", ((SeekOrder)value).ToList().Select(rule => Write(rule, typeof(SeekRule)))) + "]";
+            if (type == typeof(PieceRef)) return ((PieceRef)value).IsNone ? "null" : Quote(ids[((PieceRef)value).Index]);
             if (type.IsEnum)
             {
                 int bits = (int)value;

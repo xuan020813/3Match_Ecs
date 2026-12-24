@@ -25,11 +25,15 @@ namespace Match3.Content
             var errors = new List<string>();
 
             var pieces = new List<PieceDef>();
-            foreach (var (name, text) in sorted.Where(f => f.Name.StartsWith(Pieces, StringComparison.Ordinal)))
+            var pieceFiles = sorted.Where(f => f.Name.StartsWith(Pieces, StringComparison.Ordinal)).ToList();
+            var ids = pieceFiles.Select(f => f.Name.Substring(Pieces.Length)).ToList();
+            for (int i = 0; i < ids.Count; i++)
             {
-                var reader = Reader.Open(text, name, errors);
-                if (reader != null) pieces.Add(PieceReader.Read(reader, name.Substring(Pieces.Length)));
+                var reader = Reader.Open(pieceFiles[i].Text, pieceFiles[i].Name, errors);
+                if (reader != null) pieces.Add(PieceReader.Read(reader, ids[i], ids));
             }
+            if (pieces.Count == ids.Count)
+                foreach (var piece in pieces) PieceReader.CheckReferences(piece, pieces, message => errors.Add(Pieces + piece.Id + "：" + message));
             if (errors.Count > 0) throw new ContentException(errors);   // 棋子没读全，规则和关卡的问题就不准
             var rules = ReadRules(sorted, pieces, errors);
 

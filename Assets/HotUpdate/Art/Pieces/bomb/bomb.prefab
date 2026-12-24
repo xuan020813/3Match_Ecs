@@ -10,16 +10,16 @@ PrefabInstance:
     m_Modifications:
     - target: {fileID: 1967677302193516271, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Size.x
-      value: 0.9677419
+      value: 1.25
       objectReference: {fileID: 0}
     - target: {fileID: 1967677302193516271, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Size.y
-      value: 0.9677419
+      value: 1.25
       objectReference: {fileID: 0}
     - target: {fileID: 1967677302193516271, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Sprite
       value: 
-      objectReference: {fileID: 21300000, guid: 389938487060eb24fb29ac01d7d41368, type: 3}
+      objectReference: {fileID: 21300000, guid: 00528cb06a6a9624a9b3542e1705f418, type: 3}
     - target: {fileID: 1967677302193516271, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_WasSpriteAssigned
       value: 1
@@ -122,6 +122,8 @@ MonoBehaviour:
   speed: 1
   windUp: {fileID: 0}
   windUpSpeed: 1
+  interval: 0.5
+  between: {fileID: 0}
 --- !u!114 &8910540198567162063
 MonoBehaviour:
   m_ObjectHideFlags: 0

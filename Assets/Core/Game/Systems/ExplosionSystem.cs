@@ -11,8 +11,10 @@ namespace Match3.Game
             if (!state.World.TryGet(entity, out Explosion explosion)) return;
             var unit = state.World.Get<Unit>(entity);
             Span<int> cells = stackalloc int[state.Board.CellCount];
-            int count = explosion.Area.Cells(state.Board, unit.Cell, unit.Width, unit.Height, Traits.Of(state.World, entity).Axis, cells);
-            state.Attacks.Enqueue(new Attack(entity, DamageKinds.Explosion, explosion.Damage, unit.Cell), cells.Slice(0, count));
+            var axis = Traits.Of(state.World, entity).Axis;
+            int count = explosion.Area.Cells(state.Board, unit.Cell, unit.Width, unit.Height, axis, cells);
+            // 几遍连着排，被它引爆的都排在后面。
+            for (int i = 0; i < explosion.Count; i++) state.Attacks.Enqueue(new Attack(entity, DamageKinds.Explosion, explosion.Damage, unit.Cell, axis: axis), cells.Slice(0, count));
         }
     }
 }

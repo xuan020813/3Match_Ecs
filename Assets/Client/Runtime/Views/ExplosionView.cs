@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Match3.Client
 {
-    /// <summary>爆炸的特效；要先蓄力的，还有爆炸前的那一段。往外波及的快慢是整个棋盘一样的，在 <see cref="BoardTiming"/> 里。</summary>
+    /// <summary>爆炸的特效；要先蓄力的，还有爆炸前的那一段；要炸好几遍的，还有两遍之间的那一段。往外波及的快慢是整个棋盘一样的，在 <see cref="BoardTiming"/> 里。</summary>
     [DisallowMultipleComponent, Label("爆炸"), ViewOf(typeof(Explosion))]
     public sealed class ExplosionView : PieceViewPart
     {
@@ -14,7 +14,15 @@ namespace Match3.Client
         [SerializeField, Label("前摇特效"), CanBeEmpty] GameObject windUp;
         [SerializeField, Label("前摇速度"), Min(0.01f)] float windUpSpeed = 1f;
 
+        [Tooltip("要炸好几遍的，炸完一遍，过多久再炸下一遍")]
+        [SerializeField, Label("每遍间隔"), Min(0f)] float interval = 0.5f;
+        [Tooltip("两遍之间放这个，到下一遍炸开为止")]
+        [SerializeField, Label("间隔特效"), CanBeEmpty] GameObject between;
+
         GameObject shown;
+
+        public override string[] UnusedBy(PieceDef piece)
+            => piece.Components.TryGet(out Explosion explosion) && explosion.Count > 1 ? base.UnusedBy(piece) : new[] { nameof(interval), nameof(between) };
 
         public override void OnShow(PieceDef piece, Traits traits)
         {
@@ -36,10 +44,24 @@ namespace Match3.Client
             return shown != null || windUp != null;
         }
 
+        /// <summary>炸完一遍，等着炸下一遍。返回等多久。</summary>
+        internal float PlayBetween(FxPool pool)
+        {
+            if (between != null) pool.Play(between, 1f, transform.localPosition, interval);
+            return interval;
+        }
+
+        /// <summary>再炸一遍。这时棋子早就不见了，只有特效。</summary>
+        internal void PlayAgain(FxPool pool)
+        {
+            if (shown != null) pool.Play(shown, speed, transform.localPosition);
+        }
+
         public override void PrepareFx(FxPool pool, int each)
         {
             foreach (var one in AxisView.Choices(this, axis => axis.Blasts, fx)) pool.Prepare(one, speed, each);
             if (windUp != null) pool.Prepare(windUp, windUpSpeed, each);
+            if (between != null) pool.Prepare(between, 1f, each);
         }
     }
 }

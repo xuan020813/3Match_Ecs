@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: super-rainbow-rocket
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u8D85\u7EA7\u5F69\u7403+\u706B\u7BAD"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 0
+  prefab: {fileID: 6141965892760498339, guid: 6c8c7fe33e138bb4cba7280d004bc598, type: 3}
+  cards:
+  - rid: 2936638855388594966
+  - rid: 2936638855388594967
+  - rid: 2936638855388594968
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638855388594966
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 4
+    - rid: 2936638855388594967
+      type: {class: PieceAxisCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Options: 3
+    - rid: 2936638855388594968
+      type: {class: ColorBallCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Count: 2
+        into: {fileID: 11400000, guid: 300df655c78e6cf469eadef284d89ef3, type: 2}

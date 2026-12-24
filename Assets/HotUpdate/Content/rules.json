@@ -1,5 +1,6 @@
 {
   "匹配": [
+    { "形状": ["#####"], "可旋转": true, "可镜像": false, "生成": "rainbow", "立即触发": false },
     { "形状": ["###", "..#", "..#"], "可旋转": true, "可镜像": true, "生成": "bomb", "立即触发": false },
     { "形状": ["###", ".#.", ".#."], "可旋转": true, "可镜像": true, "生成": "bomb", "立即触发": false },
     { "形状": [".#.", "###", ".#."], "可旋转": true, "可镜像": false, "生成": "bomb", "立即触发": false },
@@ -8,12 +9,24 @@
     { "形状": ["##", "##"], "可旋转": false, "可镜像": false, "生成": "drone", "立即触发": false },
     { "形状": ["###"], "可旋转": true, "可镜像": false }
   ],
+  "替换": [
+    { "key": "super_ball", "棋子": "rainbow", "换成": "super-rainbow" }
+  ],
   "组合": [
     { "棋子": ["drone", "drone"], "生成": "double-drone" },
     { "棋子": ["bomb", "bomb"], "生成": "bomb-bomb" },
     { "棋子": ["bomb", "drone"], "生成": "drone-bomb" },
     { "棋子": ["rocket", "rocket"], "生成": "rocket-rocket" },
     { "棋子": ["bomb", "rocket"], "生成": "rocket-bomb" },
-    { "棋子": ["drone", "rocket"], "生成": "drone-rocket" }
+    { "棋子": ["drone", "rocket"], "生成": "drone-rocket" },
+    { "棋子": ["rainbow", "rainbow"], "生成": "rainbow-rainbow" },
+    { "棋子": ["rainbow", "bomb"], "生成": "rainbow-bomb" },
+    { "棋子": ["rainbow", "rocket"], "生成": "rainbow-rocket" },
+    { "棋子": ["rainbow", "drone"], "生成": "rainbow-drone" },
+    { "棋子": ["super-rainbow", "super-rainbow"], "生成": "super-rainbow-rainbow" },
+    { "棋子": ["super-rainbow", "rainbow"], "生成": "super-rainbow-rainbow" },
+    { "棋子": ["super-rainbow", "bomb"], "生成": "super-rainbow-bomb" },
+    { "棋子": ["super-rainbow", "rocket"], "生成": "super-rainbow-rocket" },
+    { "棋子": ["super-rainbow", "drone"], "生成": "super-rainbow-drone" }
   ]
 }

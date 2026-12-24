@@ -1,5 +1,6 @@
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Match3.Authoring;
 using Match3.Authoring.Editor;
 using Match3.Client;
@@ -14,16 +15,43 @@ namespace Match3.Tests.EditMode
     public class PieceLibraryTests
     {
         const string Id = "test-only-piece";
+        const string Other = "test-only-other";   // 参数里选了上面那个的
         const string Folder = "test-only-folder", Renamed = "test-only-renamed";
         static readonly string Asset = PieceAsset.Folder + "/" + Id + ".asset", Exported = PieceExport.OutputOf(Asset);
 
         [TearDown]
         public void CleanUp()
         {
-            foreach (var path in PieceAsset.PathsOf(Id)) AssetDatabase.DeleteAsset(path);
+            foreach (var path in PieceAsset.PathsOf(Other).Concat(PieceAsset.PathsOf(Id))) AssetDatabase.DeleteAsset(path);
             foreach (var folder in new[] { Folder, Renamed }) AssetDatabase.DeleteAsset(PieceAsset.Folder + "/" + folder);
             AssetDatabase.DeleteAsset(Exported);
-            AssetDatabase.DeleteAsset(Path.GetDirectoryName(PiecePrefab.PathOf(Id)).Replace('\\', '/'));
+            AssetDatabase.DeleteAsset(PieceExport.OutputOf(Other));
+            foreach (string id in new[] { Id, Other }) AssetDatabase.DeleteAsset(Path.GetDirectoryName(PiecePrefab.PathOf(id)).Replace('\\', '/'));
+        }
+
+        /// <summary>「转换为」选了别的棋子：导出的是它的编号；它没配好、被删掉，都算这一个的问题。</summary>
+        [Test]
+        public void A_piece_can_point_at_another_and_notices_when_it_is_gone()
+        {
+            Assume.That(PieceLibrary.All().Any(PieceLibrary.IsUnsaved), Is.False, "有别的棋子还没存盘，先不替你存");
+            var target = PieceLibrary.Create(Id, "测试用");
+            var ball = PieceLibrary.Create(Other, "测试用彩球");
+            target.Add(GameComponents.All.Get<Health>());   // 没有血量的，转换以后触发不了
+            ball.Add(GameComponents.All.Get<ColorBall>());
+            foreach (var piece in new[] { target, ball })
+                Set(piece, "cards.Array.data[" + piece.Cards.ToList().FindIndex(one => one.Component.Type == typeof(Health)) + "].value.Takes", field => field.intValue = (int)DamageKinds.Explosion);
+            CollectionAssert.IsEmpty(PieceExport.Problems(ball));
+            StringAssert.Contains("\"转换为\": null", PieceExport.TextOf(ball));
+
+            int card = ball.Cards.ToList().FindIndex(one => one.Component.Type == typeof(ColorBall));
+            Set(ball, "cards.Array.data[" + card + "].into", field => field.objectReferenceValue = target);
+            PieceLibrary.Save();
+            CollectionAssert.IsEmpty(PieceExport.Problems(ball));
+            StringAssert.Contains("\"转换为\": \"" + Id + "\"", File.ReadAllText(PieceExport.OutputOf(PieceAsset.PathOf(Other))));
+
+            LogAssert.Expect(LogType.Error, new Regex("棋子没有导出"));
+            Assert.IsTrue(AssetDatabase.DeleteAsset(Asset));
+            Assert.AreEqual(Other + "：「彩球」选的棋子已经被删掉了", PieceExport.Problems(ball).Single());
         }
 
         [Test]
@@ -59,13 +87,13 @@ namespace Match3.Tests.EditMode
             Assert.IsFalse(PieceLibrary.IsUnsaved(piece));
             StringAssert.Contains("测试用二", File.ReadAllText(Exported));
             StringAssert.Contains("0.375", File.ReadAllText(PiecePrefab.PathOf(Id)));
+        }
 
-            void Set(Object target, string name, System.Action<SerializedProperty> change)
-            {
-                var data = new SerializedObject(target);
-                change(data.FindProperty(name));
-                data.ApplyModifiedProperties();
-            }
+        static void Set(Object target, string name, System.Action<SerializedProperty> change)
+        {
+            var data = new SerializedObject(target);
+            change(data.FindProperty(name));
+            data.ApplyModifiedProperties();
         }
 
         /// <summary>目录只是为了好找：换目录、改目录名，导出的内容一个字也不变，引用也不断。</summary>

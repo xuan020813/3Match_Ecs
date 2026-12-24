@@ -49,6 +49,9 @@ namespace Match3.Client
 
         string name;
 
+        internal AnimationClip Clip => clip;
+        internal float Speed => speed;
+
         public void AddTo(PieceView view) => name = view.AddClip(clip, speed);
         public void Play(PieceView view) => view.Play(name);
     }

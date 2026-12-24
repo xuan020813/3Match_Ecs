@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Match3.Ecs;
 using Match3.Game;
@@ -7,7 +8,8 @@ namespace Match3.Content
     /// <summary>读一个棋子文件。</summary>
     static class PieceReader
     {
-        public static PieceDef Read(Reader file, string id)
+        /// <param name="ids">全部棋子的编号，先后和以后的棋子列表一样。用到的别的棋子能不能这样用，读全了再由 <see cref="CheckReferences"/> 检查。</param>
+        public static PieceDef Read(Reader file, string id, IReadOnlyList<string> ids)
         {
             string name = file.Text("名字");
             if (!FieldCodec.TryReadSize(file.Text("占格"), out int width, out int height)) file.Error("「占格」要写成 1x1 这样");
@@ -18,7 +20,7 @@ namespace Match3.Content
                 if (FieldCodec.TryRead(layerText, typeof(Layer), out object value, out string problem)) layer = (Layer)value;
                 else file.Error("「层」" + problem);
             }
-            var components = ReadComponents(file.Child("组件"));
+            var components = ReadComponents(file.Child("组件"), ids);
             file.Done();
 
             var piece = new PieceDef(id, name, components, layer, width, height);
@@ -26,7 +28,7 @@ namespace Match3.Content
             return piece;
         }
 
-        static Blueprint ReadComponents(Reader list)
+        static Blueprint ReadComponents(Reader list, IReadOnlyList<string> ids)
         {
             var values = new List<ComponentValue>();
             if (list == null) return new Blueprint(values);
@@ -41,13 +43,24 @@ namespace Match3.Content
                 {
                     var token = card.Take(field.Name);
                     if (token == null) continue;
-                    if (FieldCodec.TryRead(token, field.Type, out object value, out string problem, field.Min, field.Max, field.One, field.Except)) field.Set(component, value);
+                    if (FieldCodec.TryRead(token, field.Type, out object value, out string problem, field.Min, field.Max, field.One, field.Except, ids)) field.Set(component, value);
                     else card.Error("「" + field.Name + "」" + problem);
                 }
                 card.Done();
                 values.Add(type.ToValue(component));
             }
             return new Blueprint(values);
+        }
+
+        /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
+        /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
+        public static void CheckReferences(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            if (!piece.Components.TryGet(out ColorBall ball) || ball.Into.IsNone) return;
+            var into = pieces[ball.Into.Index];
+            if (!BoardRules.CanMake(piece)) error("「彩球」选了「转换为」，自己就要在棋子层上占 1x1，因为它那一格也会变出一个");
+            if (!BoardRules.CanMake(into)) error("「彩球」的「转换为」只能选棋子层上占 1x1 的棋子，" + into.Name + "不行");
+            if (!into.Components.Has(GameComponents.All.Get<Health>())) error("「彩球」的「转换为」选了" + into.Name + "，它没有「血量」，转换以后触发不了");
         }
 
         static void Check(Reader file, PieceDef piece)

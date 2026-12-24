@@ -21,15 +21,27 @@ namespace Match3.Authoring
         [SerializeField, Min(1)] int width = 1;
         [SerializeField, Min(1)] int height = 1;
         [SerializeField] Layer layer;
+        [SerializeField] bool brush = true;
         [SerializeField] GameObject prefab;
         [SerializeReference] List<ComponentCard> cards = new List<ComponentCard>();
 
         public string DisplayName => displayName;
         public GameObject Prefab => prefab;
+        /// <summary>独立笔刷：做关卡时能不能单独摆它。组合出来的那些不能，它们只在玩的时候出现。只给编辑器用，不导出。</summary>
+        public bool IsBrush => brush;
         public IReadOnlyList<ComponentCard> Cards => cards;
 
         /// <summary>核心认识的棋子定义。</summary>
-        public PieceDef ToDef() => new PieceDef(name, displayName, new Blueprint(cards.Select(card => card.ToValue())), layer, width, height);
+        /// <param name="pieces">参数里选的别的棋子，变成它在这里排第几个。不在里面的当作没有选。</param>
+        public PieceDef ToDef(IReadOnlyList<PieceAsset> pieces = null)
+            => new PieceDef(name, displayName, new Blueprint(cards.Select(card => card.ToValue(pieces))), layer, width, height);
+
+        /// <summary>参数里选的别的棋子。选过又被删掉的也在里面，那时它等于 null。</summary>
+        public IEnumerable<(ComponentCard Card, PieceAsset Piece)> References
+            => cards.Where(card => card != null).SelectMany(card => card.References.Where(piece => !IsUnset(piece)), (card, piece) => (card, piece));
+
+        /// <summary>这一格从来没有选过棋子。选过以后又被删掉的不算，那是一个问题。</summary>
+        public static bool IsUnset(PieceAsset piece) => ReferenceEquals(piece, null) || (piece == null && piece.GetInstanceID() == 0);
 
 #if UNITY_EDITOR
         /// <summary>编号是 <paramref name="id"/> 的资产在哪里，不管在哪个子文件夹。没有就是空的，多于一个就是重复了。</summary>

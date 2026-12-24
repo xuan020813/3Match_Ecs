@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Match3.Content;
 using Match3.Game;
 
@@ -10,6 +11,8 @@ namespace Match3.Server
         UnknownLevel,
         /// <summary>规则或内容的版本和后端不同，没法校验。</summary>
         WrongVersion,
+        /// <summary>录像里开局带的 key，和后端认为该带的不同。</summary>
+        WrongKeys,
         IllegalStep,
     }
 
@@ -35,7 +38,8 @@ namespace Match3.Server
         /// <summary>
         /// 正式接入时，关卡和种子要用后端开局时记下的，不能信客户端传来的；录像里的只适合离线核对。
         /// </summary>
-        public Verification Verify(Replay replay)
+        /// <param name="keys">后端自己判断这一局该带哪些 key，例如查它存的连胜。不给就信录像里的，只适合离线核对。</param>
+        public Verification Verify(Replay replay, IReadOnlyCollection<string> keys = null)
         {
             if (!content.TryGetLevel(replay.Level, out var config))
                 return new Verification { Verdict = Verdict.UnknownLevel, Detail = "没有关卡 " + replay.Level };
@@ -44,8 +48,11 @@ namespace Match3.Server
             if (replay.ContentVersion != config.Version)
                 return new Verification { Verdict = Verdict.WrongVersion, Detail = "内容版本是 " + replay.ContentVersion + "，后端是 " + config.Version };
 
+            if (keys != null && !replay.HasKeys(keys))
+                return new Verification { Verdict = Verdict.WrongKeys, Detail = "开局带的 key 是 [" + string.Join("、", replay.Keys) + "]，后端是 [" + string.Join("、", keys) + "]" };
+
             var runner = new BoardRunner();
-            var state = runner.NewGame(config, replay.Seed);
+            var state = runner.NewGame(config, replay.Seed, replay.Keys);
             int? differentFrom = null;
             for (int i = 0; i < replay.Steps.Count; i++)
             {

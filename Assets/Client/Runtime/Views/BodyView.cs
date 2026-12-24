@@ -27,6 +27,8 @@ namespace Match3.Client
 
         public override void OnMade() => Clips.Made();
         public override void OnLand() => Clips.Land();
+        /// <summary>播别的画面组件指定的一段，直到下一次上场。</summary>
+        internal void Perform(AnimationClip clip) => player.Play(clip);
 
         BodyClips Clips => new BodyClips(player, rest, made, land);
     }

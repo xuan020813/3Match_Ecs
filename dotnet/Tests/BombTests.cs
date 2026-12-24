@@ -7,6 +7,45 @@ namespace Match3.Tests
 {
     public class BombTests
     {
+        // ---- 连着炸好几遍 ----
+
+        /// <summary>第一遍打掉冰，第二遍打底下的水果；没有被冰盖住的不受影响。</summary>
+        [Fact]
+        public void Each_round_hits_whatever_is_on_top_by_then()
+        {
+            GameState After(int times)
+            {
+                var runner = new BoardRunner();
+                var state = runner.NewGame(TestBoard.Config(new[] { "RYSS", "GB?S", "SSSS" }, new[] { "w...", "....", "...." }, custom: TestBoard.Blaster(times)), 1);
+                runner.Step(state, PlayerInput.Click(6));
+                return state;
+            }
+            Assert.Equal(new[] { "RYSS", "GB.S", "SSSS" }, TestBoard.Draw(After(1)));
+            Assert.Equal(new[] { "R.SS", "G..S", "SSSS" }, TestBoard.Draw(After(2)));
+        }
+
+        /// <summary>两遍之间不下落：上面的等两遍都炸完才掉下来，不会被第二遍打到。</summary>
+        [Fact]
+        public void Nothing_falls_between_the_rounds()
+        {
+            var runner = new BoardRunner();
+            var state = runner.NewGame(TestBoard.Config(new[] { "YSS", "RSS", "GSS", "B?S", "PSS" }, custom: TestBoard.Blaster(2)), 1);
+            var events = runner.Step(state, PlayerInput.Click(10)).Events.ToList();
+            Assert.Equal(new[] { "...YR", "SSS.S" }, new[] { 0, 1 }.Select(x => string.Concat(TestBoard.Draw(state).Select(row => row[x]))));
+            Assert.True(events.FindLastIndex(e => e.Kind == EventKind.Attacked) < events.FindIndex(e => e.Kind == EventKind.Fell));
+        }
+
+        /// <summary>炸到的炸弹，等它炸完全部几遍才轮到。</summary>
+        [Fact]
+        public void Bombs_it_sets_off_wait_for_all_of_its_rounds()
+        {
+            var runner = new BoardRunner();
+            var state = runner.NewGame(TestBoard.Config(new[] { "SSSSS", "S?*SS", "SSSSS" }, custom: TestBoard.Blaster(3)), 1);
+            var first = state.Board.Top(6);
+            var sources = runner.Step(state, PlayerInput.Click(6)).Events.Where(e => e.Kind == EventKind.Attacked && e.Damage == DamageKinds.Explosion).Select(e => e.Entity == first).ToArray();
+            Assert.Equal(new[] { true, true, true, false }, sources);
+        }
+
         readonly BoardRunner runner = new BoardRunner();
 
         static int Count(StepResult result, EventKind kind) => result.Events.Count(e => e.Kind == kind);

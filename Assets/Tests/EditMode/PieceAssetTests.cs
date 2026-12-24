@@ -40,7 +40,7 @@ namespace Match3.Tests.EditMode
 
             var data = new SerializedObject(piece);
             for (int i = 0; i < Authored.Length; i++)
-                foreach (var field in Authored[i].Fields)
+                foreach (var field in Authored[i].Fields.Where(field => field.Type != typeof(PieceRef)))   // 选棋子的，资产里存的是引用，卡片各自存
                     Assert.IsNotNull(data.FindProperty("cards").GetArrayElementAtIndex(i).FindPropertyRelative("value." + field.MemberName),
                         "「" + Authored[i].Name + "」的「" + field.Name + "」存不进资产，组件上缺 [Serializable]");
             data.FindProperty("cards").GetArrayElementAtIndex(System.Array.FindIndex(Authored, c => c.Type == typeof(Health)))

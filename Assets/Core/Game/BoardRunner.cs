@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Match3.Ecs;
 
 namespace Match3.Game
@@ -11,7 +12,7 @@ namespace Match3.Game
     public sealed class BoardRunner
     {
         /// <summary>规则代码的版本。改动会让同样的操作算出不同结果时加一，旧录像就不再拿来校验。</summary>
-        public const int RulesVersion = 5;
+        public const int RulesVersion = 6;
 
         /// <summary>一步里最多消几轮。正常玩不会到，只防配置错误造成停不下来。</summary>
         const int MaxRounds = 1000;
@@ -38,9 +39,10 @@ namespace Match3.Game
         }
 
         /// <summary>开一局。返回时盘面已经稳定。</summary>
-        public GameState NewGame(GameConfig config, ulong seed)
+        /// <param name="keys">开局带着哪些 key，见 <see cref="BoardRules.Replaces"/>。只在这里用一次，后面全都照换好的配置走。</param>
+        public GameState NewGame(GameConfig config, ulong seed, IEnumerable<string> keys = null)
         {
-            var state = new GameState(config, seed);
+            var state = new GameState(config.With(keys), seed);
             opening.Run(state);
             Settle(state);
             state.Events.Clear();

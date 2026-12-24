@@ -77,21 +77,15 @@ namespace Match3.Game
         {
             int product = state.Config.Rules.ProductOf(state.World.Get<Unit>(a).Piece, state.World.Get<Unit>(b).Piece);
             if (product < 0) return false;
-            var axis = InheritedAxis(state, state.Config.Pieces[product], a, b);
+            // 分横竖的，沿用原料的方向：先看玩家拖的那个，再看另一个。
+            var traits = Traits.Of(state.World, a);
+            var axis = (traits.Axis != Axes.None ? traits : Traits.Of(state.World, b)).For(state.Config.Pieces[product]).Axis;
             state.Events.Add(GameEvent.Merged(a, to, to));
             state.Events.Add(GameEvent.Merged(b, from, to));
             lifecycle.Leave(state, a);
             lifecycle.Leave(state, b);
             TriggerSystem.SetOff(state, lifecycle.Spawn(state, product, to, axis));
             return true;
-        }
-
-        /// <summary>分横竖的，沿用原料的方向：先看玩家拖的那个，再看另一个。都没有，或者它不能朝这个方向，就照平常随机。</summary>
-        static Axes InheritedAxis(GameState state, PieceDef product, Entity a, Entity b)
-        {
-            if (!product.Components.TryGet(out PieceAxis axis)) return Axes.None;
-            var first = Traits.Of(state.World, a).Axis;
-            return (first != Axes.None ? first : Traits.Of(state.World, b).Axis) & axis.Options;
         }
     }
 }

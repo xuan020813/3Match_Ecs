@@ -213,7 +213,7 @@ namespace Match3.Authoring.Editor
                 if (!box.Open) return;
                 string responds = RespondsTo(card.Part.GetType());
                 if (responds.Length > 0) GUILayout.Label(responds, CardStyles.About);
-                PieceViewPartEditor.Draw(card.Data);
+                PieceViewPartEditor.Draw(card.Data, card.Part.UnusedBy(piece.ToDef()));
                 if (card.Used || card.NeededBy.Length > 0 || !GUILayout.Button("移除这张卡片")) return;
                 PiecePrefab.Remove(card.Part);
                 cards.Clear();

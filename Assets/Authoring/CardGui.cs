@@ -10,11 +10,14 @@ namespace Match3.Authoring
     /// <summary>卡片面板用的控件。参数的名字和范围都来自组件上的 [Field]，卡片里只说画哪个、用哪种控件。</summary>
     public sealed class CardGui
     {
-        readonly SerializedProperty value;
+        readonly SerializedProperty card, value;
         readonly ComponentType component;
+        readonly PieceChooser pieces;
 
-        public CardGui(SerializedProperty card, ComponentType component)
+        public CardGui(SerializedProperty card, ComponentType component, PieceChooser pieces)
         {
+            this.card = card;
+            this.pieces = pieces;
             value = card.FindPropertyRelative(ComponentCard.ValueField);
             this.component = component;
         }
@@ -80,7 +83,13 @@ namespace Match3.Authoring
             Choice(field.Name, Property(member), field.Type, field.Except);
         }
 
-        /// <summary>形状和大小各一行，下面画出盖住哪些格子，中间橙色的是中心。「整排」横竖都画，因为要看那一颗的方向。</summary>
+        /// <summary>选一种棋子。</summary>
+        /// <param name="stored">卡片上存着这个棋子的那个字段。组件里的只有运行时才有。</param>
+        /// <param name="nothing">没有选的时候写什么。</param>
+        public void Piece(string member, string stored, string nothing)
+            => pieces.Draw(EditorGUILayout.GetControlRect(), card.FindPropertyRelative(stored), nothing, Info(member).Name);
+
+        /// <summary>形状和大小各一行，下面画出盖住哪些格子，中间橙色的是中心。「整排」横竖都画，因为要看那一颗的方向；「全盘」画满。</summary>
         /// <param name="label">第一行叫什么，不写就用 [Field] 上的名字。</param>
         public void AreaGrid(string member, string label = null)
         {
@@ -95,12 +104,13 @@ namespace Match3.Authoring
             if (area.Shape == AreaShape.Cell) return;
 
             // 到头的画得比那一条宽一些，看得出是十字。
-            int side = Mathf.Min(area.Shape == AreaShape.Line ? Longest : lines ? Mathf.Max(Longest - 1 + area.Size % 2, area.Size + 2) : area.Size, MaxDrawn);
+            bool all = area.Shape == AreaShape.Board;
+            int side = Mathf.Min(area.Shape == AreaShape.Line || all ? Longest : lines ? Mathf.Max(Longest - 1 + area.Size % 2, area.Size + 2) : area.Size, MaxDrawn);
             var space = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(false, side * DotStep), new GUIContent(" "));
             if (area.Shape != AreaShape.Line)
             {
                 int arm = area.Shape == AreaShape.Cross ? 1 : area.Size, from = side / 2 - arm / 2;
-                Dots(0, side, side, (x, y) => area.Shape == AreaShape.Square || x >= from && x < from + arm || y >= from && y < from + arm);
+                Dots(0, side, side, (x, y) => all || area.Shape == AreaShape.Square || x >= from && x < from + arm || y >= from && y < from + arm);
                 return;
             }
             Dots(0, side, side, (x, y) => y == side / 2);

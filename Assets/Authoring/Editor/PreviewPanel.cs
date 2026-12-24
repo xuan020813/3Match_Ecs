@@ -33,6 +33,7 @@ namespace Match3.Authoring.Editor
         bool playing;
         double lastTick;
         int click;   // Clicks 里的第几个
+        readonly HashSet<string> keys = new HashSet<string>();   // 开局带着的
         int pressed = -1, hovered = -1, landing = -1;
         Vector2 scroll;
         GUIStyle ownLabel, otherLabel, holdLabel, spanLabel;
@@ -79,7 +80,7 @@ namespace Match3.Authoring.Editor
             version = now;
             Dispose();
             var board = Object.FindAnyObjectByType<BoardView>();   // 打开着游戏场景，就用场景里调过的快慢
-            stage = new PreviewStage(piece, width, height, board != null ? board.Timing : new BoardTiming());
+            stage = new PreviewStage(piece, width, height, board != null ? board.Timing : new BoardTiming(), keys);
             stage.Show(done, gesture);
             time = Mathf.Min(time, stage.Timeline.Length);
             stage.Seek(time);
@@ -288,9 +289,29 @@ namespace Match3.Authoring.Editor
                 click = GUILayout.Toolbar(click, Clicks.Select(option => option.Name).ToArray(), EditorStyles.miniButton, GUILayout.MaxWidth(Clicks.Length * 46f));
                 GUILayout.FlexibleSpace();
             }
+            DrawKeys();
             GUILayout.Label(stage.Timeline.Title, EditorStyles.wordWrappedLabel);
 
             void Label(GUIContent text) => GUILayout.Label(text, GUILayout.ExpandWidth(false));
+        }
+
+        /// <summary>替换表里有几个 key 就列几个，勾上就是开局带着它。</summary>
+        void DrawKeys()
+        {
+            var used = RulesExport.Asset == null ? new List<string>() : RulesExport.Asset.Replaces.Select(row => row.key).Where(key => key.Length > 0).Distinct().ToList();
+            if (used.Count == 0) return;
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.Label(new GUIContent("开局带有", "棋盘规则的「替换」照它换棋子。只管合成、组合出来的，自己拖上来的不换"), GUILayout.ExpandWidth(false));
+                foreach (var key in used)
+                {
+                    if (GUILayout.Toggle(keys.Contains(key), key, GUILayout.ExpandWidth(false)) == keys.Contains(key)) continue;
+                    if (!keys.Remove(key)) keys.Add(key);
+                    Dispose();   // 换一局，照原来的手势重演
+                    GUIUtility.ExitGUI();
+                }
+                GUILayout.FlexibleSpace();
+            }
         }
 
         void DrawTimeline(PieceView prefab)

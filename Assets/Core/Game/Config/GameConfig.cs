@@ -18,5 +18,15 @@ namespace Match3.Game
         public LevelDef Level { get; }
         /// <summary>由配置内容算出来。客户端和后端的不同，就不能互相校验。</summary>
         public string Version { get; }
+
+        /// <summary>
+        /// 带着这些 key 开局时用的配置：合成、组合出来的，关卡里摆的，补充下来的，该换的都已经换好。没有要换的就是它自己。
+        /// 组合用什么、「转换为」什么，都照原样。
+        /// </summary>
+        internal GameConfig With(IEnumerable<string> keys)
+        {
+            var to = Rules.ReplacedBy(keys, Pieces.Count);
+            return to == null ? this : new GameConfig(Pieces, Rules.Replaced(to, Pieces), Level.Replaced(to, Pieces), Version);
+        }
     }
 }

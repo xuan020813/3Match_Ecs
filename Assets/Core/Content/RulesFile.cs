@@ -10,6 +10,7 @@ namespace Match3.Content
         /// <param name="pieces">规则里的棋子编号，指的是它在这里排第几个。</param>
         public static string Write(BoardRules rules, IReadOnlyList<PieceDef> pieces)
             => "{\n  \"匹配\": " + List(rules.Matches.Select(rule => Match(rule, pieces)))
+               + ",\n  \"替换\": " + List(rules.Replaces.Select(rule => Replace(rule, pieces)))
                + ",\n  \"组合\": " + List(rules.Combines.Select(rule => Combine(rule, pieces))) + "\n}\n";
 
         /// <summary>这份文件有什么问题；没有问题就是空的。</summary>
@@ -32,6 +33,9 @@ namespace Match3.Content
             if (rule.Axis != Axes.None) text += ", \"方向\": " + FieldCodec.Write(rule.Axis, typeof(Axes), one: true);
             return text + ", \"立即触发\": " + Flag(rule.Trigger);
         }
+
+        static string Replace(in ReplaceRule rule, IReadOnlyList<PieceDef> pieces)
+            => "\"key\": " + FieldCodec.Quote(rule.Key) + ", \"棋子\": " + Id(rule.From, pieces) + ", \"换成\": " + Id(rule.To, pieces);
 
         static string Combine(in CombineRule rule, IReadOnlyList<PieceDef> pieces)
             => "\"棋子\": [" + Id(rule.A, pieces) + ", " + Id(rule.B, pieces) + "], \"生成\": " + Id(rule.Product, pieces);

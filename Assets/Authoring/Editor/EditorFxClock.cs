@@ -13,6 +13,7 @@ namespace Match3.Authoring.Editor
             public FxClipPlayer[] Clips;
             public ParticleSystem[] Particles;
             public FxSortingOrder[] Orders;
+            public FxLightning[] Lightnings;
             public HashSet<ParticleSystem> Started = new HashSet<ParticleSystem>();
         }
 
@@ -44,6 +45,7 @@ namespace Match3.Authoring.Editor
                     player.Clip.SampleAnimation(player.gameObject, player.Clip.isLooping ? Mathf.Repeat(player.Time, player.Clip.length) : Mathf.Min(player.Time, player.Clip.length));
                 }
                 foreach (var order in item.Orders) order.Apply();
+                foreach (var lightning in item.Lightnings) if (lightning.isActiveAndEnabled) lightning.Apply();
                 foreach (var system in item.Particles) Advance(item, system, seconds);
             }
         }
@@ -68,6 +70,7 @@ namespace Match3.Authoring.Editor
                 Clips = instance.GetComponentsInChildren<FxClipPlayer>(true),
                 Particles = instance.GetComponentsInChildren<ParticleSystem>(true),
                 Orders = instance.GetComponentsInChildren<FxSortingOrder>(true),
+                Lightnings = instance.GetComponentsInChildren<FxLightning>(true),
             };
             uint seed = 1;
             foreach (var system in item.Particles)

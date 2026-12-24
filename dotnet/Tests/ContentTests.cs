@@ -13,12 +13,12 @@ namespace Match3.Tests
 
         /// <summary>只在测试里有的棋子，用来试水果用不到的组件和参数。</summary>
         const string Blaster = "{ \"名字\": \"爆破\", \"占格\": \"1x1\", \"层\": \"棋子层\", \"组件\": { \"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] },"
-            + " \"可下落\": {}, \"可交换\": {}, \"触发\": { \"点击时\": true, \"交换时\": true }, \"爆炸\": { \"范围\": \"方形 5\", \"伤害\": 1 },"
+            + " \"可下落\": {}, \"可交换\": {}, \"触发\": { \"点击时\": true, \"交换时\": true }, \"爆炸\": { \"范围\": \"方形 5\", \"伤害\": 1, \"次数\": 1 },"
             + " \"寻路\": { \"终点规则\": [\"覆盖物\", \"血量最少\"], \"次数\": 1, \"伤害类型\": \"爆炸\", \"伤害范围\": \"单格\", \"伤害\": 2 } } }";
 
         /// <summary>试棋盘规则的错误时用这一份，策划改了真正的规则也不影响。</summary>
         const string Rules = "{ \"匹配\": [ { \"形状\": [\"##\", \"##\"], \"可旋转\": false, \"可镜像\": false, \"生成\": \"drone\", \"立即触发\": false },"
-            + " { \"形状\": [\"###\"], \"可旋转\": true, \"可镜像\": false } ], \"组合\": [ { \"棋子\": [\"drone\", \"drone\"], \"生成\": \"double-drone\" } ] }";
+            + " { \"形状\": [\"###\"], \"可旋转\": true, \"可镜像\": false } ], \"替换\": [ { \"key\": \"k\", \"棋子\": \"rainbow\", \"换成\": \"bomb\" } ], \"组合\": [ { \"棋子\": [\"drone\", \"drone\"], \"生成\": \"double-drone\" } ] }";
 
         static Dictionary<string, string> With(string file, string from, string to)
         {
@@ -97,6 +97,54 @@ namespace Match3.Tests
             Assert.Equal(drone, pack.BoardRules.ProductOf(Find("drone"), rocket));
         }
 
+        /// <summary>彩球直接消除一种颜色；和炸弹、火箭、无人机组合时把它们全变成那一种，两个彩球打全盘。</summary>
+        [Fact]
+        public void The_balls_and_the_rules_say_what_was_agreed()
+        {
+            var pack = new ContentPack(Files());
+            int Find(string id) => pack.PieceDefs.ToList().FindIndex(piece => piece.Id == id);
+            int ball = Find("rainbow"), two = Find("rainbow-rainbow"), bomb = Find("rainbow-bomb"), rocket = Find("rainbow-rocket"), drone = Find("rainbow-drone"), plain = Find("plain-drone");
+            int super = Find("super-rainbow"), superBomb = Find("super-rainbow-bomb"), superRocket = Find("super-rainbow-rocket"), superDrone = Find("super-rainbow-drone"), twice = Find("super-rainbow-rainbow");
+            foreach (var (piece, into, count) in new[]
+                     {
+                         (ball, -1, 1), (bomb, Find("bomb"), 1), (rocket, Find("rocket"), 1), (drone, plain, 1),
+                         (super, -1, 2), (superBomb, Find("bomb"), 2), (superRocket, Find("rocket"), 2), (superDrone, plain, 2),
+                     })
+            {
+                var components = pack.PieceDefs[piece].Components;
+                Assert.True(components.TryGet(out ColorBall colors));
+                Assert.Equal(into, colors.Into.IsNone ? -1 : colors.Into.Index);
+                Assert.Equal(count, colors.Count);
+                Assert.Equal(piece == ball || piece == super, components.TryGet(out Trigger _));
+                Assert.Equal(piece == ball || piece == super, components.TryGet(out Swappable _));
+                Assert.False(components.TryGet(out Explosion _));
+            }
+            Assert.True(pack.PieceDefs[two].Components.TryGet(out Explosion blast));
+            Assert.Equal((AreaShape.Board, 1, 1), (blast.Area.Shape, blast.Damage, blast.Count));
+            Assert.True(pack.PieceDefs[twice].Components.TryGet(out blast));
+            Assert.Equal((AreaShape.Board, 1, 2), (blast.Area.Shape, blast.Damage, blast.Count));
+            Assert.False(pack.PieceDefs[two].Components.TryGet(out ColorBall _));
+
+            // 彩球+无人机变出来的那种，除了起飞时不炸十字，和无人机一样。
+            Assert.False(pack.PieceDefs[plain].Components.TryGet(out Explosion _));
+            Assert.True(pack.PieceDefs[plain].Components.TryGet(out Seek seek));
+            Assert.True(pack.PieceDefs[Find("drone")].Components.TryGet(out Seek same));
+            Assert.Equal(same, seek);
+            Assert.True(pack.PieceDefs[plain].Components.TryGet(out Trigger _));
+
+            Assert.Equal(ball, pack.BoardRules.Matches[0].Product);   // 先看五连，再看别的形状
+            Assert.Equal(two, pack.BoardRules.ProductOf(ball, ball));
+            Assert.Equal(bomb, pack.BoardRules.ProductOf(Find("bomb"), ball));
+            Assert.Equal(rocket, pack.BoardRules.ProductOf(ball, Find("rocket")));
+            Assert.Equal(drone, pack.BoardRules.ProductOf(ball, Find("drone")));
+            Assert.Equal(-1, pack.BoardRules.ProductOf(ball, plain));
+
+            var replace = Assert.Single(pack.BoardRules.Replaces);
+            Assert.Equal(("super_ball", ball, super), (replace.Key, replace.From, replace.To));
+            Assert.Equal(new[] { twice, twice, superBomb, superRocket, superDrone },
+                new[] { super, ball, Find("bomb"), Find("rocket"), Find("drone") }.Select(other => pack.BoardRules.ProductOf(super, other)));
+        }
+
         /// <summary>内容文件都是从 Unity 的资产导出的，所以读进来再写出去要一字不差。</summary>
         [Fact]
         public void Exported_files_come_back_the_same()
@@ -104,7 +152,7 @@ namespace Match3.Tests
             var files = Files();
             var pack = new ContentPack(files);
             foreach (var piece in pack.PieceDefs)
-                Assert.Equal(files["pieces/" + piece.Id].Replace("\r\n", "\n"), PieceFile.Write(piece));
+                Assert.Equal(files["pieces/" + piece.Id].Replace("\r\n", "\n"), PieceFile.Write(piece, pack.PieceDefs));
             Assert.Equal(files["rules"].Replace("\r\n", "\n"), RulesFile.Write(pack.BoardRules, pack.PieceDefs));
         }
 
@@ -113,11 +161,15 @@ namespace Match3.Tests
         {
             foreach (var piece in TestBoard.Pieces)
             {
-                string text = PieceFile.Write(piece);
-                Assert.Empty(PieceFile.Check(text, piece.Id));
-                var files = new Dictionary<string, string> { ["rules"] = "{ \"匹配\": [], \"组合\": [] }", ["pieces/x"] = text };
-                Assert.Equal(text, PieceFile.Write(Assert.Single(new ContentPack(files).PieceDefs)));
+                string text = PieceFile.Write(piece, TestBoard.Pieces);
+                Assert.Empty(PieceFile.Check(text, piece.Id, TestBoard.Pieces));
             }
+            // 一起读，编号和先后跟原来不一样，选的棋子还是那一个。
+            var files = TestBoard.Pieces.ToDictionary(piece => "pieces/" + piece.Id, piece => PieceFile.Write(piece, TestBoard.Pieces));
+            files["rules"] = "{ \"匹配\": [], \"替换\": [], \"组合\": [] }";
+            var pack = new ContentPack(files);
+            Assert.All(pack.PieceDefs, piece => Assert.Equal(files["pieces/" + piece.Id], PieceFile.Write(piece, pack.PieceDefs)));
+
             var odd = new PieceDef("odd", "引\"号", new Blueprint(GameComponents.All.Value(new Health { Max = 0 })));
             Assert.Equal(2, PieceFile.Check(PieceFile.Write(odd), "odd").Count);   // 最大值太小、伤害一种都没选
         }
@@ -148,7 +200,7 @@ namespace Match3.Tests
         [Theory]
         [InlineData("pieces/test-blaster", "方形 5", "方形 4", "没法以占 1x1 的棋子为中心")]
         [InlineData("pieces/test-blaster", "单格", "十字 2", "没法以一格为中心")]
-        [InlineData("pieces/test-blaster", "\"方形 5\"", "5", "「范围」要写成 单格、方形 3、十字 3、整排、行列十字 3 这样")]
+        [InlineData("pieces/test-blaster", "\"方形 5\"", "5", "「范围」要写成 单格、方形 3、十字 3、整排、行列十字 3、全盘 这样")]
         [InlineData("pieces/test-blaster", "方形 5", "方形", "「范围」要写成")]
         [InlineData("pieces/test-blaster", "方形 5", "行列十字 2", "没法以占 1x1 的棋子为中心")]
         [InlineData("pieces/test-blaster", "方形 5", "整排", "「爆炸」的范围选了「整排」，就需要「方向-横竖」")]
@@ -186,12 +238,55 @@ namespace Match3.Tests
         [InlineData("rules", "\"生成\": \"drone\"", "\"生成\": \"drone\", \"方向\": \"横\"", "无人机不能写这个「方向」")]
         [InlineData("rules", "\"生成\": \"drone\"", "\"生成\": \"drone\", \"方向\": \"斜\"", "「方向」能选的有：横、竖")]
         [InlineData("rules", "\"生成\": \"drone\"", "\"生成\": \"dron\"", "没有「dron」这个棋子")]
+        [InlineData("pieces/test-blaster", "\"伤害\": 1, \"次数\": 1", "\"伤害\": 1, \"次数\": 0", "「次数」")]
+        [InlineData("rules", "\"key\": \"k\"", "\"key\": \"\"", "「key」不能是空的")]
+        [InlineData("rules", "\"key\": \"k\"", "\"key\": \"a b\"", "里面也不能有空格")]
+        [InlineData("rules", "\"换成\": \"bomb\"", "\"换成\": \"rainbow\"", "换成的就是它自己")]
+        [InlineData("rules", "\"换成\": \"bomb\"", "\"换成\": \"bom\"", "没有「bom」这个棋子")]
+        [InlineData("rules", "\"换成\": \"bomb\"", "\"换成\": \"fruit\"", "有颜色，就要包括彩球的全部颜色")]
+        [InlineData("rules", "\"换成\": \"bomb\" }", "\"换成\": \"bomb\" }, { \"key\": \"k\", \"棋子\": \"rainbow\", \"换成\": \"drone\" }", "同一个 key，彩球写了两次")]
+        [InlineData("rules", "\"替换\"", "\"替代\"", "缺少「替换」")]
         [InlineData("rules", "[\"drone\", \"drone\"]", "[\"drone\"]", "要写两个编号")]
         [InlineData("rules", "[\"drone\", \"drone\"]", "[\"drone\", \"double-drone\"]", "没有「可交换」")]
         public void Mistakes_are_explained(string file, string from, string to, string message)
         {
             var errors = Assert.Throws<ContentException>(() => new ContentPack(With(file, from, to))).Errors;
             Assert.Contains(errors, e => e.StartsWith(file) && e.Contains(message));
+        }
+
+        /// <summary>原来的能触发，换成的就也要能，不然「立即触发」和组合到了那一局就不管用。</summary>
+        [Fact]
+        public void A_replacement_has_to_be_able_to_die_like_the_original()
+        {
+            var files = With("rules", "\"换成\": \"bomb\"", "\"换成\": \"test-stone\"");
+            files["pieces/test-stone"] = "{ \"名字\": \"石头\", \"占格\": \"1x1\", \"层\": \"棋子层\", \"组件\": {} }";
+            Assert.Contains("石头没有「血量」", OnlyError(files));
+        }
+
+        /// <summary>「转换为」选的棋子，要能放进一格，还要能触发。</summary>
+        [Theory]
+        [InlineData(", \"转换为\": \"bomb\"", "", "缺少「转换为」")]
+        [InlineData("\"颜色数\": 1, ", "", "缺少「颜色数」")]
+        [InlineData("\"颜色数\": 1", "\"颜色数\": 7", "「颜色数」")]
+        [InlineData("\"bomb\"", "\"bom\"", "「转换为」没有「bom」这个棋子。不选就写 null，能选的有：")]
+        [InlineData("\"bomb\"", "\"\"", "没有「」这个棋子")]
+        [InlineData("\"bomb\"", "1", "没有「1」这个棋子")]
+        [InlineData("\"bomb\"", "\"test-block\"", "只能选棋子层上占 1x1 的棋子，障碍不行")]
+        [InlineData("\"bomb\"", "\"test-block\"", "选了障碍，它没有「血量」，转换以后触发不了")]
+        [InlineData("1x1", "3x3", "自己就要在棋子层上占 1x1")]
+        public void A_ball_that_cannot_turn_pieces_is_explained(string from, string to, string message)
+        {
+            const string Ball = "{ \"名字\": \"球\", \"占格\": \"1x1\", \"层\": \"棋子层\", \"组件\": { \"血量\": { \"最大值\": 1, \"吃哪类伤害\": [\"爆炸\"] }, \"彩球\": { \"颜色数\": 1, \"转换为\": \"bomb\" } } }";
+            var files = Files();
+            files["pieces/test-block"] = "{ \"名字\": \"障碍\", \"占格\": \"2x2\", \"层\": \"棋子层\", \"组件\": {} }";
+            files["pieces/test-ball"] = Ball;
+            Assert.NotEmpty(new ContentPack(files).PieceDefs);
+            files["pieces/test-ball"] = Ball.Replace("\"bomb\"", "null");
+            Assert.NotEmpty(new ContentPack(files).PieceDefs);
+
+            files["pieces/test-ball"] = Ball.Replace(from, to);
+            var errors = Assert.Throws<ContentException>(() => new ContentPack(files)).Errors;
+            Assert.Contains(errors, e => e.StartsWith("pieces/test-ball") && e.Contains(message));
         }
 
         [Fact]

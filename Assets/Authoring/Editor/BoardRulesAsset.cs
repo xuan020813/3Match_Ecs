@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Match3.Authoring.Editor
 {
     /// <summary>
-    /// 棋盘规则：什么形状会消、消了生成什么，哪两个棋子能组合。在棋子窗口左边列表的最上面打开。
+    /// 棋盘规则：什么形状会消、消了生成什么，开局带着什么 key 就换掉哪种棋子，哪两个棋子能组合。在棋子窗口左边列表的最上面打开。
     /// <para>只在编辑器里用。保存时导出成内容文件 rules.json，游戏和后端读的是导出的那份，见 <see cref="RulesExport"/>。</para>
     /// </summary>
     public sealed class BoardRulesAsset : ScriptableObject
@@ -29,6 +29,14 @@ namespace Match3.Authoring.Editor
             public bool trigger;
         }
 
+        /// <summary>替换表的一行。</summary>
+        [Serializable]
+        public sealed class ReplaceRow
+        {
+            public string key = "";
+            public PieceAsset from, to;
+        }
+
         /// <summary>组合表的一行。</summary>
         [Serializable]
         public sealed class CombineRow
@@ -37,9 +45,11 @@ namespace Match3.Authoring.Editor
         }
 
         [SerializeField] List<MatchRow> matches = new List<MatchRow>();
+        [SerializeField] List<ReplaceRow> replaces = new List<ReplaceRow>();
         [SerializeField] List<CombineRow> combines = new List<CombineRow>();
 
         public IReadOnlyList<MatchRow> Matches => matches;
+        public IReadOnlyList<ReplaceRow> Replaces => replaces;
         public IReadOnlyList<CombineRow> Combines => combines;
 
         /// <summary>
@@ -54,10 +64,20 @@ namespace Match3.Authoring.Editor
                 var row = matches[i];
                 string where = "匹配第 " + (i + 1) + " 行：";
                 int product = MatchRule.Nothing;
-                if (!IsUnset(row.product)) product = Find(row.product, pieces, where + "生成的棋子", problems, toMake: true);
+                if (!PieceAsset.IsUnset(row.product)) product = Find(row.product, pieces, where + "生成的棋子", problems, toMake: true);
                 try { made.Add(new MatchRule(new MatchShape(row.shape, row.rotate, row.mirror), product, product >= 0 && row.trigger,
                     product >= 0 ? row.axis & AxesOf(row.product) : Axes.None)); }
                 catch (ArgumentException e) { problems.Add(where + e.Message); }
+            }
+
+            var replaced = new List<ReplaceRule>();
+            for (int i = 0; i < replaces.Count; i++)
+            {
+                var row = replaces[i];
+                string where = "替换第 " + (i + 1) + " 行：";
+                if (PieceAsset.IsUnset(row.from) || PieceAsset.IsUnset(row.to)) { problems.Add(where + "两个棋子都要选"); continue; }
+                int from = Find(row.from, pieces, where + "原来的棋子", problems, toMake: true), to = Find(row.to, pieces, where + "换成的棋子", problems, toMake: true);
+                if (from >= 0 && to >= 0) replaced.Add(new ReplaceRule(row.key, from, to));
             }
 
             var combined = new List<CombineRule>();
@@ -65,19 +85,16 @@ namespace Match3.Authoring.Editor
             {
                 var row = combines[i];
                 string where = "组合第 " + (i + 1) + " 行：";
-                if (new[] { row.first, row.second, row.product }.Any(IsUnset)) { problems.Add(where + "三个棋子都要选"); continue; }
+                if (new[] { row.first, row.second, row.product }.Any(PieceAsset.IsUnset)) { problems.Add(where + "三个棋子都要选"); continue; }
                 int a = Find(row.first, pieces, where + "左边的棋子", problems), b = Find(row.second, pieces, where + "右边的棋子", problems);
                 int product = Find(row.product, pieces, where + "组合成的棋子", problems, toMake: true);
                 if (a >= 0 && b >= 0 && product >= 0) combined.Add(new CombineRule(a, b, product));
             }
-            return new BoardRules(made, combined);
+            return new BoardRules(made, combined, replaced);
         }
 
         /// <summary>这个棋子可以是哪几个方向，不分横竖就是 None。</summary>
         public static Axes AxesOf(PieceAsset piece) => piece != null && piece.ToDef().Components.TryGet(out PieceAxis axis) ? axis.Options : Axes.None;
-
-        /// <summary>从来没有选过。选过以后又被删掉的不算，那是一个问题。</summary>
-        public static bool IsUnset(PieceAsset piece) => piece == null && (ReferenceEquals(piece, null) || piece.GetInstanceID() == 0);
 
         static int Find(PieceAsset piece, IReadOnlyList<PieceAsset> pieces, string what, List<string> problems, bool toMake = false)
         {

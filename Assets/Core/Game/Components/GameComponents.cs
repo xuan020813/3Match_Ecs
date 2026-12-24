@@ -15,6 +15,7 @@ namespace Match3.Game
             .Add<Trigger>()
             .Add<Explosion>()
             .Add<Seek>()
-            .Add<PieceAxis>();
+            .Add<PieceAxis>()
+            .Add<ColorBall>();
     }
 }

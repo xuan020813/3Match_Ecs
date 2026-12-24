@@ -5,15 +5,16 @@ using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>读棋盘规则：匹配表和组合表。</summary>
+    /// <summary>读棋盘规则：匹配表、替换表和组合表。</summary>
     static class RulesReader
     {
         public static BoardRules Read(Reader file, IReadOnlyList<PieceDef> pieces)
         {
             var matches = ReadMatches(file.Children("匹配"), pieces);
+            var replaces = ReadReplaces(file.Children("替换"), pieces);
             var combines = ReadCombines(file.Children("组合"), pieces);
             file.Done();
-            return new BoardRules(matches, combines);
+            return new BoardRules(matches, combines, replaces);
         }
 
         static List<MatchRule> ReadMatches(List<Reader> rows, IReadOnlyList<PieceDef> pieces)
@@ -51,6 +52,32 @@ namespace Match3.Content
             if (token == null) return Axes.None;
             if (!FieldCodec.TryReadOne(token, out Axes axis, out string problem)) row.Error("「方向」" + problem);
             return axis;
+        }
+
+        static List<ReplaceRule> ReadReplaces(List<Reader> rows, IReadOnlyList<PieceDef> pieces)
+        {
+            var rules = new List<ReplaceRule>();
+            foreach (var row in rows)
+            {
+                string key = row.Text("key");
+                var before = row.Take("棋子");
+                var after = row.Take("换成");
+                row.Done();
+                if (key != null && (key.Length == 0 || key.Any(char.IsWhiteSpace))) row.Error("「key」不能是空的，里面也不能有空格");
+                if (key == null || before == null || after == null) continue;
+                int from = FindProduct(row, before, pieces, trigger: false);
+                if (from < 0) continue;
+                // 原来能触发的，换完也要能触发；原来能用的颜色，换完也要能用。这样匹配、组合和每一关都不用再查一遍。
+                int to = FindProduct(row, after, pieces, trigger: pieces[from].Components.Has(GameComponents.All.Get<Health>()));
+                if (to < 0) continue;
+                if (from == to) row.Error("换成的就是它自己");
+                pieces[from].Components.TryGet(out PieceColor had);
+                if (pieces[to].Components.TryGet(out PieceColor has) && (had.Options == Colors.None || (had.Options & ~has.Options) != 0))
+                    row.Error(pieces[to].Name + "有颜色，就要包括" + pieces[from].Name + "的全部颜色，不然有的关卡里没有它能用的");
+                if (rules.Any(rule => rule.Key == key && rule.From == from)) row.Error("同一个 key，" + pieces[from].Name + "写了两次");
+                rules.Add(new ReplaceRule(key, from, to));
+            }
+            return rules;
         }
 
         static List<CombineRule> ReadCombines(List<Reader> rows, IReadOnlyList<PieceDef> pieces)

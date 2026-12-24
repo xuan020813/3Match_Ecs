@@ -9,7 +9,7 @@ using UnityEngine;
 
 namespace Match3.Authoring.Editor
 {
-    /// <summary>棋盘规则的面板：上面是匹配表，拖动排先后；下面是组合表。</summary>
+    /// <summary>棋盘规则的面板：匹配表，拖动排先后；替换表，也是；最下面是组合表。</summary>
     [CustomEditor(typeof(BoardRulesAsset))]
     public sealed class BoardRulesEditor : UnityEditor.Editor
     {
@@ -17,15 +17,15 @@ namespace Match3.Authoring.Editor
         const float Line = 20f, CheckWidth = 60f, ProductWidth = 170f, AxisWidth = 58f, Gap = 8f;
         static readonly Color EmptyDot = new Color(0.5f, 0.5f, 0.5f, 0.25f);
 
-        ReorderableList matches, combines;
-        List<PieceAsset> pieces = new List<PieceAsset>();
-        string[] names = Array.Empty<string>();
+        ReorderableList matches, replaces, combines;
+        PieceChooser pieces;
         IReadOnlyList<string> problems = Array.Empty<string>();
         int checkedAt = -1;
 
         void OnEnable()
         {
             matches = ListOf("matches", 18f, DrawMatchHeader, DrawMatch, index => HeightOf(matches.serializedProperty.GetArrayElementAtIndex(index)), NewMatch);
+            replaces = ListOf("replaces", 0f, null, DrawReplace, _ => Line + 6f, NewReplace);
             combines = ListOf("combines", 0f, null, DrawCombine, _ => Line + 6f, NewCombine);
             Refresh();
             EditorApplication.projectChanged += Refresh;
@@ -39,7 +39,7 @@ namespace Match3.Authoring.Editor
             {
                 showDefaultBackground = false,   // 外面已经有卡片了
                 drawElementBackgroundCallback = (rect, index, active, focused) => ListParts.DrawRowBack(rect, index, active, focused, line: index > 0 || headerHeight > 0f),
-                drawFooterCallback = rect => ListParts.DrawButtons(rect, property == "matches" ? matches : combines),
+                drawFooterCallback = rect => ListParts.DrawButtons(rect, property == "matches" ? matches : property == "replaces" ? replaces : combines),
                 headerHeight = headerHeight,
                 drawHeaderCallback = header,
                 drawElementCallback = draw,
@@ -55,10 +55,7 @@ namespace Match3.Authoring.Editor
         /// <summary>棋子增减或改了名字。</summary>
         void Refresh()
         {
-            pieces = PieceLibrary.All();
-            // 下拉框里同名的会并成一项，所以重名的带上编号。
-            names = pieces.Select(piece => pieces.Count(other => other.DisplayName == piece.DisplayName) > 1 || piece.DisplayName.Length == 0
-                ? piece.DisplayName + "（" + piece.name + "）" : piece.DisplayName).ToArray();
+            pieces = new PieceChooser(PieceLibrary.All());
             checkedAt = -1;
         }
 
@@ -66,6 +63,7 @@ namespace Match3.Authoring.Editor
         {
             serializedObject.Update();
             using (new CardScope("匹配", "越靠上越优先", "同色摆成形状就消除。拖左边的把手换先后；一组匹配最多生成一个棋子。")) matches.DoLayoutList();
+            using (new CardScope("替换", "开局时定下，整局不变", "开局带着这个 key，原来的棋子就全部换成另一种：合成、组合出来的，关卡里摆好的，补充下来的都算。该不该带，由关卡外面判断。几行都符合时，用靠上的。")) replaces.DoLayoutList();
             using (new CardScope("组合", "谁拖谁都一样", "玩家把两个棋子互换时，两个都消失，在终点生成新的并立即触发。")) combines.DoLayoutList();
             serializedObject.ApplyModifiedProperties();
 
@@ -116,9 +114,9 @@ namespace Match3.Authoring.Editor
             Check(columns[1], row.FindPropertyRelative("rotate"));
             Check(columns[2], row.FindPropertyRelative("mirror"));
             var product = row.FindPropertyRelative("product");
-            ChoosePiece(columns[3], product, "不生成，只消除");
+            pieces.Draw(columns[3], product, "不生成，只消除");
             ChooseAxis(columns[4], row.FindPropertyRelative("axis"), product.objectReferenceValue as PieceAsset);
-            if (IsUnset(product)) Nothing(columns[5]);
+            if (PieceChooser.IsUnset(product)) Nothing(columns[5]);
             else Check(columns[5], row.FindPropertyRelative("trigger"));
         }
 
@@ -187,6 +185,42 @@ namespace Match3.Authoring.Editor
             for (int y = 0; y < Side; y++) shape.GetArrayElementAtIndex(y).stringValue = string.Concat(Enumerable.Range(0, Side).Select(x => on[x, y] ? '#' : '.'));
         }
 
+        // ---- 替换表 ----
+
+        static void NewReplace(SerializedProperty row)
+        {
+            row.FindPropertyRelative("key").stringValue = "";
+            foreach (var name in new[] { "from", "to" }) row.FindPropertyRelative(name).objectReferenceValue = null;
+        }
+
+        void DrawReplace(Rect rect, int index, bool active, bool focused)
+        {
+            const float When = 48f, Then = 26f, Into = 40f;
+            var row = replaces.serializedProperty.GetArrayElementAtIndex(index);
+            float width = Mathf.Min(150f, (rect.width - When - Then - Into) / 3f), x = rect.x;
+            Label("当带有", When);
+            var key = row.FindPropertyRelative("key");
+            EditorGUI.BeginChangeCheck();
+            string next = EditorGUI.DelayedTextField(new Rect(x, rect.y + 3f, width, EditorGUIUtility.singleLineHeight), key.stringValue);
+            if (EditorGUI.EndChangeCheck()) key.stringValue = next.Trim();
+            x += width;
+            Label("时，", Then);
+            Choose("from");
+            Label("换成", Into);
+            Choose("to");
+
+            void Choose(string name)
+            {
+                pieces.Draw(new Rect(x, rect.y + 3f, width, Line), row.FindPropertyRelative(name), "（没有选）");
+                x += width;
+            }
+            void Label(string text, float room)
+            {
+                GUI.Label(new Rect(x, rect.y + 2f, room, Line), text, EditorStyles.centeredGreyMiniLabel);
+                x += room;
+            }
+        }
+
         // ---- 组合表 ----
 
         static void NewCombine(SerializedProperty row)
@@ -208,7 +242,7 @@ namespace Match3.Authoring.Editor
 
             void Choose(string name)
             {
-                ChoosePiece(new Rect(x, rect.y + 3f, width, Line), row.FindPropertyRelative(name), "（没有选）");
+                pieces.Draw(new Rect(x, rect.y + 3f, width, Line), row.FindPropertyRelative(name), "（没有选）");
                 x += width;
             }
             void Label(string text, float room)
@@ -216,19 +250,6 @@ namespace Match3.Authoring.Editor
                 GUI.Label(new Rect(x, rect.y + 2f, room, Line), text, EditorStyles.centeredGreyMiniLabel);
                 x += room;
             }
-        }
-
-        // ---- 选棋子 ----
-
-        static bool IsUnset(SerializedProperty piece) => piece.objectReferenceValue == null && piece.objectReferenceInstanceIDValue == 0;
-
-        void ChoosePiece(Rect rect, SerializedProperty property, string nothing)
-        {
-            int now = IsUnset(property) ? 0 : 1 + pieces.IndexOf(property.objectReferenceValue as PieceAsset);
-            var options = names.Prepend(nothing).ToList();
-            if (now == 0 && !IsUnset(property)) { now = options.Count; options.Add("（已经删掉）"); }
-            int next = EditorGUI.Popup(rect, now, options.ToArray());
-            if (next != now) property.objectReferenceValue = next == 0 ? null : pieces[next - 1];
         }
     }
 }

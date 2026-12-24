@@ -51,6 +51,9 @@ namespace Match3.Client
         /// <summary>有它就看得见这个棋子，不用再显示边框和名字。图不用管，<see cref="PieceView"/> 自己会看。</summary>
         public virtual bool GivesLook => false;
 
+        /// <summary>这种棋子用不上的那几格，编辑器里不显示。写字段的名字。</summary>
+        public virtual string[] UnusedBy(PieceDef piece) => Array.Empty<string>();
+
         /// <summary>只在刚创建时调用一次，适合登记动画。</summary>
         protected virtual void OnAttached() { }
 

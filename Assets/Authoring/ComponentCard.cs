@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
@@ -13,7 +14,11 @@ namespace Match3.Authoring
         internal const string ValueField = "value";
 
         public abstract ComponentType Component { get; }
-        public abstract ComponentValue ToValue();
+        /// <param name="pieces">参数里选的棋子，变成它在这里排第几个。不在里面的当作没有选。</param>
+        public abstract ComponentValue ToValue(IReadOnlyList<PieceAsset> pieces);
+
+        /// <summary>参数里选的别的棋子，没有选的是 null。</summary>
+        public virtual IEnumerable<PieceAsset> References => Array.Empty<PieceAsset>();
 
 #if UNITY_EDITOR
         /// <summary>画参数。不重写就按 [Field] 逐个画；没有参数的组件什么也不画。</summary>
@@ -43,7 +48,16 @@ namespace Match3.Authoring
         [SerializeField] T value;
 
         public sealed override ComponentType Component => GameComponents.All.Get<T>();
-        public sealed override ComponentValue ToValue() => GameComponents.All.Value(value);
+        public sealed override ComponentValue ToValue(IReadOnlyList<PieceAsset> pieces) => GameComponents.All.Value(Resolve(value, piece => PieceRef.To(IndexOf(pieces, piece))));
+
+        /// <summary>参数里有选棋子的才要重写：卡片上存的是资产，用 <paramref name="find"/> 换成组件认识的，填进 <paramref name="value"/>。</summary>
+        protected virtual T Resolve(T value, Func<PieceAsset, PieceRef> find) => value;
+
+        static int IndexOf(IReadOnlyList<PieceAsset> pieces, PieceAsset piece)
+        {
+            for (int i = 0; piece != null && pieces != null && i < pieces.Count; i++) if (pieces[i] == piece) return i;
+            return -1;
+        }
 
 #if UNITY_EDITOR
         protected sealed override void Reset() => value = Blank;

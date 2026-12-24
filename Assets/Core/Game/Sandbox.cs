@@ -11,7 +11,8 @@ namespace Match3.Game
     {
         readonly BoardRunner runner = new BoardRunner();
 
-        public Sandbox(GameConfig config) { State = runner.NewGame(config, 1); }
+        /// <param name="keys">开局带着哪些 key。</param>
+        public Sandbox(GameConfig config, IEnumerable<string> keys = null) { State = runner.NewGame(config, 1, keys); }
 
         public GameState State { get; }
 

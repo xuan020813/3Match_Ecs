@@ -14,7 +14,7 @@ Unity 三消游戏的新工程：玩法核心是纯 C#，Unity 和后端编译�
 | `Assets/Authoring` | 棋子资产 `PieceAsset`；`Cards` 里一个组件一个卡片文件，Inspector 面板写在各自的 `#if UNITY_EDITOR` 里；`Editor` 负责导出 |
 | `Assets/Client` | 画面：照事件记录播放，收集玩家操作；`Views` 里是挂在棋子预制体上的画面组件，一个文件管一件事 |
 | `Assets/HotUpdate/Content` | 内容：`rules.json` 棋盘规则、`pieces/` 棋子（这两样由资产导出，不要手改）、`levels/` 关卡 |
-| `Assets/HotUpdate/Pieces` | 全部棋子资产，直接平铺，不放别的 |
+| `Assets/HotUpdate/Pieces` | 全部棋子资产，可以分子文件夹，不放别的 |
 | `Assets/Settings/BoardRules.asset` | 棋盘规则资产，在棋子窗口里改 |
 | `Assets/HotUpdate/Art` | `Pieces` 里每种棋子一个文件夹，放预制体、图、特效，`Common` 是共用的动画、特效、底板 `MovablePiece`（没配图时的边框和名字也在上面）和没有预制体时用的 `Fallback`；`Shaders` 是着色器 |
 | `Assets/Tests` | 在 Unity 里跑的测试 |
@@ -24,7 +24,7 @@ Unity 三消游戏的新工程：玩法核心是纯 C#，Unity 和后端编译�
 
 ## 玩一局，再交给后端校验
 
-1. 用 Unity 打开这个目录，打开 `Assets/Scenes/Play.unity`，点播放。拖动或先后点两格是交换。
+1. 用 Unity 打开这个目录，打开 `Assets/Scenes/Play.unity`，点播放。拖动或先后点两格是交换。想试超级彩球，先在场景里的 `PlayController` 上，往 `Keys` 里加一个 `super_ball`。
 2. 一局结束会自动存下录像，中途也可以点「保存录像」。文件在 `Replays/`，不入库。
 3. 在 `dotnet` 目录下校验：
 
@@ -47,6 +47,8 @@ Unity 里用 Window → General → Test Runner：EditMode 用同一份固定录
 ```powershell
 dotnet run --project dotnet/Tools -- record Assets/HotUpdate/Content demo 20261222 Assets/Tests/EditMode/demo-replay.json
 ```
+
+要录带着 key 开局的，把 key 写在最后面，可以写好几个。
 
 测每一步的耗时和内存：
 
@@ -72,6 +74,7 @@ dotnet run -c Release --project dotnet/Tools -- bench Assets/HotUpdate/Content d
 
 1. 菜单 Match3 → 棋子 打开棋子窗口，点「新建 → 棋子」，填编号和名字，选放在哪个目录。资产放在 `Assets/HotUpdate/Pieces`，文件名就是编号；预制体会一起建好，和图、特效都放在 `Assets/HotUpdate/Art/Pieces/<编号>`。
 2. 左边是数据：用「添加组件」挑组件、填参数；每个组件都带说明，可以搜，点一下就加上，能连着加好几个。这时已经能玩了，还没配图的棋子显示成边框和名字。
+   - 「独立笔刷」勾上，才能在关卡里单独摆。组合出来的棋子不勾。它只存在资产上，不导出，等做了关卡编辑器才用到。
 3. 右边是画面：卡片跟着左边的组件自动增减，只要把图、动画和特效拖进格子里。
    - 「公用」每个棋子都有：不会动的放「主图」；自己会动的把特效放到「本体动画」，再选它平常、生成、落地时各播哪一段。
    - 左边移除一个组件，对应的卡片还空着就跟着去掉；已经配过东西的会留着，写上「数据里没有了」，由你决定要不要移除。留着也不会在游戏里起作用。
@@ -82,8 +85,10 @@ dotnet run -c Release --project dotnet/Tools -- bench Assets/HotUpdate/Content d
 4. 右边中间是预览：一个能直接上手玩的小棋盘，规则和画面都和游戏里一样，几列几行可以改。蓝框里的是本棋子，带紫点的只作参考。最左边列表里的小图也是用这个棋盘画的，不用另外配。
    - 从最左边的列表把棋子拖上来，会按规则掉到底；拖向旁边是交换，拖向空格是换不动，滚轮换颜色、横竖。
    - 点一下做什么在右边的「点击」里选：默认是销毁；选匹配、溅射或爆炸，就对那一格造成 1 点这种伤害，不带颜色，也不波及旁边。扣了几点血、吃不吃这种伤害，写在时间轴上面。
+   - 「开局带有」列出棋盘规则的「替换」里用到的 key，勾上就按带着它开局来演。只管合成、组合出来的，自己拖上来的不换。
    - 右边自动列出这个手势的时间轴，点或拖可以看某一刻；拖回开头就是手势之前，可以再试一次。速度只影响预览。
-   - 会爆炸的棋子在「爆炸」这张画面卡片里配特效；配了「前摇特效」就先演完它再炸。爆炸从中心往外波及，每远一格晚多久，在场景里 `BoardView` 的播放节奏上统一调。
+   - 会爆炸的棋子在「爆炸」这张画面卡片里配特效；配了「前摇特效」就先演完它再炸。「次数」大于 1 的，还要配每遍隔多久和「间隔特效」。爆炸从中心往外波及，每远一格晚多久，在场景里 `BoardView` 的播放节奏上统一调。
+   - 彩球在「彩球」这张画面卡片里配：发射动画、光线、射中和收尾的特效，还有每根隔多久、飞多久、射完再等多久。时间轴上，被射中的棋子先是「亮着等」，然后才死亡。
    - 最下面一行「占用该格」是死亡以后，上面的棋子隔多久才能掉过这一格，和特效多长无关；只有这一列要等，别的列照常掉。它只影响播放，不导出，后端也不知道。
 5. 改完点上面的「保存」，或者在这个窗口里按 Ctrl+S：棋子、它们的预制体和棋盘规则一起存。没存的棋子名字后面带 `*`。存盘时自动导出到 `Assets/HotUpdate/Content/pieces`，游戏和后端读的都是导出的那份。有问题的棋子不会导出，Inspector 和控制台里会说明原因。
 
@@ -95,13 +100,16 @@ dotnet run -c Release --project dotnet/Tools -- bench Assets/HotUpdate/Content d
 
 - 匹配：点格子涂形状，选它生成什么棋子；拖左边的把手换先后，越靠上越优先。生成的棋子分横竖，就在「方向」里选横、竖或随机。
 - 组合：玩家把哪两个棋子互换，会变成什么。变成的棋子也分横竖，就照用掉的那个的方向。
+- 替换：开局带着某个 key，一种棋子就整局换成另一种。合成、组合出来的，关卡里摆好的，补充下来的都换；「转换为」选的和组合的原料不换。几行都符合时用靠上的，换出来的不会再换。
+
+key 是一串文字，由关卡外面决定带不带，核心不管它是什么意思。`BoardRunner.NewGame` 和 `Replay.Start` 都要传同样的 key，录像会记下来。后端用 `ReplayVerifier.Verify(录像, key)` 核对，和它自己判断的不一样就不认。
 
 有问题的规则不会导出，面板下面和控制台里会说明是第几行、什么原因。
 
 ## 加一种新玩法
 
-1. 在 `Assets/Core/Game/Components` 写组件，只放数据，字段只能是 `int`、枚举、开关 `YesNo` 或由它们组成的结构；标上 `[Serializable]` 和 `[Component("名字", "该组件允许……")]`，后面那句话会显示在卡片上；在 `GameComponents` 末尾登记。
-2. 在 `Assets/Authoring/Cards` 给它写一个卡片文件。面板默认按参数自动画，想要专门的控件就重写 `DrawInspector`。
+1. 在 `Assets/Core/Game/Components` 写组件，只放数据，字段只能是 `int`、枚举、开关 `YesNo`、选一种棋子的 `PieceRef`，或由它们组成的结构；标上 `[Serializable]` 和 `[Component("名字", "该组件允许……")]`，后面那句话会显示在卡片上；在 `GameComponents` 末尾登记。
+2. 在 `Assets/Authoring/Cards` 给它写一个卡片文件。面板默认按参数自动画，想要专门的控件就重写 `DrawInspector`。有 `PieceRef` 的要自己存选了哪个棋子资产，照 `ColorBallCard` 写。
 3. 在 `Assets/Core/Game/Systems` 写系统，实现关心的时刻（上场、点击、交换、死亡）；在 `GameSystems` 末尾登记。
 4. 要有自己的画面，就在 `Assets/Client/Runtime/Views` 写一个 `PieceViewPart`，标上 `[ViewOf(typeof(组件))]` 和 `[Label("卡片上的名字")]`，只重写用得到的时刻（上场、生成、交换、下落、死亡……）。纯规则的组件不用写。
 5. 不需要改已有的系统。需要改的话，先停下来想想是不是划分错了。
@@ -111,7 +119,7 @@ dotnet run -c Release --project dotnet/Tools -- bench Assets/HotUpdate/Content d
 ## 还没有做
 
 - 关卡编辑器。关卡现在还是手写的 JSON。
-- 彩球、超级彩球，和它们在棋盘规则里的行。
+- 谁来决定带哪些 key。超级彩球要连胜够了才带 `super_ball`，连胜的数据和「满几关」的配置都还没有，现在只能手动填。`super_ball` 是暂用名。
 - 火箭被没露出来的橡子挡住。现在火箭总是打满一整排。
 - 无人机爆炸时的震屏。旧工程里有，没有搬。
 - 关卡目标、分数、胜负。现在步数用完就结束。

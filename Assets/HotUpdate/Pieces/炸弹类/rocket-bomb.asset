@@ -16,6 +16,7 @@ MonoBehaviour:
   width: 1
   height: 1
   layer: 0
+  brush: 0
   prefab: {fileID: 3379591989307551818, guid: 1ef3796e88d1d09498bc7d0709c86d51, type: 3}
   cards:
   - rid: 2936638855388594853
@@ -37,3 +38,4 @@ MonoBehaviour:
             Shape: 4
             Size: 3
           Damage: 1
+          Count: 1

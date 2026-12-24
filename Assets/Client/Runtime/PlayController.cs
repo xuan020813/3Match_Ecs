@@ -20,6 +20,8 @@ namespace Match3.Client
         [SerializeField] string server = "";
         [Tooltip("固定的种子，方便重现；0 是每局随机。接上后端以后由后端给")]
         [SerializeField] long fixedSeed;
+        [Tooltip("开局带着哪些 key，棋盘规则的「替换」照它换棋子，例如 super_ball。要在关卡外面判断好再给，现在先手动填")]
+        [SerializeField] string[] keys = new string[0];
 
         readonly BoardRunner runner = new BoardRunner();
         GameAssets assets;
@@ -65,8 +67,10 @@ namespace Match3.Client
         {
             ulong seed = fixedSeed != 0 ? unchecked((ulong)fixedSeed) : BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0);
             var config = loaded.Config;
-            state = runner.NewGame(config, seed);
-            replay = Replay.Start(config, seed);
+            foreach (var key in keys)
+                if (!config.Rules.Uses(key)) Debug.LogWarning("棋盘规则的「替换」里没有用到「" + key + "」这个 key，带上它不会有变化，看看是不是写错了。", this);
+            state = runner.NewGame(config, seed, keys);
+            replay = Replay.Start(config, seed, keys);
             saved = false;
             pressed = selected = -1;
             message = "";

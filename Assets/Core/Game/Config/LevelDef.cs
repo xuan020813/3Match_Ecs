@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Match3.Game
 {
@@ -37,5 +38,14 @@ namespace Match3.Game
         public IReadOnlyList<int> RandomCells = new int[0];
         /// <summary>从顶上补充什么。空的就不补充。</summary>
         public IReadOnlyList<SpawnWeight> Spawns = new SpawnWeight[0];
+
+        /// <param name="to">每种棋子换成哪一种，不换的就是它自己。</param>
+        internal LevelDef Replaced(int[] to, IReadOnlyList<PieceDef> pieces)
+        {
+            var level = (LevelDef)MemberwiseClone();
+            level.Placements = Placements.Select(p => new Placement(to[p.Piece], p.Cell, p.Traits.For(pieces[to[p.Piece]]))).ToArray();
+            level.Spawns = Spawns.Select(s => new SpawnWeight(to[s.Piece], s.Weight)).ToArray();
+            return level;
+        }
     }
 }

@@ -16,6 +16,7 @@ MonoBehaviour:
   width: 1
   height: 1
   layer: 0
+  brush: 0
   prefab: {fileID: 1893829046898331797, guid: 32d3fb5c05760d548a8c020a87139500, type: 3}
   cards:
   - rid: 2936638855388594855
@@ -39,6 +40,7 @@ MonoBehaviour:
             Shape: 2
             Size: 3
           Damage: 1
+          Count: 1
     - rid: 2936638855388594857
       type: {class: SeekCard, ns: Match3.Authoring, asm: Match3.Authoring}
       data:

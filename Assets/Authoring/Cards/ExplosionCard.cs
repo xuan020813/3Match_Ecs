@@ -8,12 +8,13 @@ namespace Match3.Authoring
     public sealed class ExplosionCard : ComponentCard<Explosion>
     {
 #if UNITY_EDITOR
-        protected override Explosion Blank => new Explosion { Area = new Area(AreaShape.Square, 3), Damage = 1 };
+        protected override Explosion Blank => new Explosion { Area = new Area(AreaShape.Square, 3), Damage = 1, Count = 1 };
 
         public override void DrawInspector(CardGui gui)
         {
             gui.AreaGrid(nameof(Explosion.Area), "形状");
             gui.Number(nameof(Explosion.Damage));
+            gui.Number(nameof(Explosion.Count));
         }
 #endif
     }

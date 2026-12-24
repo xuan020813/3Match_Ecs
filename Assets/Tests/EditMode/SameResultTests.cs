@@ -20,7 +20,7 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(replay.RulesVersion, BoardRunner.RulesVersion, "规则版本不同");
 
             var runner = new BoardRunner();
-            var state = runner.NewGame(config, replay.Seed);
+            var state = runner.NewGame(config, replay.Seed, replay.Keys);
             Assert.AreEqual(30, replay.Steps.Count);
             for (int i = 0; i < replay.Steps.Count; i++)
             {

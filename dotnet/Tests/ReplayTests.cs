@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Linq;
 using Match3.Content;
+using Match3.Ecs;
 using Match3.Game;
 using Match3.Server;
 using Xunit;
@@ -68,13 +70,43 @@ namespace Match3.Tests
             Assert.Equal(Verdict.WrongVersion, new ReplayVerifier(Content).Verify(replay).Verdict);
         }
 
+        /// <summary>带着 key 开的一局：录像里记着，后端照着重算；后端自己判断的和它不一样，就不认。</summary>
+        [Fact]
+        public void The_keys_a_game_opened_with_are_recorded_and_checked()
+        {
+            var files = ContentFiles.FromDirectory(Repo.Path("Assets/HotUpdate/Content"));
+            files["levels/demo"] = files["levels/demo"].Replace("{ \"fruit\": 1 }", "{ \"fruit\": 20, \"rainbow\": 1 }");
+            var content = new ContentPack(files);
+            var config = content.Level("demo");
+            var runner = new BoardRunner();
+            var replay = Replay.Start(config, 3, new[] { "super_ball", "other", "super_ball" });
+            var state = runner.NewGame(config, 3, replay.Keys);
+            var picker = new Rng(3);
+            while (state.Outcome == Outcome.Playing && RandomPlayer.TryStep(runner, state, ref picker, out var input, out var result)) replay.Add(input, result.Checksum);
+            Assert.Equal(new[] { "other", "super_ball" }, replay.Keys);
+
+            replay = Replay.Parse(replay.ToJson());
+            Assert.Equal(new[] { "other", "super_ball" }, replay.Keys);
+            var verifier = new ReplayVerifier(content);
+            foreach (var verification in new[] { verifier.Verify(replay), verifier.Verify(replay, new[] { "super_ball", "other" }) })
+                Assert.Equal((Verdict.Valid, null, state.Checksum()), (verification.Verdict, verification.DifferentFrom, verification.Checksum));
+            Assert.Equal(Verdict.WrongKeys, verifier.Verify(replay, new string[0]).Verdict);
+            Assert.Equal(Verdict.WrongKeys, verifier.Verify(replay, new[] { "super_ball" }).Verdict);
+
+            replay.Keys = new string[0];
+            var without = verifier.Verify(replay);
+            Assert.True(without.Verdict == Verdict.IllegalStep || without.DifferentFrom != null);
+        }
+
         [Theory]
+        [InlineData("{\"rules\":1,\"content\":\"x\",\"level\":\"demo\",\"seed\":\"1\",\"steps\":[]}")]
+        [InlineData("{\"rules\":1,\"content\":\"x\",\"level\":\"demo\",\"seed\":\"1\",\"keys\":[1],\"steps\":[]}")]
         [InlineData("")]
         [InlineData("[]")]
         [InlineData("{}")]
-        [InlineData("{\"rules\":1,\"content\":\"x\",\"level\":\"demo\",\"seed\":\"-1\",\"steps\":[]}")]
-        [InlineData("{\"rules\":1,\"content\":\"x\",\"level\":\"demo\",\"seed\":\"1\",\"steps\":[\"swap 1\"]}")]
-        [InlineData("{\"rules\":1,\"content\":\"x\",\"level\":\"demo\",\"seed\":\"1\",\"steps\":[{}]}")]
+        [InlineData("{\"rules\":1,\"content\":\"x\",\"level\":\"demo\",\"seed\":\"-1\",\"keys\":[],\"steps\":[]}")]
+        [InlineData("{\"rules\":1,\"content\":\"x\",\"level\":\"demo\",\"seed\":\"1\",\"keys\":[],\"steps\":[\"swap 1\"]}")]
+        [InlineData("{\"rules\":1,\"content\":\"x\",\"level\":\"demo\",\"seed\":\"1\",\"keys\":[],\"steps\":[{}]}")]
         public void Broken_files_are_refused(string json) => Assert.Throws<FormatException>(() => Replay.Parse(json));
     }
 }

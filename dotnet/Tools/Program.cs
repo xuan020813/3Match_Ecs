@@ -15,28 +15,28 @@ namespace Match3.Tools
         static int Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
-            if (args.Length == 5 && args[0] == "record") return Record(args[1], args[2], ulong.Parse(args[3]), args[4]);
+            if (args.Length >= 5 && args[0] == "record") return Record(args[1], args[2], ulong.Parse(args[3]), args[4], args[5..]);
             if (args.Length == 4 && args[0] == "bench") return Bench(args[1], args[2], int.Parse(args[3]));
             Console.Error.WriteLine("用法：");
-            Console.Error.WriteLine("  record <内容目录> <关卡> <种子> <录像文件>   随机走到结束，存成录像");
-            Console.Error.WriteLine("  bench  <内容目录> <关卡> <局数>              测每一步的耗时和内存分配");
+            Console.Error.WriteLine("  record <内容目录> <关卡> <种子> <录像文件> [key …]   随机走到结束，存成录像；后面写开局带着哪些 key");
+            Console.Error.WriteLine("  bench  <内容目录> <关卡> <局数>                      测每一步的耗时和内存分配");
             return 1;
         }
 
-        static int Record(string root, string level, ulong seed, string path)
+        static int Record(string root, string level, ulong seed, string path, string[] keys)
         {
-            var replay = Play(new ContentPack(ContentFiles.FromDirectory(root)).Level(level), seed);
+            var replay = Play(new ContentPack(ContentFiles.FromDirectory(root)).Level(level), seed, keys);
             File.WriteAllText(path, replay.ToJson());
             Console.WriteLine("走了 " + replay.Steps.Count + " 步，存到 " + path);
             return 0;
         }
 
         /// <summary>随机走到步数用完，或没有能走的为止。</summary>
-        static Replay Play(GameConfig config, ulong seed)
+        static Replay Play(GameConfig config, ulong seed, string[] keys = null)
         {
             var runner = new BoardRunner();
-            var state = runner.NewGame(config, seed);
-            var replay = Replay.Start(config, seed);
+            var state = runner.NewGame(config, seed, keys);
+            var replay = Replay.Start(config, seed, keys);
             var picker = new Rng(seed);
             while (state.Outcome == Outcome.Playing && RandomPlayer.TryStep(runner, state, ref picker, out var input, out var result))
                 replay.Add(input, result.Checksum);

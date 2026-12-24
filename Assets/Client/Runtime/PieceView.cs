@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
@@ -29,6 +30,7 @@ namespace Match3.Client
         PieceViewPart[] parts, acting;   // 全部的；这种棋子用得上的
         PieceDef shown;
         Sprite common, commonOutline;
+        readonly Dictionary<(AnimationClip, float), string> guests = new Dictionary<(AnimationClip, float), string>();   // 别的棋子让它播的，登记以后叫什么
 
         public SpriteRenderer Main => main;
         public SpriteRenderer Outline => outline;
@@ -92,6 +94,18 @@ namespace Match3.Client
             foreach (var part in GetComponents<PieceViewPart>()) part.PrepareFx(fx, each);
         }
 
+        /// <summary>被彩球射中：亮出描边，播这个动画，直到 <see cref="Calm"/>。</summary>
+        internal void LightUp(ViewClip clip)
+        {
+            var key = (clip.Clip, clip.Speed);
+            if (!guests.TryGetValue(key, out string name)) guests.Add(key, name = AddClip(clip.Clip, clip.Speed));
+            Play(name);
+            if (outline != null) outline.gameObject.SetActive(true);
+        }
+
+        /// <summary>不再亮着，回到没有动画的状态。</summary>
+        internal void Calm() => Rest();
+
         /// <summary>换掉「公用」里的图。空着的不换。</summary>
         internal void Dress(Sprite newMain, Sprite newOutline)
         {
@@ -118,6 +132,7 @@ namespace Match3.Client
 
         void Rest()
         {
+            if (outline != null) outline.gameObject.SetActive(false);
             if (anim == null) return;
             anim.Stop();
             main.transform.localPosition = Vector3.zero;

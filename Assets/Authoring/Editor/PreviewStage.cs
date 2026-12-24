@@ -24,6 +24,7 @@ namespace Match3.Authoring.Editor
         readonly List<PieceAsset> pieces;
         readonly int focusKind;
         readonly GameConfig config;
+        readonly IReadOnlyCollection<string> keys;
         readonly BoardPlayer player;
         readonly EditorFxClock clock = new EditorFxClock();
         readonly HashSet<GameObject> knownFx = new HashSet<GameObject>();
@@ -37,15 +38,17 @@ namespace Match3.Authoring.Editor
         int heldCell;
         bool recording;
 
+        /// <param name="keys">开局带着哪些 key。</param>
         /// <param name="alone">只有本棋子，没有别的棋子，也没有棋盘规则。</param>
-        public PreviewStage(PieceAsset focus, int width, int height, BoardTiming timing, bool alone = false)
+        public PreviewStage(PieceAsset focus, int width, int height, BoardTiming timing, IReadOnlyCollection<string> keys = null, bool alone = false)
         {
             Width = width;
             Height = height;
+            this.keys = keys;
             pieces = alone ? new List<PieceAsset> { focus } : PieceLibrary.All().Where(piece => piece == focus || PieceExport.Problems(piece).Count == 0).ToList();
             focusKind = pieces.IndexOf(focus);
             var rules = alone ? null : RulesExport.Asset;   // 没存盘的改动也算
-            config = new GameConfig(pieces.Select(piece => piece.ToDef()).ToList(),
+            config = new GameConfig(pieces.Select(piece => piece.ToDef(pieces)).ToList(),
                 rules == null ? new BoardRules(new MatchRule[0]) : rules.ToRules(pieces, new List<string>()), new LevelDef
             {
                 Id = "preview",
@@ -180,7 +183,7 @@ namespace Match3.Authoring.Editor
 
         Sandbox Replay(IEnumerable<PreviewMove> moves, out Entity focused)
         {
-            var sandbox = new Sandbox(config);
+            var sandbox = new Sandbox(config, keys);
             focused = Entity.None;
             if (FocusFits) Apply(sandbox, PreviewMove.Place(pieces[focusKind], FocusCell, default), ref focused);
             foreach (var move in moves) Apply(sandbox, move, ref focused);
@@ -289,16 +292,30 @@ namespace Match3.Authoring.Editor
             if (piece != focusView)
             {
                 float longest = effects.Append(seconds).Append(animation).Max();
-                if (longest > 0f) Timeline.AddOther(piece, names[piece], name, Time, longest);
+                if (longest > 0f) Timeline.AddOther(piece, names[piece], act == PieceAct.Struck ? MovingName(act) : name, Time, longest);
                 return;
             }
             if (animation > 0f || act == PieceAct.Die) Timeline.CutOwnAnimation(Time);
-            if (seconds > 0f) Timeline.AddOwn(act == PieceAct.Swap ? "移动" : act == PieceAct.Drop ? "落下" : act == PieceAct.Merge ? "滑去合成" : "缩小", Time, seconds);
+            if (act == PieceAct.Shoot || act == PieceAct.Struck) animation = animation > 0f ? seconds : 0f;   // 循环着播，一直到射完
+            if (seconds > 0f && act != PieceAct.Shoot) Timeline.AddOwn(MovingName(act), Time, seconds);
             if (animation > 0f) Timeline.AddOwn(name + "动画", Time, animation, animation: true);
-            foreach (float left in effects) Timeline.AddOwn(name + "特效", Time, left);
+            string effect = act == PieceAct.Ray ? name : (act == PieceAct.Die && FocusDef.Components.TryGet(out ColorBall _) ? "收尾" : name) + "特效";
+            foreach (float left in effects) Timeline.AddOwn(effect, Time, left);
             if (act != PieceAct.Die) return;
             Timeline.DiedAt = Time;
             Timeline.HoldSeconds = piece.HoldSeconds;
+        }
+
+        static string MovingName(PieceAct act)
+        {
+            switch (act)
+            {
+                case PieceAct.Swap: return "移动";
+                case PieceAct.Drop: return "落下";
+                case PieceAct.Merge: return "滑去合成";
+                case PieceAct.Struck: return "亮着等";
+                default: return "缩小";
+            }
         }
 
         void RememberFx()

@@ -14,6 +14,7 @@ namespace Match3.Authoring.Editor
     {
         PieceAsset piece;
         SerializedProperty cards;
+        PieceChooser chooser;
 
         /// <summary>正画在棋子窗口里。</summary>
         internal bool InWindow { get; set; }
@@ -22,7 +23,13 @@ namespace Match3.Authoring.Editor
         {
             piece = (PieceAsset)target;
             cards = serializedObject.FindProperty("cards");
+            Refresh();
+            EditorApplication.projectChanged += Refresh;
         }
+
+        void OnDisable() => EditorApplication.projectChanged -= Refresh;
+
+        void Refresh() => chooser = new PieceChooser(PieceLibrary.All());
 
         public override void OnInspectorGUI()
         {
@@ -54,9 +61,19 @@ namespace Match3.Authoring.Editor
                 EditorGUILayout.PropertyField(name, new GUIContent("名字"));
                 CardGui.Size("占格", serializedObject.FindProperty("width"), serializedObject.FindProperty("height"));
                 CardGui.Choice("层", serializedObject.FindProperty("layer"), typeof(Layer));
+                Brush(serializedObject.FindProperty("brush"));
                 if (!InWindow && GUILayout.Button("在棋子窗口里配画面")) PieceWindow.Open(piece);
                 DrawMentions();
             }
+        }
+
+        /// <summary>勾选框，后面写着它管什么。</summary>
+        static void Brush(SerializedProperty property)
+        {
+            var row = EditorGUILayout.GetControlRect();
+            EditorGUI.PropertyField(new Rect(row.x, row.y, EditorGUIUtility.labelWidth + 18f, row.height), property, new GUIContent("独立笔刷"));
+            row.xMin += EditorGUIUtility.labelWidth + 20f;
+            GUI.Label(row, "能在关卡里单独摆", EditorStyles.miniLabel);
         }
 
         /// <summary>棋盘规则里提到这个棋子的地方，只能看，点一下去规则里改。</summary>
@@ -92,7 +109,7 @@ namespace Match3.Authoring.Editor
                 if (folds)
                 {
                     property.isExpanded = !box.Open;   // 默认展开
-                    if (box.Open) card.DrawInspector(new CardGui(property, component));
+                    if (box.Open) card.DrawInspector(new CardGui(property, component, chooser));
                 }
                 return box.Removed;
             }
@@ -103,7 +120,7 @@ namespace Match3.Authoring.Editor
             var component = card.Component;
             var parts = new List<string>();
             var needs = component.Requires.ToList();
-            object value = card.ToValue().Boxed;
+            object value = card.ToValue(null).Boxed;
             if (component.Fields.Any(field => field.Type == typeof(Area) && ((Area)field.Get(value)).NeedsAxis)) needs.Add(GameComponents.All.Get<PieceAxis>());
             if (needs.Count > 0) parts.Add("需要：" + Names(needs));
             var dependents = piece.DependentsOf(component);

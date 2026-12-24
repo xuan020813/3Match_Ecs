@@ -14,6 +14,17 @@ MonoBehaviour:
   m_EditorClassIdentifier: Match3.Authoring.Editor::Match3.Authoring.Editor.BoardRulesAsset
   matches:
   - shape:
+    - '#####'
+    - .....
+    - .....
+    - .....
+    - .....
+    rotate: 1
+    mirror: 0
+    product: {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+    axis: 0
+    trigger: 0
+  - shape:
     - '###..'
     - ..#..
     - ..#..
@@ -90,6 +101,10 @@ MonoBehaviour:
     product: {fileID: 0}
     axis: 0
     trigger: 0
+  replaces:
+  - key: super_ball
+    from: {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+    to: {fileID: 11400000, guid: a7bb72a31d2b10d469d44d5b5595516c, type: 2}
   combines:
   - first: {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
     second: {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
@@ -109,3 +124,30 @@ MonoBehaviour:
   - first: {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
     second: {fileID: 11400000, guid: 300df655c78e6cf469eadef284d89ef3, type: 2}
     product: {fileID: 11400000, guid: 5ab2c510c371c6042b1cab5c8d6fecf4, type: 2}
+  - first: {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+    second: {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+    product: {fileID: 11400000, guid: c864b13f06a2d184284ea4e4d33fc1e9, type: 2}
+  - first: {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+    second: {fileID: 11400000, guid: 33ad1ccfa522a24438f7e5593bdb91db, type: 2}
+    product: {fileID: 11400000, guid: 01f2440a7769e8d4aa140812f56b0a9d, type: 2}
+  - first: {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+    second: {fileID: 11400000, guid: 300df655c78e6cf469eadef284d89ef3, type: 2}
+    product: {fileID: 11400000, guid: 65589d0cdf331064ba2956db6dad97a0, type: 2}
+  - first: {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+    second: {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
+    product: {fileID: 11400000, guid: c1c1952ecd4339d4bbbd00398202ee61, type: 2}
+  - first: {fileID: 11400000, guid: a7bb72a31d2b10d469d44d5b5595516c, type: 2}
+    second: {fileID: 11400000, guid: a7bb72a31d2b10d469d44d5b5595516c, type: 2}
+    product: {fileID: 11400000, guid: 89d74bde97a81704eb575d09fa415429, type: 2}
+  - first: {fileID: 11400000, guid: a7bb72a31d2b10d469d44d5b5595516c, type: 2}
+    second: {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+    product: {fileID: 11400000, guid: 89d74bde97a81704eb575d09fa415429, type: 2}
+  - first: {fileID: 11400000, guid: a7bb72a31d2b10d469d44d5b5595516c, type: 2}
+    second: {fileID: 11400000, guid: 33ad1ccfa522a24438f7e5593bdb91db, type: 2}
+    product: {fileID: 11400000, guid: b88c5ea7d137c7f469e6d0badab06411, type: 2}
+  - first: {fileID: 11400000, guid: a7bb72a31d2b10d469d44d5b5595516c, type: 2}
+    second: {fileID: 11400000, guid: 300df655c78e6cf469eadef284d89ef3, type: 2}
+    product: {fileID: 11400000, guid: daab46c2b18a26248a09402bf4749db3, type: 2}
+  - first: {fileID: 11400000, guid: a7bb72a31d2b10d469d44d5b5595516c, type: 2}
+    second: {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
+    product: {fileID: 11400000, guid: 68219b8dd6cd06241900b18990abae7c, type: 2}

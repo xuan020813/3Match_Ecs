@@ -11,7 +11,8 @@ namespace Match3.Game
     sealed class AttackSystem
     {
         readonly Lifecycle lifecycle;
-        readonly List<(Entity Entity, int Cell)> targets = new List<(Entity, int)>();
+        readonly List<(Entity Entity, int Cell, DamageKinds Kind)> targets = new List<(Entity, int, DamageKinds)>();
+        readonly List<Entity> made = new List<Entity>();   // 这次攻击里换上来的
 
         public AttackSystem(Lifecycle lifecycle) { this.lifecycle = lifecycle; }
 
@@ -22,16 +23,21 @@ namespace Match3.Game
             {
                 state.Events.Add(GameEvent.Attacked(attack));
                 FindTargets(state, attack, cells);
-                for (int i = 0; i < targets.Count; i++)
-                    if (state.World.IsAlive(targets[i].Entity)) Hit(state, attack, targets[i].Entity, targets[i].Cell);
+                foreach (var (entity, cell, kind) in targets)
+                {
+                    if (!state.World.IsAlive(entity)) continue;
+                    if (!attack.Into.IsNone && kind == attack.Kind && BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece])) Replace(state, attack, entity, cell);
+                    else Hit(state, attack, entity, cell, kind);
+                }
+                if (!attack.Into.IsNone) SetOffMade(state, attack);
             }
         }
 
-        /// <summary>它吃不吃这一下：要吃这类伤害；攻击和它都有颜色时，还要同色。</summary>
+        /// <summary>它吃不吃这一下：要吃这类伤害；攻击和它都有颜色时，它的颜色还要在里面。</summary>
         public static bool Accepts(GameState state, Entity entity, DamageKinds kind, Colors color)
         {
             if (!state.World.TryGet(entity, out Health health) || (health.Takes & kind) == 0) return false;
-            return color == Colors.None || !state.World.TryGet(entity, out PieceColor own) || own.Value == color;
+            return color == Colors.None || !state.World.TryGet(entity, out PieceColor own) || (own.Value & color) != 0;
         }
 
         void FindTargets(GameState state, in Attack attack, ReadOnlySpan<int> cells)
@@ -46,7 +52,7 @@ namespace Match3.Game
                 if (kind != DamageKinds.None && !Accepts(state, entity, kind, attack.Color)) continue;   // None 是自己触发的，不问吃哪类
                 // 占多格的棋子会被找到好几次：默认只算一次，带「按格受伤」的才每格都算。
                 if (!state.World.Get<Unit>(entity).IsSingleCell && AlreadyFound(entity) && !state.World.Has<HitPerCell>(entity)) continue;
-                targets.Add((entity, cell));
+                targets.Add((entity, cell, kind));
             }
         }
 
@@ -56,11 +62,26 @@ namespace Match3.Game
             return false;
         }
 
-        void Hit(GameState state, in Attack attack, Entity entity, int cell)
+        /// <summary>原地换成别的棋子。不是死亡，它自己的效果不会发生。</summary>
+        void Replace(GameState state, in Attack attack, Entity entity, int cell)
+        {
+            lifecycle.Leave(state, entity);
+            made.Add(lifecycle.Spawn(state, attack.Into.Index, cell));
+        }
+
+        /// <summary>发起的那一格也放上一个，然后全部一起触发：先都扣血，它们引起的攻击排在后面。</summary>
+        void SetOffMade(GameState state, in Attack attack)
+        {
+            if (state.Board.At(Layer.Main, attack.Origin).IsNone) made.Add(lifecycle.Spawn(state, attack.Into.Index, attack.Origin, attack.Axis));
+            foreach (var entity in made) TriggerSystem.SetOff(state, entity);
+            made.Clear();
+        }
+
+        void Hit(GameState state, in Attack attack, Entity entity, int cell, DamageKinds kind)
         {
             ref var health = ref state.World.Get<Health>(entity);
             health.Current = Math.Max(0, health.Current - attack.Damage);
-            state.Events.Add(GameEvent.Damaged(entity, cell, health.Current));
+            state.Events.Add(GameEvent.Damaged(entity, cell, health.Current, kind));
             if (health.Current == 0) lifecycle.Die(state, entity);
         }
     }

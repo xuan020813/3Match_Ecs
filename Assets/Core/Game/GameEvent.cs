@@ -8,9 +8,13 @@ namespace Match3.Game
         Swapped,
         /// <summary>玩家点了 To 格的 Entity。</summary>
         Clicked,
-        /// <summary>开始结算一次攻击：Entity 是来源（匹配没有来源），To 是发起的格子，Damage 是伤害类型。</summary>
+        /// <summary>
+        /// 开始结算一次攻击：Entity 是来源（匹配没有来源），To 是发起的格子，Damage 是伤害类型，Traits 是匹配或彩球选中的颜色（彩球可以选好几种），和来源的方向。
+        /// 同一个来源可以连着爆炸好几次。
+        /// 有来源又有颜色的，就是彩球。后面紧跟着它的全部结果：挨打、死亡，还有被转换的先离场再出现新的。
+        /// </summary>
         Attacked,
-        /// <summary>To 格的 Entity 挨了一下，Value 是剩下的血量。</summary>
+        /// <summary>To 格的 Entity 挨了一下，Value 是剩下的血量，Damage 是它受的哪类伤害。</summary>
         Damaged,
         /// <summary>To 格的 Entity 死亡，随即从棋盘上拿走。</summary>
         Died,
@@ -55,8 +59,8 @@ namespace Match3.Game
 
         internal static GameEvent Swapped(Entity a, Entity b, int from, int to) => new GameEvent(EventKind.Swapped, a, to, from, b);
         internal static GameEvent Clicked(Entity entity, int cell) => new GameEvent(EventKind.Clicked, entity, cell);
-        internal static GameEvent Attacked(in Attack attack) => new GameEvent(EventKind.Attacked, attack.Source, attack.Origin, value: attack.Damage, damage: attack.Kind);
-        internal static GameEvent Damaged(Entity entity, int cell, int left) => new GameEvent(EventKind.Damaged, entity, cell, value: left);
+        internal static GameEvent Attacked(in Attack attack) => new GameEvent(EventKind.Attacked, attack.Source, attack.Origin, value: attack.Damage, damage: attack.Kind, traits: new Traits(attack.Color, attack.Axis));
+        internal static GameEvent Damaged(Entity entity, int cell, int left, DamageKinds kind) => new GameEvent(EventKind.Damaged, entity, cell, value: left, damage: kind);
         internal static GameEvent Died(Entity entity, int cell) => new GameEvent(EventKind.Died, entity, cell);
         internal static GameEvent Left(Entity entity, int cell) => new GameEvent(EventKind.Left, entity, cell);
         internal static GameEvent Merged(Entity entity, int from, int to) => new GameEvent(EventKind.Merged, entity, to, from);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
 using Newtonsoft.Json;
@@ -8,22 +9,30 @@ using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>一局的录像：用哪份内容、哪个种子开的局，玩家每一步做了什么。</summary>
+    /// <summary>一局的录像：用哪份内容、哪个种子、带着哪些 key 开的局，玩家每一步做了什么。</summary>
     public sealed class Replay
     {
         public int RulesVersion;
         public string ContentVersion;
         public string Level;
         public ulong Seed;
+        /// <summary>开局带着的 key，排好了先后，没有重复。</summary>
+        public IReadOnlyList<string> Keys = new string[0];
         public readonly List<ReplayStep> Steps = new List<ReplayStep>();
 
-        public static Replay Start(GameConfig config, ulong seed) => new Replay
+        public static Replay Start(GameConfig config, ulong seed, IEnumerable<string> keys = null) => new Replay
         {
             RulesVersion = BoardRunner.RulesVersion,
             ContentVersion = config.Version,
             Level = config.Level.Id,
             Seed = seed,
+            Keys = Sorted(keys ?? new string[0]),
         };
+
+        /// <summary>带的是不是这几个 key，先后和重复都不算。</summary>
+        public bool HasKeys(IEnumerable<string> keys) => Keys.SequenceEqual(Sorted(keys));
+
+        static string[] Sorted(IEnumerable<string> keys) => keys.Distinct().OrderBy(key => key, StringComparer.Ordinal).ToArray();
 
         public void Add(PlayerInput input, ulong checksum) => Steps.Add(new ReplayStep(input, checksum));
 
@@ -40,6 +49,7 @@ namespace Match3.Content
                 ["content"] = ContentVersion,
                 ["level"] = Level,
                 ["seed"] = Seed.ToString(CultureInfo.InvariantCulture),
+                ["keys"] = new JArray(Keys),
                 ["steps"] = steps,
             }.ToString(Formatting.Indented).Replace("\r\n", "\n") + "\n";
         }
@@ -56,6 +66,7 @@ namespace Match3.Content
                     ContentVersion = (string)root["content"],
                     Level = (string)root["level"] ?? throw new FormatException("没有写关卡"),
                     Seed = ulong.Parse((string)root["seed"], NumberStyles.None, CultureInfo.InvariantCulture),
+                    Keys = Sorted(((JArray)root["keys"]).Select(ParseKey)),
                 };
                 foreach (var step in (JArray)root["steps"]) replay.Steps.Add(ParseStep((string)step));
                 return replay;
@@ -65,6 +76,8 @@ namespace Match3.Content
                 throw new FormatException("录像读不了：" + e.Message, e);
             }
         }
+
+        static string ParseKey(JToken key) => key.Type == JTokenType.String ? (string)key : throw new FormatException("看不懂这个 key：" + key);
 
         static ReplayStep ParseStep(string text)
         {

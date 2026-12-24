@@ -16,6 +16,7 @@ MonoBehaviour:
   width: 1
   height: 1
   layer: 0
+  brush: 1
   prefab: {fileID: 7871181275946729102, guid: 8dca498cf47f0834d881a74d918aa945, type: 3}
   cards:
   - rid: 2936638855388594845
@@ -53,6 +54,7 @@ MonoBehaviour:
             Shape: 3
             Size: 1
           Damage: 1
+          Count: 1
     - rid: 2936638855388594850
       type: {class: PieceAxisCard, ns: Match3.Authoring, asm: Match3.Authoring}
       data:
