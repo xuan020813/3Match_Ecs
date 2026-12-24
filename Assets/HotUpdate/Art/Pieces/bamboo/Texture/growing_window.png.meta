@@ -5,6 +5,9 @@ TextureImporter:
   - first:
       213: 21300186
     second: growing_window
+  - first:
+      213: 2464395115201656676
+    second: growing_window_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -189,7 +192,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: growing_window_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 300
+        height: 328
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 4677dc3ec4a433220800000000000000
+      internalID: 2464395115201656676
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline:
     - - {x: -55.97532, y: -63}
       - {x: -55.97532, y: 47.99999}

@@ -8,6 +8,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: common
+      value: 
+      objectReference: {fileID: 2159526223361430729, guid: ea805165cc49c37478576f21de14c48f, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].look
+      value: 
+      objectReference: {fileID: 2887538091224607437, guid: bee2223f1af805c4ea6d8b2c589e14b0, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].health
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Name
       value: bonsai
@@ -77,7 +93,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b29d8a75b1e4710a49ea79f9b663dbf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.DeathView
-  fx: {fileID: 0}
+  fx: {fileID: 4191390425547027364, guid: 19b94ef944b59c64b81d9e23a274103a, type: 3}
   fxByColor:
     items: []
   speed: 1

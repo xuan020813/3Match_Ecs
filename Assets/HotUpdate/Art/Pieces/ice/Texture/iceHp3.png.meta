@@ -5,6 +5,9 @@ TextureImporter:
   - first:
       213: 21300154
     second: iceHp3
+  - first:
+      213: -1233555187662080051
+    second: iceHp3_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -189,7 +192,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: iceHp3_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 300
+        height: 300
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: dc7bf8ca71881eee0800000000000000
+      internalID: -1233555187662080051
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline:
     - - {x: -79, y: -71}
       - {x: -79, y: 64}

@@ -5,6 +5,9 @@ TextureImporter:
   - first:
       213: 21300024
     second: dot_cannonball
+  - first:
+      213: 1593662767836932947
+    second: dot_cannonball_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -189,7 +192,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: dot_cannonball_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 300
+        height: 300
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 35bafa008d3dd1610800000000000000
+      internalID: 1593662767836932947
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline:
     - - {x: -68.02469, y: -40.47532}
       - {x: -68.02469, y: 37.52469}
