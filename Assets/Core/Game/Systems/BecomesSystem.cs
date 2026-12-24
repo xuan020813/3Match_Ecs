@@ -36,15 +36,20 @@ namespace Match3.Game
             return turnEnd ? becomes.EachTurn : Fate.Stays;
         }
 
-        /// <summary>它看的那种棋子，写了目标，而且每条都完成了。照上一次清点的算，打到一半时「清除全部」的还说不准。</summary>
-        static bool IsGoalDone(GameState state, in Becomes becomes, int own)
+        /// <summary>目标刚刚完成，这一轮打完它就要变了。</summary>
+        public static bool IsGoing(GameState state, Entity entity)
+            => state.World.TryGet(entity, out Becomes becomes) && !becomes.GoalDone.IsStay && becomes.Waits == YesNo.No && IsGoalDone(state, becomes, state.World.Get<Unit>(entity).Piece, settled: false);
+
+        /// <summary>它看的那种棋子，写了目标，而且每条都完成了。</summary>
+        /// <param name="settled">照上一次清点的算，因为打到一半时「清除全部」的还说不准。不要求清点过，就看现在还差几个。</param>
+        static bool IsGoalDone(GameState state, in Becomes becomes, int own, bool settled = true)
         {
             int piece = Watched(state, becomes, own);
             bool any = false;
             foreach (var progress in state.GoalList)
             {
                 if (progress.Goal.Piece != piece) continue;
-                if (!progress.Told) return false;
+                if (!(settled ? progress.Told : progress.Done)) return false;
                 any = true;
             }
             return any;

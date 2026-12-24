@@ -57,10 +57,12 @@ namespace Match3.Game
             Span<int> best = stackalloc int[SeekOrder.Length], score = stackalloc int[SeekOrder.Length];
             int count = 0;
             bool stops = BlastLines.AnyStop(state, seek.Area.Shape);
+            Span<bool> routes = stackalloc bool[Asks(seek.Order, SeekRule.Route) ? state.Board.CellCount : 0];
+            if (routes.Length > 0) ExitRoutes.Mark(state, seek.Kind, routes);
             for (int cell = 0; cell < state.Board.CellCount; cell++)
             {
                 if (!CanChoose(state, seek, cell)) continue;
-                for (int i = 0; i < score.Length; i++) score[i] = Score(state, shot, seek.Order[i], cell, stops);
+                for (int i = 0; i < score.Length; i++) score[i] = Score(state, shot, seek.Order[i], cell, stops, routes);
                 int order = count == 0 ? 1 : score.SequenceCompareTo(best);
                 if (order < 0) continue;
                 if (order > 0) { score.CopyTo(best); count = 0; }
@@ -106,7 +108,8 @@ namespace Match3.Game
 
         /// <summary>落在这一格，这一项是多少，越大越好。什么都没有的、没有血量的当成只剩 1 点血。</summary>
         /// <param name="stops">场上有挡得住这种伤害范围的，被它挡在后面的格不算。</param>
-        static int Score(GameState state, in SeekShot shot, SeekRule rule, int end, bool stops)
+        /// <param name="routes">「开路」看的格，见 <see cref="ExitRoutes"/>；没有选这一项就是空的。</param>
+        static int Score(GameState state, in SeekShot shot, SeekRule rule, int end, bool stops, ReadOnlySpan<bool> routes)
         {
             if (rule == SeekRule.None) return 0;
             if (rule == SeekRule.LowestHealth) return TargetAt(state, shot.Seek, end) is var target && !target.IsNone && state.World.TryGet(target, out Health health) ? -health.Current : -1;
@@ -114,7 +117,7 @@ namespace Match3.Game
             int count = shot.Seek.Area.Cells(state.Board, end, 1, 1, shot.Traits.Axis, cells), fits = 0;
             if (stops) count = BlastLines.Trim(state, end, new AttackStart(shot.Seek.Area, shot.Traits.Axis), cells.Slice(0, count));
             for (int i = 0; i < count; i++)
-                if ((CanHit(state, shot.Seek.Kind, cells[i]) && Fits(state, rule, state.Board.Top(cells[i])))
+                if ((CanHit(state, shot.Seek.Kind, cells[i]) && (rule == SeekRule.Route ? routes[cells[i]] : Fits(state, rule, state.Board.Top(cells[i]))))
                     || (rule == SeekRule.Goal && ((CanHitGround(state, shot.Seek.Kind, cells[i]) && GoalSystem.Advances(state, state.Board.At(Layer.Ground, cells[i]))) || WaterAdvances(state, cells[i])))) fits++;
             return fits;
         }
@@ -126,10 +129,13 @@ namespace Match3.Game
             return !ground.IsNone && AttackSystem.ReachesGround(state, cell) && IsWorthHitting(state, ground, kind);
         }
 
-        /// <summary>打得动，打了又有用。不扣血、要等收集够了或者等同组才离场的，挨多少下都一样，不去打它。</summary>
-        static bool IsWorthHitting(GameState state, Entity entity, DamageKinds kind)
+        /// <summary>
+        /// 打得动，打了又有用。不扣血的有两种挨多少下都一样，不去打它：要等收集够了、等同组才离场的；目标已经完成，这一轮打完就走的。
+        /// </summary>
+        public static bool IsWorthHitting(GameState state, Entity entity, DamageKinds kind)
             => AttackSystem.Accepts(state, entity, kind, Colors.None)
-                && (state.World.Get<Health>(entity).KeepsHealth == YesNo.No || !(state.World.Has<PieceGoal>(entity) || state.World.Has<ClearTogether>(entity)));
+                && (state.World.Get<Health>(entity).KeepsHealth == YesNo.No
+                    || !(state.World.Has<PieceGoal>(entity) || state.World.Has<ClearTogether>(entity) || BecomesSystem.IsGoing(state, entity)));
 
         /// <summary>草地还没有铺满，这一格有水又打得到底：从这里能把水带到旁边去。</summary>
         static bool WaterAdvances(GameState state, int cell)
