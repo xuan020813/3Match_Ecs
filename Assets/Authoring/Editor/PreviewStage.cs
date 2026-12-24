@@ -237,14 +237,14 @@ namespace Match3.Authoring.Editor
         {
             var board = sandbox.State.Board;
             Entity top = board.TopOrGround(move.Cell), ground = board.At(Layer.Ground, move.Cell);
-            var (who, health) = Describe(sandbox.State, top);
+            var (who, health, keeps) = Describe(sandbox.State, top);
             var under = Describe(sandbox.State, ground);
             var reject = Apply(sandbox, move, ref focus);
             var events = sandbox.State.Events;
-            if (IsHurt(ground) && !IsHurt(top)) (who, health) = under;   // 上面的不吃，只打到了地面
+            if (IsHurt(ground) && !IsHurt(top)) (who, health, keeps) = under;   // 上面的不吃，只打到了地面
             foreach (var e in events)
                 if (e.Kind == EventKind.Died && e.Entity == focus) heldCell = e.To;
-            Timeline.Title = TitleOf(move, who, health, reject);
+            Timeline.Title = TitleOf(move, who, health, keeps, reject);
             if (reject == Reject.None) player.Play(events);
             else if (reject == Reject.NoEffect) player.PlaySwapBack(move.Cell, move.To);
             else if (reject == Reject.NotSwappable) player.PlayBlocked(move.Cell, move.To);
@@ -253,7 +253,8 @@ namespace Match3.Authoring.Editor
         }
 
         /// <param name="health">这一格的棋子原来有几点血，没有血量就是 0。</param>
-        string TitleOf(in PreviewMove move, string who, int health, Reject reject)
+        /// <param name="keeps">它挨了打不扣血。</param>
+        string TitleOf(in PreviewMove move, string who, int health, bool keeps, Reject reject)
         {
             switch (move.Kind)
             {
@@ -262,7 +263,7 @@ namespace Match3.Authoring.Editor
                 case PreviewMove.Kinds.Hit:   // 打中了没死的，棋子上看不出来，所以血量写在这里
                     int damage = (int)move.Damage;
                     string kind = Labels.Of(typeof(DamageKinds)).First(label => label.Value == damage).Name;
-                    return "点击" + who + "：" + (reject == Reject.None ? "受到 1 点" + kind + "伤害，血量 " + health + " → " + (health - 1)
+                    return "点击" + who + "：" + (reject == Reject.None ? "受到 1 点" + kind + "伤害，" + (keeps ? "不扣血" : "血量 " + health + " → " + (health - 1))
                         : health > 0 ? "不吃" + kind + "伤害，没有反应" : "没有血量，没有反应");
                 case PreviewMove.Kinds.Swap:
                     bool upright = move.To % Width == move.Cell % Width;
@@ -346,12 +347,12 @@ namespace Match3.Authoring.Editor
             }
         }
 
-        /// <summary>怎么称呼它，还有几点血；没有血量就是 0。</summary>
-        (string Name, int Health) Describe(GameState state, Entity entity)
+        /// <summary>怎么称呼它，还有几点血，没有血量就是 0；挨了打扣不扣。</summary>
+        (string Name, int Health, bool Keeps) Describe(GameState state, Entity entity)
         {
-            if (entity.IsNone) return ("", 0);
+            if (entity.IsNone) return ("", 0, false);
             state.World.TryGet(entity, out Health health);
-            return (entity == focus ? "本棋子" : NameOf(state, entity), health.Current);
+            return (entity == focus ? "本棋子" : NameOf(state, entity), health.Current, health.KeepsHealth == YesNo.Yes);
         }
 
         string NameOf(GameState state, Entity entity)
