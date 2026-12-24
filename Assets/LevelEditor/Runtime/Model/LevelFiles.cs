@@ -93,11 +93,7 @@ namespace Match3.LevelEditor
         /// <summary>这种棋子能怎么计。</summary>
         public List<(CountKind Kind, string Name)> CountKindsOf(int piece, LevelDraft draft)
             => Labels.Of(typeof(CountKind), (int)CountKind.Watered).Select(label => (Kind: (CountKind)label.Value, label.Name))
-                .Where(kind => (kind.Kind != CountKind.Eaten || CanBeEaten(Pieces[piece])) && WhyNot(new Goal(piece, kind.Kind, 1), draft) == null).ToList();
-
-        /// <summary>读关卡时不管「被吃掉」合不合适，不拦着的话每种棋子都会列出它。吃别的的只有链条，吃的是有「编号」的。</summary>
-        bool CanBeEaten(PieceDef piece)
-            => piece.Components.TryGet(out PieceGroup _) && Pieces.Any(other => other.Components.TryGet(out Chain chain) && chain.Kind != ChainKind.TailRetracts);
+                .Where(kind => WhyNot(new Goal(piece, kind.Kind, 1), draft) == null).ToList();
 
         /// <summary>改过的一条里，不合适的都换掉：没有的颜色去掉，计不了的换成第一种能计的，不能写「全部」就写 <paramref name="count"/>。</summary>
         public Goal Fit(Goal goal, LevelDraft draft, int count)
