@@ -345,7 +345,7 @@ namespace Match3.Authoring.Editor
             for (int i = 0; i < state.World.Count; i++)
             {
                 var entity = state.World.At(i);
-                if (entity != focus && player.TryGetView(entity, out var piece)) names[piece] = NameOf(state, entity);
+                if (entity != focus && player.TryGetView(entity, out var piece)) names[piece] = state.World.Get<Unit>(entity).OnBoard ? NameOf(state, entity) : "里面的棋子";
             }
         }
 

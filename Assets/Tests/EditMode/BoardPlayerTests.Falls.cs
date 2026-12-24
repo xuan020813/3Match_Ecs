@@ -11,7 +11,7 @@ namespace Match3.Tests.EditMode
 {
     /// <summary>
     /// 一批下落照同一个时钟播。盘面还是用文字摆，另外 <c>#</c> 是打不掉的石头，<c>o</c> 是下落通道，<c>h</c>、<c>v</c> 是横的、竖的占两格的（写在左上角那一格，另一格写点），
-    /// 点是空着，空格是没有格子。覆盖层上 <c>k</c> 跟着走，<c>l</c> 留在原格，<c>i</c> 压住下面的。
+    /// 点是空着，空格是没有格子。覆盖层上 <c>k</c> 跟着走，<c>l</c> 留在原格，<c>i</c> 压住下面的。别的字符用 <see cref="Say"/> 说明。
     /// </summary>
     public partial class BoardPlayerTests
     {
@@ -37,36 +37,51 @@ namespace Match3.Tests.EditMode
         readonly List<(float Time, float Until, Vector2 At)> held = new List<(float, float, Vector2)>();
         readonly Dictionary<Entity, PieceDef> cast = new Dictionary<Entity, PieceDef>();
 
-        GameConfig Laid(string[] main, string[] cover, bool refill)
+        readonly Dictionary<char, Placement> legend = new Dictionary<char, Placement>();
+        Action<LevelDef> tweak;   // 关卡里别的，例如出口、组的要求
+
+        void Say(char mark, string id, params Opening[] openings) => legend[mark] = new Placement(KindOf(id), 0, openings);
+
+        GameConfig Laid(string[] main, string[] cover = null, bool refill = false, string[] ground = null)
         {
             const string Letters = "RYGBPK";
             var color = GameComponents.All.Get<PieceColor>().Openings.Single();
             var placements = new List<Placement>();
-            foreach (var grid in new[] { main, cover ?? new string[0] })
+            foreach (var grid in new[] { main, cover ?? new string[0], ground ?? new string[0] })
                 for (int cell = 0; cell < grid.Length * main[0].Length; cell++)
                 {
                     char mark = grid[cell / main[0].Length][cell % main[0].Length];
                     if (mark == '.' || mark == ' ') continue;
-                    if (Letters.Contains(mark)) placements.Add(new Placement(KindOf("fruit"), cell, new Opening(color, 1 << Letters.IndexOf(mark))));
+                    if (legend.TryGetValue(mark, out var one)) placements.Add(new Placement(one.Piece, cell, one.Openings.ToArray()));
+                    else if (Letters.Contains(mark)) placements.Add(new Placement(KindOf("fruit"), cell, new Opening(color, 1 << Letters.IndexOf(mark))));
                     else placements.Add(new Placement(KindOf(mark == 'x' ? "box" : mark == '*' ? "bomb" : MarkIds[Marks.IndexOf(mark)]), cell));
                 }
-            return new GameConfig(pieces, content.Rules, new LevelDef
+            var level = new LevelDef
             {
                 Id = "test", Width = main[0].Length, Height = main.Length, Moves = 1000, Colors = (Colors)63,
-                Exists = string.Concat(main).Select(mark => mark != ' ').ToArray(), Placements = placements, Spawns = refill ? new[] { new SpawnWeight(KindOf("fruit"), 1) } : new SpawnWeight[0],
-            });
+                Exists = string.Concat(main).Select(mark => mark != ' ').ToArray(), Placements = placements, Spawns = refill ? new[] { new SpawnWeight(KindOf("fruit"), 1) } : new SpawnWeight[0], Goals = goals,
+            };
+            tweak?.Invoke(level);
+            return new GameConfig(pieces, content.Rules, level);
         }
 
         /// <summary>打掉 <paramref name="destroyed"/> 那一格的，一帧一帧播完。</summary>
         void Destroy(int destroyed, string[] main, string[] cover = null, bool refill = false)
         {
-            var sandbox = new Sandbox(Laid(main, cover, refill));
-            falling = sandbox.State;
-            player.Show(falling);
-            Meet();
+            var sandbox = Set(Laid(main, cover, refill));
             var result = sandbox.Destroy(destroyed);
             Assert.IsTrue(result.Legal);
             Watch(result.Events, Frame);
+        }
+
+        /// <summary>摆好，还没有动。</summary>
+        Sandbox Set(GameConfig config)
+        {
+            var sandbox = new Sandbox(config);
+            falling = sandbox.State;
+            player.Show(falling);
+            Meet();
+            return sandbox;
         }
 
         /// <summary>走一步之前，记下盘面上有谁。</summary>
@@ -82,7 +97,7 @@ namespace Match3.Tests.EditMode
             held.Clear();
             all.Clear();
             var seen = new Dictionary<PieceView, Entity>();
-            foreach (var e in events) if (e.Kind == EventKind.Spawned || e.Kind == EventKind.Released) cast.Add(e.Entity, pieces[e.Piece]);
+            foreach (var e in events) if (e.Kind == EventKind.Spawned || e.Kind == EventKind.Released) cast[e.Entity] = pieces[e.Piece];
             now = 0f;
             player.Acted += Mourn;
             player.Play(events);

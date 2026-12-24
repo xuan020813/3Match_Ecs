@@ -171,7 +171,7 @@ namespace Match3.Authoring.Editor
                 if (value != 0) parts.Add(Labels.Of(type).First(label => label.Value == value).Name);
             }
             int health = row.FindPropertyRelative("health").intValue;
-            if (health > 0) parts.Add("血量 " + health);
+            if (health != 0) parts.Add("血量 " + Mathf.Max(0, health));
             return string.Join(" · ", parts);
         }
 
@@ -181,7 +181,7 @@ namespace Match3.Authoring.Editor
             var color = (Colors)row.FindPropertyRelative("color").intValue;
             var axis = (Axes)row.FindPropertyRelative("axis").intValue;
             int health = row.FindPropertyRelative("health").intValue;
-            var parts = new[] { color == Colors.None ? "" : color.ToString().ToLowerInvariant(), axis == Axes.None ? "" : axis.ToString().ToLowerInvariant(), health == 0 ? "" : health.ToString() };
+            var parts = new[] { color == Colors.None ? "" : color.ToString().ToLowerInvariant(), axis == Axes.None ? "" : axis.ToString().ToLowerInvariant(), health == 0 ? "" : Mathf.Max(0, health).ToString() };
             return string.Join("-", parts.Where(part => part.Length > 0).DefaultIfEmpty("look"));
         }
 
@@ -202,9 +202,18 @@ namespace Match3.Authoring.Editor
             {
                 new Condition { Field = "color", Name = "颜色", All = "每种颜色一行", Options = OptionsOf(typeof(Colors), (int)color.Options) },
                 new Condition { Field = "axis", Name = "方向", All = "横竖各一行", Options = OptionsOf(typeof(Axes), (int)axis.Options) },
-                new Condition { Field = "health", Name = "血量", All = "每少一点一行", Options = Enumerable.Range(1, Mathf.Max(0, health.Max - 1)).Reverse().Select(left => ("剩 " + left + " 点", left)).ToList() },
+                new Condition { Field = "health", Name = "血量", All = "每少一点一行", Options = HealthsOf(def, health.Max) },
             };
             return all.Where(condition => condition.Options.Count > (condition.Field == "health" ? 0 : 1));   // 满血就是「默认」，不列
+        }
+
+        /// <summary>打空了会留着的，才有「剩 0 点」。0 已经用来表示不管，所以存成 −1。</summary>
+        static List<(string Name, int Value)> HealthsOf(PieceDef piece, int most)
+        {
+            var options = Enumerable.Range(1, Mathf.Max(0, most - 1)).Reverse().Select(left => ("剩 " + left + " 点", left)).ToList();
+            bool stays = (piece.Components.TryGet(out ClearTogether together) && together.When == ClearWhen.AllEmptied) || (piece.Components.TryGet(out Producer producer) && producer.When == ProduceWhen.Emptied);
+            if (stays) options.Add(("剩 0 点", -1));
+            return options;
         }
 
         static List<(string Name, int Value)> OptionsOf(Type type, int options)

@@ -20,19 +20,19 @@ namespace Match3.Client
         {
             [SerializeField] Colors color;
             [SerializeField] Axes axis;
-            [Tooltip("还剩这么多血，或者更少")]
-            [SerializeField, Min(0)] int health;
+            [Tooltip("还剩这么多血，或者更少；−1 是一点也不剩")]
+            [SerializeField] int health;
             [SerializeField] PieceLook look;
 
             public PieceLook Look => look;
-            int Conditions => (color != Colors.None ? 1 : 0) + (axis != Axes.None ? 1 : 0) + (health > 0 ? 1 : 0);
+            int Conditions => (color != Colors.None ? 1 : 0) + (axis != Axes.None ? 1 : 0) + (health != 0 ? 1 : 0);
 
             public bool Suits(Traits traits, int left)
-                => (color == Colors.None || color == traits.Color) && (axis == Axes.None || axis == traits.Axis) && (health <= 0 || (left > 0 && left <= health));
+                => (color == Colors.None || color == traits.Color) && (axis == Axes.None || axis == traits.Axis) && (health == 0 || left <= Mathf.Max(0, health));
 
             /// <summary>两行都合适时，它比 <paramref name="other"/> 说得更具体。</summary>
             public bool Beats(Row other)
-                => Conditions != other.Conditions ? Conditions > other.Conditions : health > 0 && other.health > 0 && health < other.health;
+                => Conditions != other.Conditions ? Conditions > other.Conditions : health != 0 && other.health != 0 && health < other.health;
         }
 
         [SerializeField, Label("默认")] PieceLook common;
@@ -52,7 +52,7 @@ namespace Match3.Client
 
         public override void OnShow(PieceDef piece, Traits newTraits, int newHealth)
         {
-            (traits, health) = (newTraits, newHealth);
+            (traits, health) = (newTraits, piece.Components.TryGet(out Health _) ? newHealth : int.MaxValue);   // 没有血量的，不算「剩 0 点」
             Use(Pick());
             if (now != null) now.Rest();
         }

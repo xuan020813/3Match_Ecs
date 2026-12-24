@@ -55,9 +55,10 @@ namespace Match3.LevelEditor
                 var unit = state.World.Get<Unit>(entity);
                 var piece = files.Pieces[unit.Piece];
                 if (!board.TryGetView(entity, out var view)) continue;
-                if (anyColor.Contains((unit.Piece, unit.Cell))) ShowRandomColor(view);
+                bool inside = !unit.OnBoard;   // 装在壳里，透过壳看得见的
+                if (inside ? state.World.TryGet(entity, out PieceColor color) && color.Value == Colors.None : anyColor.Contains((unit.Piece, unit.Cell))) ShowRandomColor(view);
                 if (!layers.Visible(piece)) { Hide(view.gameObject); continue; }
-                if (layers.Focus != null && layers.InFocus(piece)) Raise(view.gameObject, 1 + (piece.Layer - Layer.Ground));   // 一起置顶的，还是上面的盖着下面的
+                if (layers.Focus != null && layers.InFocus(piece)) Raise(view.gameObject, 1 + (piece.Layer - Layer.Ground) * 2 - (inside ? 1 : 0));   // 一起置顶的，还是上面的盖着下面的
             }
             veil.gameObject.SetActive(layers.Focus != null);
             veil.transform.localScale = new Vector3(draft.Width, draft.Height, 1f);

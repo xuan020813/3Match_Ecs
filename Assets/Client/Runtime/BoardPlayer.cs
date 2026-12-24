@@ -68,6 +68,8 @@ namespace Match3.Client
         readonly Dictionary<int, PieceView> pieces = new Dictionary<int, PieceView>();   // 实体编号 → 画面
         readonly Dictionary<PieceView, int> kinds = new Dictionary<PieceView, int>();    // 画面 → 哪种棋子，包括备用的
         readonly Dictionary<int, PieceView> gone = new Dictionary<int, PieceView>();     // 已经死亡，这一轮里还要用到的实体 → 画面
+        readonly Dictionary<int, int> inside = new Dictionary<int, int>();               // 壳 → 里面看得见的那一颗，都是实体编号
+        readonly Dictionary<int, int> openings = new Dictionary<int, int>();             // 开局就装在壳里的实体 → 几点血：露出来的事件里不写
         readonly List<Flight> flights = new List<Flight>();
         GameState state;
         CellHolds holds;
@@ -112,6 +114,9 @@ namespace Match3.Client
             Fx.Stop();
             flights.Clear();
             pieces.Clear();
+            inside.Clear();
+            openings.Clear();
+            reveals.Clear();
             Release();
             foreach (var piece in kinds.Keys)
                 if (piece.gameObject.activeSelf) Retire(piece);
@@ -130,11 +135,13 @@ namespace Match3.Client
                 var entity = state.World.At(i);
                 var unit = state.World.Get<Unit>(entity);
                 state.World.TryGet(entity, out Health health);
+                if (!unit.OnBoard) { openings.Add(entity.Id, health.Current); continue; }
                 Appear(entity, unit.Piece, Traits.Of(state.World, entity), health.Current, CenterOf(unit.Piece, unit.Cell), made: false);
+                AppearInside(entity, CenterOf(unit.Piece, unit.Cell));
             }
         }
 
-        /// <summary>这一关会出现哪几种棋子：摆的、装在里面的、补充的、匹配生成的，和由它们组合、转换出来的。</summary>
+        /// <summary>这一关会出现哪几种棋子：摆的、装在里面的、补充的、匹配生成的，和由它们组合、转换、放出、变成的。</summary>
         static HashSet<int> UsedIn(GameConfig config)
         {
             var used = new HashSet<int>(config.Level.Spawns.Select(spawn => spawn.Piece));
@@ -144,16 +151,24 @@ namespace Match3.Client
                 AddInside(placement.Openings, used);
             }
             foreach (var rule in config.Rules.Matches) if (rule.Product != MatchRule.Nothing) used.Add(rule.Product);
-            for (int before = 0; before != used.Count;)   // 组合、转换出来的还能再组合、转换，找到不再变多为止
+            for (int before = 0; before != used.Count;)   // 组合、放出来的还能再组合、再放，找到不再变多为止
             {
                 before = used.Count;
                 foreach (var rule in config.Rules.Combines) if (used.Contains(rule.A) && used.Contains(rule.B)) used.Add(rule.Product);
-                foreach (int piece in used.ToList())
-                    foreach (var component in config.Pieces[piece].Components.Values)
-                        foreach (var field in component.Type.Fields)
-                            if (field.Type == typeof(PieceRef) && field.Get(component.Boxed) is PieceRef into && !into.IsNone) used.Add(into.Index);
+                foreach (int piece in used.ToList()) used.UnionWith(MadeBy(config.Pieces[piece].Components));
             }
             return used;
+        }
+
+        /// <summary>它能变出哪几种来。</summary>
+        static IEnumerable<int> MadeBy(Blueprint piece)
+        {
+            var made = new List<PieceRef>();
+            if (piece.TryGet(out ColorBall ball)) made.Add(ball.Into);
+            if (piece.TryGet(out Becomes becomes)) made.AddRange(new[] { becomes.EachTurn.Into, becomes.GoalDone.Into, becomes.Spent.Into });
+            var many = piece.TryGet(out Producer producer) ? producer.Pieces.ToList() : new List<int>();
+            if (piece.TryGet(out Container container) && container.Random == YesNo.Yes) many.AddRange(container.Allowed.ToList());
+            return made.Where(one => !one.IsNone).Select(one => one.Index).Concat(many);
         }
 
         static void AddInside(IReadOnlyList<Opening> openings, HashSet<int> used)
@@ -183,6 +198,7 @@ namespace Match3.Client
                 act(at);
             }
             tweens.Advance(now);
+            foreach (var one in inside) pieces[one.Value].transform.localPosition = pieces[one.Key].transform.localPosition;
             if (!Busy || !agenda.Empty || now < last || tweens.Busy) return;
             Busy = false;
             CheckAgainstState();
@@ -296,6 +312,7 @@ namespace Match3.Client
             var old = pieces[left.Entity.Id];
             pieces.Remove(left.Entity.Id);
             Retire(old);
+            LoseInside(left);
             Appear(spawned, CenterOf(spawned.Piece, spawned.To), made: true);
         }
 
@@ -326,15 +343,23 @@ namespace Match3.Client
             Acted?.Invoke(b, PieceAct.Swap, timing.Swap);
         }
 
-        /// <summary>放出来的：从放它的那一格沿抛物线飞过去，盖在别的上面，落地才放下；就在原地的，从小变大。</summary>
+        /// <summary>放出来的：从放它的那一格沿抛物线飞过去，盖在别的上面，落地才放下；就在原地的，从小变大。壳里早就看得见的，提到平常那一层就行。</summary>
         void Emerge(in GameEvent e, float start, float seconds)
         {
             var to = CenterOf(e.Piece, e.To);
+            if (pieces.TryGetValue(e.Entity.Id, out var seen))
+            {
+                seen.Lower();
+                seen.transform.localPosition = to;
+                AppearInside(e.Entity, to);
+                Acted?.Invoke(seen, PieceAct.Release, 0f);
+                return;
+            }
             bool inPlace = e.From == e.To;
             Appear(e, inPlace ? to : PositionOf(e.From), made: inPlace);
             var piece = pieces[e.Entity.Id];
-            if (inPlace) tweens.Grow(piece.transform, start, seconds);
-            else
+            if (inPlace && seconds > 0f) tweens.Grow(piece.transform, start, seconds);
+            else if (!inPlace)
             {
                 piece.Raise();
                 tweens.Move(piece.transform, to, start, seconds, height: timing.ReleaseHeight, done: _ =>
@@ -360,11 +385,18 @@ namespace Match3.Client
             Acted?.Invoke(piece, PieceAct.Land, 0f);
         }
 
-        /// <summary>这一步里新来的，血都是满的。</summary>
         void Appear(in GameEvent spawned, Vector3 position, bool made)
         {
+            Appear(spawned.Entity, spawned.Piece, spawned.Traits, HealthOf(spawned), position, made);
+            AppearInside(spawned.Entity, position);
+        }
+
+        /// <summary>这一步里新来的，血都是满的；开局就装在壳里的，照开局时的。</summary>
+        int HealthOf(in GameEvent spawned)
+        {
+            if (openings.TryGetValue(spawned.Entity.Id, out int left)) return left;
             state.Config.Pieces[spawned.Piece].Components.TryGet(out Health health);
-            Appear(spawned.Entity, spawned.Piece, spawned.Traits, health.Max, position, made);
+            return health.Max;
         }
 
         /// <param name="made">直接出现在格子里，例如合成出来的。</param>
@@ -383,6 +415,33 @@ namespace Match3.Client
         }
 
         /// <summary>
+        /// 壳里面看得见的那一颗，跟着壳上场，画在它下面。装了什么没有事件，但是从头到尾不会换：这一步里会碎的，看露出来的那一条；不会碎的，局面里现在还装着。
+        /// 都不是就画不出来，它很快要变成别的了。
+        /// </summary>
+        void AppearInside(Entity shell, Vector3 position)
+        {
+            if (!IsSeenInside(shell)) return;
+            Entity held;
+            if (reveals.TryGetValue(shell.Id, out var e)) Appear(held = e.Entity, e.Piece, e.Traits, HealthOf(e), position, made: false);
+            else
+            {
+                if (!state.World.IsAlive(shell) || (held = state.World.Get<Container>(shell).Held).IsNone) return;
+                state.World.TryGet(held, out Health health);
+                Appear(held, state.World.Get<Unit>(held).Piece, Traits.Of(state.World, held), health.Current, position, made: false);
+            }
+            pieces[held.Id].Tuck();
+            inside.Add(shell.Id, held.Id);
+        }
+
+        /// <summary>壳没了：死亡的，里面的接着就露出来；离场的，里面的跟着没有。</summary>
+        void LoseInside(in GameEvent shell)
+        {
+            if (!inside.Remove(shell.Entity.Id, out int held) || shell.Kind == EventKind.Died) return;
+            Retire(pieces[held]);
+            pieces.Remove(held);
+        }
+
+        /// <summary>
         /// 要合成的滑过去再不见；玩家互换的两个组合时，拖的那个像交换一样移到对方身上，对方不动。
         /// 其余的，死亡时放特效，棋子立刻不见；没有配特效的，或只是离场的，缩小消失。被顶替的总是立刻不见，新的已经落在它身上。
         /// </summary>
@@ -390,6 +449,7 @@ namespace Match3.Client
         {
             var piece = pieces[e.Entity.Id];
             pieces.Remove(e.Entity.Id);
+            LoseInside(e);
             if (needed.Contains(e.Entity.Id)) gone.Add(e.Entity.Id, piece);
             bool died = e.Kind == EventKind.Died;
             if (merges.TryGetValue(e.Entity.Id, out int target))
@@ -475,14 +535,17 @@ namespace Match3.Client
         [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
         void CheckAgainstState()
         {
-            bool same = pieces.Count == state.World.Count;
+            bool same = true;
+            int count = inside.Count;
             for (int i = 0; same && i < state.World.Count; i++)
             {
                 var entity = state.World.At(i);
                 var unit = state.World.Get<Unit>(entity);
+                if (!unit.OnBoard) continue;
+                count++;
                 same = pieces.TryGetValue(entity.Id, out var piece) && piece.transform.localPosition == CenterOf(unit.Piece, unit.Cell);
             }
-            if (!same) Debug.LogError("画面和核心的局面不一致，第 " + state.StepCount + " 步。");
+            if (!same || count != pieces.Count) Debug.LogError("画面和核心的局面不一致，第 " + state.StepCount + " 步。");
         }
     }
 }

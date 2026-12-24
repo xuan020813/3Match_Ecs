@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Match3.Client;
+using Match3.Ecs;
+using Match3.Game;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace Match3.Tests.EditMode
+{
+    /// <summary>每一种组件的棋子怎么演。棋子是这里现造的，画面都是边框和名字。</summary>
+    public partial class BoardPlayerTests
+    {
+        const DamageKinds Struck = DamageKinds.Splash | DamageKinds.Explosion;
+
+        /// <param name="before">排在前面的那些，里面互相要用到。</param>
+        static List<PieceDef> Kinds(List<PieceDef> before)
+        {
+            var set = GameComponents.All;
+            var made = new List<PieceDef>();
+            ComponentValue Health(int most, DamageKinds takes = Struck, bool keeps = false) => set.Value(new Health { Max = most, Takes = takes, KeepsHealth = keeps ? YesNo.Yes : YesNo.No });
+            ComponentValue Group() => set.Value(new PieceGroup());
+            PieceRef Ref(string id) => PieceRef.To(before.Concat(made).ToList().FindIndex(piece => piece.Id == id));
+            PieceSet Refs(params string[] ids) => PieceSet.Of(ids.Select(Ref));
+            void Add(string id, Layer layer, params ComponentValue[] components) => made.Add(new PieceDef(id, id, new Blueprint(components), layer));
+
+            Add("chest", Layer.Main, Health(1), set.Value(new Container { Allowed = Refs("fruit", "bomb", "rocket", "box"), Random = YesNo.Yes }));
+            Add("cage", Layer.Main, Health(1, DamageKinds.Explosion), set.Value(new Container { Allowed = Refs("fruit", "chest"), Matches = YesNo.Yes, Random = YesNo.Yes }));
+            Add("cart", Layer.Main, Health(1), set.Value(new Swappable()), set.Value(new Fallable()), set.Value(new Container { Allowed = Refs("fruit", "cage"), Matches = YesNo.Yes, Random = YesNo.Yes }));
+            Add("harvester", Layer.Main, Health(1, keeps: true), Group(), set.Value(new Chain { Kind = ChainKind.HeadWalks }));
+            Add("wheat", Layer.Main, Group());
+            Add("nest", Layer.Main, Health(1), set.Value(new Producer { Pieces = Refs("vase"), Count = 1, Where = ProduceWhere.Anywhere }), set.Value(new Becomes { EachTurn = Fate.Turns(Ref("haystack")) }));
+            Add("target", Layer.Main, Health(2), Group(), set.Value(new ClearTogether { When = ClearWhen.AllEmptied }));
+            return made;
+        }
+
+        static Opening With(string name, object value, params Opening[] inner) => new Opening(GameComponents.All.FindOpening(name), value, inner);
+        Opening Holding(string id, params Opening[] inner) => With("里面装着", PieceRef.To(KindOf(id)), inner);
+
+        PieceView ViewOf(Entity entity) => player.TryGetView(entity, out var view) ? view : null;
+        Entity HeldIn(int cell) => falling.World.Get<Container>(Main(falling, cell)).Held;
+        List<(float Time, float Seconds)> ActsOf(PieceView piece, PieceAct act) => all.Where(one => one.Piece == piece && one.Act == act).Select(one => (one.Time, one.Seconds)).ToList();
+        void Hit(Sandbox sandbox, int cell, DamageKinds kind = DamageKinds.Splash)
+        {
+            Meet();
+            Assert.IsTrue(sandbox.Hit(cell, kind));
+            Watch(sandbox.State.Events, Frame);
+        }
+
+        // ---- 选样子 ----
+
+        /// <summary>摆着一张外观表的棋子，每一行写一个条件。用现成的几个外观，看它选了第几个，第 0 个是「默认」。</summary>
+        sealed class LookBook
+        {
+            readonly PieceView view;
+            readonly List<PieceLook> looks;
+
+            public LookBook(BoardPlayerTests test, params (string Field, int Value)[] rows)
+            {
+                var any = test.views[test.KindOf("fruit")].GetComponent<LookView>().All.Distinct().ToList();
+                looks = any.Take(rows.Length + 1).ToList();
+                view = Object.Instantiate(test.views[test.KindOf("box")], test.root);
+                var data = new SerializedObject(view.GetComponent<LookView>());
+                data.FindProperty("common").objectReferenceValue = looks[0];
+                var list = data.FindProperty("rows");
+                list.arraySize = rows.Length;
+                for (int i = 0; i < rows.Length; i++)
+                {
+                    var row = list.GetArrayElementAtIndex(i);
+                    row.FindPropertyRelative(rows[i].Field).intValue = rows[i].Value;
+                    row.FindPropertyRelative("look").objectReferenceValue = looks[i + 1];
+                }
+                data.ApplyModifiedProperties();
+                view.Prepare();
+            }
+
+            public PieceView View => view;
+            public int Shown => looks.IndexOf(view.Look.Shown);
+        }
+
+        /// <summary>剩 0 点的单独选；没有配就还用剩得最少的那一行。没有血量的，不算剩 0 点。</summary>
+        [Test]
+        public void An_emptied_piece_can_have_a_look_of_its_own()
+        {
+            var target = pieces[KindOf("target")];
+            var book = new LookBook(this, ("health", 2), ("health", 1), ("health", -1));
+            book.View.Show(target, default, 3);
+            Assert.AreEqual(0, book.Shown);
+            foreach (var (left, expected) in new[] { (2, 1), (1, 2), (0, 3) })
+            {
+                book.View.PlayHurt(left);
+                Assert.AreEqual(expected, book.Shown, "剩 " + left);
+            }
+            book.View.Show(pieces[KindOf("wheat")], default);
+            Assert.AreEqual(0, book.Shown);
+
+            book = new LookBook(this, ("health", 1));
+            book.View.Show(target, default, 3);
+            book.View.PlayHurt(0);
+            Assert.AreEqual(1, book.Shown);
+        }
+
+        // ---- 事件怎么演 ----
+
+        /// <summary>里面的参与匹配，就看得见它，在壳下面；炸开以后它还是那一颗，没有重新上场。壳会走的，里面的跟着走。</summary>
+        [Test]
+        public void What_is_in_a_cage_is_seen_through_it()
+        {
+            Say('c', "cage", Holding("fruit", With("开局颜色", Colors.Red)));
+            Say('t', "cart", Holding("fruit", With("开局颜色", Colors.Blue)));
+            var sandbox = Set(Laid(new[] { "t", ".", "c" }));
+            Assert.IsFalse(Main(falling, 1).IsNone, "已经掉到底");
+            PieceView cage = ViewOf(Main(falling, 2)), red = ViewOf(HeldIn(2)), cart = ViewOf(Main(falling, 1)), blue = ViewOf(HeldIn(1));
+            Assert.AreEqual((cage.transform.localPosition, cart.transform.localPosition), (red.transform.localPosition, blue.transform.localPosition));
+            Assert.That(red.Look.Shown.name, Does.Contain("red"));
+            var group = red.GetComponent<SortingGroup>();
+            Assert.IsTrue(group.enabled);
+            Assert.AreEqual(("Tile", 1), (group.sortingLayerName, group.sortingOrder), "在地面层上面，棋子层下面");
+
+            Entity held = HeldIn(2), carried = HeldIn(1);
+            Hit(sandbox, 2, DamageKinds.Explosion);
+            Assert.AreSame(red, ViewOf(held));
+            CollectionAssert.IsEmpty(ActsOf(red, PieceAct.Appear));
+            Assert.AreEqual((0f, 0f), ActsOf(red, PieceAct.Release).Single());
+            Assert.IsFalse(group.enabled);
+            Assert.AreSame(blue, ViewOf(carried));
+
+            // 水果打掉，小车掉下来，里面的一直跟着。
+            Hit(sandbox, 2, DamageKinds.Match);
+            Assert.AreEqual(1, DropsOf(Main(falling, 2)).Count);
+            foreach (var (time, at) in frames) Assert.AreEqual(at[Main(falling, 2)], at[carried], "第 " + time + " 秒");
+        }
+
+        /// <summary>里面的不参与匹配，碎了才看得见，在原地从小变大。</summary>
+        [Test]
+        public void What_is_in_a_chest_grows_out_of_it()
+        {
+            Say('c', "chest", Holding("box"));
+            var sandbox = Set(Laid(new[] { "c" }));
+            var held = HeldIn(0);
+            Assert.IsNull(ViewOf(held));
+            var chest = ViewOf(Main(falling, 0));
+            Hit(sandbox, 0);
+            Assert.AreEqual(ActsOf(chest, PieceAct.Die).Single().Time, ActsOf(ViewOf(held), PieceAct.Release).Single().Time);
+            Assert.AreEqual(new BoardTiming().Grow, ActsOf(ViewOf(held), PieceAct.Release).Single().Seconds);
+        }
+
+        /// <summary>连壳带里面的一起被顶替：都等新的落下来才没有，里面的不会闪一下；它是炸弹，照样炸。</summary>
+        [Test]
+        public void A_shell_is_replaced_together_with_what_is_in_it()
+        {
+            var doer = new Doer();
+            bool due = false;
+            doer.AttacksDone = state =>
+            {
+                if (!due) return;
+                due = false;
+                int batch = Doer.NewBatch(state);
+                foreach (int to in new[] { 10, 11, 17 }) Doer.Release(state, Entity.None, 18, KindOf("rocket"), to, default, batch);
+            };
+            runner = doer.Runner();
+            Say('c', "cage", Holding("fruit"));
+            Say('h', "chest", Holding("bomb"));
+            Say('n', "cage", Holding("chest", Holding("bomb")));
+            falling = runner.NewGame(Laid(new[] { "......", "....ch", ".....n", "*....." }), 1);
+            player.Show(falling);
+            var seen = ViewOf(HeldIn(10));
+            due = true;
+            Entity first = HeldIn(11), second = falling.World.Get<Container>(HeldIn(17)).Held;
+            Meet();
+            Watch(runner.Step(falling, PlayerInput.Click(18)).Events, Frame);
+            float landing = all.First(one => one.Act == PieceAct.Release).Time + new BoardTiming().Release;
+            Assert.That(ActsOf(seen, PieceAct.Die).Single().Time, Is.EqualTo(landing).Within(Frame));
+            Assert.IsFalse(frames.Any(frame => frame.At.ContainsKey(first) || frame.At.ContainsKey(second)));
+            Assert.AreEqual(2, all.Count(one => one.Act == PieceAct.Die && one.Piece.name.StartsWith("bomb(") && Mathf.Abs(one.Time - landing) < Frame));
+        }
+
+        /// <summary>收割机挨一下就往前走一格：吃掉的那节同时开始缩小，不等它走到。</summary>
+        [Test]
+        public void What_is_eaten_shrinks_while_the_head_moves_in()
+        {
+            Say('m', "harvester", With("组号", 1));
+            Say('w', "wheat", With("组号", 1));
+            var sandbox = Set(Laid(new[] { "mww" }));
+            PieceView head = ViewOf(Main(falling, 0)), eaten = ViewOf(Main(falling, 1));
+            Hit(sandbox, 0);
+            Assert.AreEqual((0f, new BoardTiming().Shrink), ActsOf(eaten, PieceAct.Leave).Single());
+            Assert.AreEqual((0f, new BoardTiming().Move), ActsOf(head, PieceAct.Move).Single());
+            Assert.AreSame(head, ViewOf(Main(falling, 1)));
+        }
+
+        /// <summary>打空了的先留着，也算挨了一下；同组都打空了，一起死亡。</summary>
+        [Test]
+        public void An_emptied_piece_stays_until_the_whole_group_is_empty()
+        {
+            Say('t', "target", With("组号", 1), With("开局血量", 1));
+            var sandbox = Set(Laid(new[] { "t.t" }));
+            PieceView first = ViewOf(Main(falling, 0)), second = ViewOf(Main(falling, 2));
+            Hit(sandbox, 0);
+            Assert.AreEqual(1, ActsOf(first, PieceAct.Hurt).Count);
+            Assert.AreSame(first, ViewOf(Main(falling, 0)));
+            Hit(sandbox, 2);
+            CollectionAssert.IsEmpty(ActsOf(second, PieceAct.Hurt));
+            Assert.AreEqual((1, 1), (ActsOf(first, PieceAct.Die).Count, ActsOf(second, PieceAct.Die).Count));
+        }
+    }
+}

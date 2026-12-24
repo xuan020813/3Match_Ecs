@@ -57,7 +57,7 @@ namespace Match3.Client
         public virtual void OnDrop() { }
         public virtual void OnLand() { }
         /// <summary>挨了一下，没有死。</summary>
-        /// <param name="left">还剩几点血。</param>
+        /// <param name="left">还剩几点血。是 0 的，打空了还留着。</param>
         public virtual void OnHurt(int left) { }
         /// <param name="health">回完以后有几点血。</param>
         public virtual void OnHealed(int health) { }

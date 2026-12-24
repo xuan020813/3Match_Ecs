@@ -52,6 +52,9 @@ namespace Match3.Tests.EditMode
                 .Append(new PieceDef("wide-box", "大箱子", new Blueprint(GameComponents.All.Value(health)), width: 3, height: 2))
                 .Append(new PieceDef("snow", "雪", new Blueprint(GameComponents.All.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Ground))
                 .Append(new PieceDef("ice", "冰", new Blueprint(GameComponents.All.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Cover)).Concat(Obstacles()).ToList();
+            pieces.AddRange(Kinds(pieces));
+            legend.Clear();
+            tweak = null;
             var fallback = AssetDatabase.LoadAssetAtPath<GameObject>(GameAssets.Root + LevelAssets.Fallback);
             views = content.Pieces.Select(piece => AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf(piece.Id)).Prefab)
                 .Concat(Enumerable.Repeat(fallback, pieces.Count - content.Pieces.Count)).Select(prefab => prefab.GetComponent<PieceView>()).ToList();
@@ -75,6 +78,9 @@ namespace Match3.Tests.EditMode
 
         int KindOf(string id) => pieces.FindIndex(piece => piece.Id == id);
 
+        /// <summary>棋盘上的，装在别的里面的不算。</summary>
+        static IEnumerable<Entity> OnBoard(GameState state) => Enumerable.Range(0, state.World.Count).Select(state.World.At).Where(one => state.World.Get<Unit>(one).OnBoard);
+
         /// <summary>点这一格，一帧一帧播完。</summary>
         void Click(int x, int y, params string[] rows) => Click(x, y, new int[0], rows);
 
@@ -93,7 +99,7 @@ namespace Match3.Tests.EditMode
                 Id = "test", Width = width, Height = rows.Length, Moves = 9, Colors = (Colors)63,
                 Exists = Enumerable.Repeat(true, width * rows.Length).ToArray(), Placements = placements.Concat(snow.Select(cell => new Placement(KindOf("snow"), cell))).ToArray(), Goals = goals,
             }), 1);
-            Assert.AreEqual(width * rows.Length + snow.Length, state.World.Count, "盘面一开局就消掉了一些");
+            Assert.AreEqual(width * rows.Length + snow.Length, OnBoard(state).Count(), "盘面一开局就消掉了一些");
             player.Show(state);
             places.Clear();
             acts.Clear();
@@ -237,6 +243,7 @@ namespace Match3.Tests.EditMode
             var usual = special.Where(id => !id.StartsWith("super-")).Append("fruit").ToList();
             Check(new string[0], new string[0], usual);
             Check(new[] { "vase" }, new string[0], usual.Append("vase"));
+            Check(new[] { "nest" }, new string[0], usual.Append("vase").Append("haystack"));   // 放出来的，变成的
             Check(new[] { "super-rainbow" }, new string[0], usual.Concat(special.Where(id => id.StartsWith("super-"))));
             Check(new string[0], new[] { "super_ball" }, special.Where(id => !id.StartsWith("rainbow")).Append("fruit"));   // 彩球全换成了超级彩球
 
