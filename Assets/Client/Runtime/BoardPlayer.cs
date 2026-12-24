@@ -496,9 +496,9 @@ namespace Match3.Client
 
         /// <summary>
         /// 要合成的滑过去再不见；玩家互换的两个组合时，拖的那个像交换一样移到对方身上，对方不动。
-        /// 其余的，死亡和被吃掉时放特效，棋子立刻不见；没有配特效的，或只是离场的，缩小消失。被顶替的总是立刻不见，新的已经落在它身上。
+        /// 其余的，不管是死亡、被吃掉还是自己离场，都放死亡特效，棋子立刻不见；没有配特效的，缩小消失。被顶替的总是立刻不见，新的已经落在它身上。
         /// </summary>
-        void Vanish(in GameEvent e, float start, bool eaten = false)
+        void Vanish(in GameEvent e, float start)
         {
             var piece = pieces[e.Entity.Id];
             pieces.Remove(e.Entity.Id);
@@ -516,7 +516,7 @@ namespace Match3.Client
                 Acted?.Invoke(piece, PieceAct.Merge, timing.Merge);
                 return;
             }
-            bool hidden = ((died || eaten) && piece.PlayRemove(Fx)) || (died && e.Value != 0);
+            bool hidden = piece.PlayRemove(Fx) || (died && e.Value != 0);
             if (hidden) Retire(piece);
             else tweens.Shrink(piece.transform, start, timing.Shrink, _ => Retire(piece));
             Acted?.Invoke(piece, died ? PieceAct.Die : PieceAct.Leave, hidden ? 0f : timing.Shrink);

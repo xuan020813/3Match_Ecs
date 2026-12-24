@@ -258,7 +258,7 @@ namespace Match3.Tests.EditMode
             Assert.AreSame(head, ViewOf(Main(falling, 1)));
         }
 
-        /// <summary>被吃掉的没有血量，也能配「死亡」：配了就放特效，自己立刻不见。</summary>
+        /// <summary>被吃掉的不算死亡，也没有血量，一样能配「死亡」：配了就放特效，自己立刻不见。</summary>
         [Test]
         public void What_is_eaten_plays_its_death_effect()
         {

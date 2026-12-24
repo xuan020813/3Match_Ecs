@@ -202,7 +202,7 @@ namespace Match3.Client
         {
             var e = events[i];
             if (merges.ContainsKey(e.Entity.Id)) { PlanVanish(e, Mathf.Max(ReadyOf(e), attacked)); return; }
-            if (IsEaten(events, i, end)) { PlanVanish(e, Mathf.Max(ReadyOf(e), ReadyOf(events[i + 1].Entity)), eaten: true); return; }
+            if (IsEaten(events, i, end)) { PlanVanish(e, Mathf.Max(ReadyOf(e), ReadyOf(events[i + 1].Entity))); return; }
             float at = Mathf.Max(CausedAt(e.Entity), cellReady[e.To]);
             if (!IsTurned(events, i))
             {
@@ -243,9 +243,9 @@ namespace Match3.Client
         }
 
         /// <summary>死亡或离场。格子先占住，等它不见了，上面的才能掉过来；铺在地上的不占位置，不用等。</summary>
-        void PlanVanish(GameEvent e, float at, bool eaten = false)
+        void PlanVanish(GameEvent e, float at)
         {
-            agenda.Add(at, time => Vanish(e, time, eaten));
+            agenda.Add(at, time => Vanish(e, time));
             last = Mathf.Max(last, at);
             bool died = e.Kind == EventKind.Died;
             float free = at + (died ? LookOf(e.Entity).HoldSeconds : timing.Shrink);
