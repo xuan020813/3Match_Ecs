@@ -57,12 +57,16 @@ namespace Match3.Game
             Span<int> best = stackalloc int[SeekOrder.Length], score = stackalloc int[SeekOrder.Length];
             int count = 0;
             bool stops = BlastLines.AnyStop(state, seek.Area.Shape);
-            Span<bool> routes = stackalloc bool[Asks(seek.Order, SeekRule.Route) ? state.Board.CellCount : 0];
-            if (routes.Length > 0) ExitRoutes.Mark(state, seek.Kind, routes);
+            Span<bool> helpful = stackalloc bool[Asks(seek.Order, SeekRule.Indirect) ? state.Board.CellCount : 0];
+            if (helpful.Length > 0)
+            {
+                ExitRoutes.Mark(state, seek.Kind, helpful);
+                PieceGoalSystem.Mark(state, helpful);
+            }
             for (int cell = 0; cell < state.Board.CellCount; cell++)
             {
                 if (!CanChoose(state, seek, cell)) continue;
-                for (int i = 0; i < score.Length; i++) score[i] = Score(state, shot, seek.Order[i], cell, stops, routes);
+                for (int i = 0; i < score.Length; i++) score[i] = Score(state, shot, seek.Order[i], cell, stops, helpful);
                 int order = count == 0 ? 1 : score.SequenceCompareTo(best);
                 if (order < 0) continue;
                 if (order > 0) { score.CopyTo(best); count = 0; }
@@ -108,8 +112,8 @@ namespace Match3.Game
 
         /// <summary>落在这一格，这一项是多少，越大越好。什么都没有的、没有血量的当成只剩 1 点血。</summary>
         /// <param name="stops">场上有挡得住这种伤害范围的，被它挡在后面的格不算。</param>
-        /// <param name="routes">「开路」看的格，见 <see cref="ExitRoutes"/>；没有选这一项就是空的。</param>
-        static int Score(GameState state, in SeekShot shot, SeekRule rule, int end, bool stops, ReadOnlySpan<bool> routes)
+        /// <param name="helpful">「间接推进」看的格；没有选这一项就是空的。</param>
+        static int Score(GameState state, in SeekShot shot, SeekRule rule, int end, bool stops, ReadOnlySpan<bool> helpful)
         {
             if (rule == SeekRule.None) return 0;
             if (rule == SeekRule.LowestHealth) return TargetAt(state, shot.Seek, end) is var target && !target.IsNone && state.World.TryGet(target, out Health health) ? -health.Current : -1;
@@ -117,7 +121,7 @@ namespace Match3.Game
             int count = shot.Seek.Area.Cells(state.Board, end, 1, 1, shot.Traits.Axis, cells), fits = 0;
             if (stops) count = BlastLines.Trim(state, end, new AttackStart(shot.Seek.Area, shot.Traits.Axis), cells.Slice(0, count));
             for (int i = 0; i < count; i++)
-                if ((CanHit(state, shot.Seek.Kind, cells[i]) && (rule == SeekRule.Route ? routes[cells[i]] : Fits(state, rule, state.Board.Top(cells[i]))))
+                if ((CanHit(state, shot.Seek.Kind, cells[i]) && (rule == SeekRule.Indirect ? helpful[cells[i]] : Fits(state, rule, state.Board.Top(cells[i]))))
                     || (rule == SeekRule.Goal && ((CanHitGround(state, shot.Seek.Kind, cells[i]) && GoalSystem.Advances(state, state.Board.At(Layer.Ground, cells[i]))) || WaterAdvances(state, cells[i])))) fits++;
             return fits;
         }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
@@ -66,6 +67,24 @@ namespace Match3.Tests
             var e = Assert.Single(state.Events, one => one.Kind == EventKind.Collected);
             Assert.Equal((state.Board.Top(2), 2, fruit, 0), (e.Entity, e.To, e.Other, e.From));
             Assert.Equal((board.IndexOf("fruit"), Colors.Red, 1), (e.Piece, e.Traits.Color, e.Value));
+        }
+
+        /// <summary>寻路选了「间接推进」，先去打还差的那种颜色；够了就不再挑。盖着的打不到，不算。</summary>
+        [Theory]
+        [InlineData(1, "5")]
+        [InlineData(0, "2 3 4 5")]
+        public void A_flight_goes_for_the_color_that_is_still_missing(int blues, string expected)
+        {
+            board.Add('?', TestBoard.Seeker(new Area(AreaShape.Cell), new[] { SeekRule.Indirect }));
+            var ends = new SortedSet<int>();
+            for (ulong seed = 0; seed < 40; seed++)
+            {
+                var goals = blues > 0 ? new[] { Reds(1, 1), Wants(2, ("fruit", 1, Colors.Blue)) } : new[] { Reds(1, 1), Wants(2, ("fruit", 1, Colors.Pink)) };
+                state = runner.NewGame(board.Config(new[] { "?RGYGB", "RSSSSS" }, new[] { ".1....", "1....2" }, goals: goals), seed);
+                runner.Step(state, PlayerInput.Click(0));
+                ends.UnionWith(state.Events.Where(e => e.Kind == EventKind.Flew).Select(e => e.To));
+            }
+            Assert.Equal(expected, string.Join(" ", ends));
         }
 
         /// <summary>一颗只算给一组，先给关卡里写在前面的那一组，和组号大小无关。</summary>
