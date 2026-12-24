@@ -38,6 +38,8 @@ namespace Match3.Game
         public AttackQueue Attacks { get; } = new AttackQueue();
         /// <summary>等着出发的寻路，攻击都结算完才轮到它们。一步走完时总是空的。</summary>
         internal EventQueue<SeekShot> Seeks { get; } = new EventQueue<SeekShot>();
+        /// <summary>等着放出的，见 <see cref="ProducerSystem"/>。一步走完时总是空的。</summary>
+        internal EventQueue<Production> Productions { get; } = new EventQueue<Production>();
         /// <summary>这一轮刚合成出来的：下落之前什么伤害都不受，免得刚生成就被引爆。自己触发不算受伤。一步走完时总是空的。</summary>
         internal List<Entity> JustMade { get; } = new List<Entity>();
         /// <summary>正在结算的这一次攻击里，不再接着挨打的：剩下的格都作废的，和刚从壳里露出来的。每次攻击开始时清空，不算局面。</summary>

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
 
@@ -53,7 +54,7 @@ namespace Match3.Content
         }
 
         /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
-        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer };
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer, CheckProducer };
 
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
@@ -92,6 +93,35 @@ namespace Match3.Content
             if (!piece.Components.TryGet(out Container container)) return;
             foreach (int inside in container.Allowed.ToList())
                 if (!BoardRules.CanMake(pieces[inside])) error("「内含物」的「能装哪几种」只能选棋子层上占 1x1 的棋子，" + pieces[inside].Name + "不行，它没法在原地出现");
+        }
+
+        static void CheckProducer(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            if (!piece.Components.TryGet(out Producer producer)) return;
+            piece.Components.TryGet(out PieceColor own);
+            foreach (var made in producer.Pieces.ToList().Select(at => pieces[at]))
+            {
+                if (made.Layer != Layer.Main && (made.Width != 1 || made.Height != 1)) error("「产出」的「放出什么」，不在棋子层的只能占 1x1，" + made.Name + "不行");
+                made.Components.TryGet(out PieceColor color);
+                if (producer.SameColor == YesNo.Yes && (own.Options & ~color.Options) != 0) error("「产出」勾了「和自己同色」，自己有的颜色" + made.Name + "都要有");
+            }
+            if (Returns(piece, pieces)) error("「产出」选了「被消除时」，放出来的又会放出" + piece.Name + "，没有个完。换一种，或者从「放出什么」里去掉");
+        }
+
+        /// <summary>它被消除后放出来的，一层一层看下去，会不会又有它自己。</summary>
+        static bool Returns(PieceDef piece, IReadOnlyList<PieceDef> pieces)
+        {
+            var seen = new List<PieceDef> { piece };
+            for (int i = 0; i < seen.Count; i++)
+            {
+                if (!seen[i].Components.TryGet(out Producer producer) || producer.When != ProduceWhen.Cleared) continue;
+                foreach (var made in producer.Pieces.ToList().Select(at => pieces[at]))
+                {
+                    if (made.Id == piece.Id) return true;
+                    if (!seen.Contains(made)) seen.Add(made);
+                }
+            }
+            return false;
         }
 
         static void Check(Reader file, PieceDef piece)
@@ -168,7 +198,14 @@ namespace Match3.Content
                 if (!piece.Components.TryGet(out Health hits) || hits.KeepsHealth == YesNo.No) file.Error("「链条」挨打变的是长短，「血量」要勾「不扣血」");
                 if (chain.Kind == ChainKind.TailRetracts && !piece.Components.Has(GameComponents.All.Get<PieceDirection>())) file.Error("「链条」选了「从尾巴往回收」，就需要「方向-四向」，每一节都朝着下一节");
             }
-            foreach (var (component, area) in new[] { ("爆炸", explosion.Area), ("寻路", seek.Area) })
+            if (piece.Components.TryGet(out Producer producer))
+            {
+                if (producer.When == ProduceWhen.Emptied && piece.Components.TryGet(out health) && health.KeepsHealth == YesNo.Yes) file.Error("「产出」选了「打空时」，「血量」就不能勾「不扣血」，不然永远打不空");
+                if (producer.SameColor == YesNo.Yes && !piece.Components.Has(GameComponents.All.Get<PieceColor>())) file.Error("「产出」勾了「和自己同色」，就需要「颜色」");
+                if (producer.Where != ProduceWhere.Around) producer.Area = default;   // 用不到
+                if (!producer.Area.CanCenterOn(piece.Width, piece.Height)) file.Error("「产出」的范围 " + producer.Area + " 没法以占 " + piece.Width + "x" + piece.Height + " 的棋子为中心，两边差一格");
+            }
+            foreach (var (component, area) in new[] { ("爆炸", explosion.Area), ("寻路", seek.Area), ("产出", producer.Area) })
                 if (area.NeedsAxis && !piece.Components.Has(GameComponents.All.Get<PieceAxis>())) file.Error("「" + component + "」的范围选了「" + area + "」，就需要「方向-横竖」");
         }
     }

@@ -21,6 +21,19 @@ namespace Match3.Content
             }
             CheckGoals(level, all, pieces, error);
             CheckChains(level, pieces, error);
+            CheckTotals(all, pieces, error);
+        }
+
+        /// <summary>「产出」的总数：同一组合用，每颗都要写一样的。</summary>
+        static void CheckTotals(IReadOnlyList<(int Piece, IReadOnlyList<Opening> Openings)> all, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            Producer Of(int piece) => pieces[piece].Components.TryGet(out Producer producer) ? producer : default;
+            static int TotalOf(IReadOnlyList<Opening> openings) => ValueOf(openings, typeof(Producer), 0);
+
+            foreach (int piece in all.Where(one => TotalOf(one.Openings) > 0 && Of(one.Piece).When != ProduceWhen.Emptied).Select(one => one.Piece).Distinct())
+                error(pieces[piece].Name + "不能写「一共能放几个」，它的「产出」要选「打空时」才行");
+            foreach (var group in all.Where(one => GroupOf(one.Openings) != 0 && Of(one.Piece).When == ProduceWhen.Emptied).GroupBy(one => GroupOf(one.Openings)).OrderBy(group => group.Key))
+                if (group.Select(one => TotalOf(one.Openings)).Distinct().Count() > 1) error("组号 " + group.Key + " 的几颗合用一个总数，「一共能放几个」要写得一样，或者都不写");
         }
 
         static void CheckGoals(LevelDef level, IReadOnlyList<(int Piece, IReadOnlyList<Opening> Openings)> all, IReadOnlyList<PieceDef> pieces, Action<string> error)
