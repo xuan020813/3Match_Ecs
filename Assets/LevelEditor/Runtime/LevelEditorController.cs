@@ -15,7 +15,7 @@ namespace Match3.LevelEditor
     /// 关卡编辑器场景：进播放模式，在 Game 视图里做关卡，看到的就是游戏里的样子。从菜单「Match3 → 关卡」打开，只在 Unity 编辑器里有。
     /// 布局从 Match3NextCore 的关卡编辑器搬来：棋盘固定在正中间，四个角浮着面板，右边中间是「全局配置」。
     /// 界面在 UI/LevelEditor.uxml，外观在 UI/LevelEditor.uss，怎么编辑在 Model 里，这里只把它们接起来：
-    /// 棋盘、左下角的笔刷、右边的层和检查、文件，各在一个同名的 partial 文件里；试玩是 <see cref="TrialView"/>。
+    /// 棋盘、左下角的笔刷和单独设的几项、右边的层和检查、收集、文件、目标，各在一个同名的 partial 文件里；试玩是 <see cref="TrialView"/>。
     /// </summary>
     public sealed partial class LevelEditorController : MonoBehaviour
     {
@@ -95,13 +95,15 @@ namespace Match3.LevelEditor
         void Bind(IReadOnlyList<PieceView> views)
         {
             editorView = root.Q("editor-view");
-            trial = new TrialView(root.Q("play-view"), files, board, views, EndTrial);
             root.Add(modal = new ModalLayer());
             new Tips(root);
             BindBoard();
             BindBrushes();
+            BindGoals();
             BindRight();
+            BindCollects();
             BindFiles();
+            trial = new TrialView(root.Q("play-view"), files, board, views, looks, EndTrial);
             LoadSettings();
             root.Q("editor-cursor").BringToFront();
             keys = root.panel.visualTree;   // 焦点不在任何东西上时，按键只到这里
@@ -168,6 +170,8 @@ namespace Match3.LevelEditor
             session = next;
             box = null;
             picker.Clear();
+            openGoal = -1;
+            openCollect = default;
             if (next.HasFile) { memory.Last = next.Id; memory.Save(); }
             Render();
         }
@@ -260,6 +264,7 @@ namespace Match3.LevelEditor
                 case KeyCode.C: Toggle(Tool.Eraser); return true;
                 case KeyCode.X: Toggle(Tool.Destroy); return true;
                 case KeyCode.B: TakePicked(); return true;
+                case KeyCode.R: TurnHeld(); return true;
                 case KeyCode.Escape: BackOut(); return true;
                 default: return false;
             }

@@ -309,6 +309,118 @@
     width: 130px;
 }
 
+/* ------------------------------------------------------------------ 左上：目标 */
+
+/* 再高就碰到左下角的棋子面板了，多出来的在里面滚 */
+.goals-panel {
+    margin-top: 8px;
+    width: 300px;
+    max-height: 440px;
+    flex-shrink: 1;
+    padding: 7px 9px 8px 9px;
+}
+
+.goals-title {
+    -unity-font-style: bold;
+    color: rgb(153, 217, 255);
+    padding: 0 0 6px 2px;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.add-goal {
+    margin: 4px 0 0 0;
+    flex-shrink: 0;
+}
+
+.hud .add-goal > .unity-base-field__label {
+    min-width: 50px;
+    font-size: 13px;
+}
+
+/* 一条目标，或者一种要收集的：点一下就地展开 */
+.entry {
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0);
+    border-top-color: rgb(59, 64, 73);
+}
+
+.entry.entry--open {
+    background-color: rgb(34, 49, 77);
+    border-color: rgb(153, 217, 255);
+    border-radius: 6px;
+    padding-bottom: 5px;
+}
+
+.entry-row {
+    flex-direction: row;
+    align-items: center;
+    height: 32px;
+    padding: 0 2px;
+    border-radius: 4px;
+}
+
+.entry-row:hover {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.small-name.entry-name {
+    font-size: 13px;
+    margin-left: 6px;
+    flex-shrink: 1;
+    text-overflow: ellipsis;
+}
+
+.small-name.entry-note {
+    font-size: 11px;
+    margin-left: 5px;
+    flex-grow: 1;
+    color: rgb(179, 184, 199);
+    -unity-text-align: middle-left;
+}
+
+.small-name.entry-all {
+    font-size: 12px;
+    width: 56px;
+    color: rgb(179, 184, 199);
+}
+
+.number {
+    width: 56px;
+    flex-shrink: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+}
+
+.entry-detail {
+    flex-direction: row;
+    margin-top: 4px;
+    padding: 0 6px;
+}
+
+.small-name.entry-label {
+    width: 44px;
+    flex-shrink: 0;
+    margin-top: 3px;
+    color: rgb(179, 184, 199);
+    -unity-text-align: middle-left;
+}
+
+.entry-controls {
+    flex-grow: 1;
+    flex-shrink: 1;
+    align-items: center;
+}
+
+.entry-pick {
+    flex-grow: 1;
+    margin: 0;
+}
+
+.entry-pick-icon {
+    margin-right: 4px;
+}
+
 /* ------------------------------------------------------------------ 右上：层栏、层详情、校验 */
 
 .layer-bar {
@@ -342,6 +454,10 @@
     font-size: 13px;
     height: 15px;
     width: 18px;
+}
+
+.menu-glyph.layer-glyph--row {
+    margin: 0 2px 0 3px;
 }
 
 .menu-glyph {
@@ -733,11 +849,88 @@
     font-size: 11px;
 }
 
+.choice-head {
+    flex-direction: row;
+}
+
 .choice-label {
     font-size: 11px;
     color: rgb(179, 184, 199);
     margin-top: 4px;
     margin-bottom: 2px;
+}
+
+/* 名字旁边的快捷键 */
+.corner.corner--beside {
+    position: relative;
+    left: 0;
+    top: 0;
+    margin: 4px 0 0 5px;
+}
+
+/* 图在前面的选项 */
+.unity-button.choice.choice--picture {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 4px;
+}
+
+.small-name.choice-text {
+    margin-left: 3px;
+}
+
+/* 颜色次数：六种颜色各一格，上面是颜色，下面填几次 */
+.counts {
+    flex-direction: row;
+    margin-top: 3px;
+}
+
+.counts-cell {
+    width: 40px;
+    margin-right: 4px;
+}
+
+.small-name.counts-head {
+    height: 17px;
+    border-top-left-radius: 3px;
+    border-top-right-radius: 3px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}
+
+.counts-cell .number {
+    width: 40px;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+.small-name.counts-sum {
+    margin-top: 4px;
+    -unity-text-align: middle-left;
+    color: rgb(179, 184, 199);
+}
+
+.small-name.counts-sum.counts-sum--over {
+    color: rgb(255, 89, 77);
+}
+
+/* 里面装着的那一颗自己能设的，往里缩一段 */
+.inside {
+    margin: 5px 0 2px 4px;
+    padding-left: 8px;
+    border-left-width: 2px;
+    border-left-color: rgb(82, 88, 100);
+}
+
+.inside-head {
+    flex-direction: row;
+    align-items: center;
+}
+
+.small-name.inside-name {
+    margin-left: 5px;
+    -unity-font-style: bold;
 }
 
 .card-link {
@@ -792,6 +985,84 @@
     -unity-text-align: middle-right;
 }
 
+/* 全局配置最下面：有「棋子目标」的每一组要收集什么 */
+.collect-section {
+    display: none;
+    margin-top: 6px;
+}
+
+.collect-title {
+    flex-direction: row;
+    align-items: center;
+}
+
+.collect-hint {
+    font-size: 11px;
+    color: rgb(179, 184, 199);
+}
+
+.collect-head {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 4px;
+    padding: 4px 2px 3px 2px;
+    border-top-width: 1px;
+    border-top-color: rgb(59, 64, 73);
+}
+
+.collect-square {
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    flex-shrink: 0;
+}
+
+.small-name.collect-group {
+    font-size: 13px;
+    margin-left: 5px;
+    flex-shrink: 0;
+    -unity-font-style: bold;
+}
+
+.small-name.collect-members {
+    margin-left: 7px;
+    flex-grow: 1;
+    flex-shrink: 1;
+    text-overflow: ellipsis;
+    color: rgb(179, 184, 199);
+    -unity-text-align: middle-left;
+}
+
+.small-name.collect-missing {
+    margin-left: 16px;
+    padding-bottom: 3px;
+    color: rgb(255, 89, 77);
+    -unity-text-align: middle-left;
+}
+
+/* 卡片上：这一组要收集什么 */
+.collect-note {
+    flex-direction: row;
+    align-items: center;
+}
+
+.collect-note-list {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.small-name.collect-note-count {
+    font-size: 12px;
+    margin: 0 10px 0 4px;
+}
+
+.small-name.collect-note-missing {
+    color: rgb(255, 89, 77);
+}
+
 .small {
     font-size: 11px;
     white-space: normal;
@@ -814,13 +1085,45 @@
     -unity-font-style: bold;
 }
 
-/* 棋子右下角：单独设成了什么 */
-.mark.mark--badge {
+/* 格子标记写在右上角，组号写在左上角，底色在代码里给 */
+.mark.mark--tag {
     padding: 0 4px;
     border-radius: 3px;
-    background-color: rgba(13, 18, 31, 0.82);
+    -unity-font-style: bold;
+}
+
+/* 颜色次数：一种颜色一个小圆点 */
+.mark.mark--dot {
+    border-width: 1.5px;
+    border-color: rgb(13, 18, 31);
     color: rgb(255, 255, 255);
     -unity-font-style: bold;
+}
+
+/* 棋子右下角：单独设成了什么，字、箭头或者里面装着的小图 */
+.mark-badges {
+    position: absolute;
+    flex-direction: row;
+    align-items: flex-end;
+}
+
+.mark-badge {
+    margin-left: 2px;
+    border-radius: 3px;
+    background-color: rgba(13, 18, 31, 0.82);
+    align-items: center;
+    justify-content: center;
+}
+
+.small-name.mark-badge {
+    margin-left: 2px;
+    padding: 0 4px;
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}
+
+.mark-badge.mark-badge--picture {
+    padding: 1px;
 }
 
 /* ------------------------------------------------------------------ 试玩：左边棋盘，右边操作面板 */
@@ -847,6 +1150,44 @@
 }
 
 .play-status {
+    color: rgb(255, 217, 153);
+}
+
+/* 步数下面一行：每条目标还差几个。没有目标就没有这一行 */
+.play-goals {
+    flex-direction: row;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    margin-top: 6px;
+    display: none;
+}
+
+.play-goal {
+    flex-direction: row;
+    align-items: center;
+    height: 32px;
+    margin-left: 3px;
+    margin-right: 22px;
+}
+
+.play-goal > .unity-label {
+    margin: 0;
+    padding: 0;
+    font-size: 15px;
+}
+
+.play-goal > .play-goal-name {
+    margin-left: 7px;
+    margin-right: 7px;
+}
+
+.play-goal > .play-goal-word {
+    margin-right: 5px;
+    color: rgb(179, 184, 199);
+}
+
+.play-goal > .play-goal-left {
+    -unity-font-style: bold;
     color: rgb(255, 217, 153);
 }
 
@@ -891,7 +1232,7 @@
     height: 30px;
 }
 
-/* 步数用完以后盖上来的 */
+/* 过关了，或者步数用完以后盖上来的 */
 .end-panel {
     position: absolute;
     left: 0;
@@ -914,6 +1255,24 @@
     font-size: 28px;
     -unity-text-align: middle-center;
     margin-bottom: 8px;
+}
+
+.end-note {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 10px;
+}
+
+.end-word {
+    font-size: 14px;
+    color: rgb(179, 184, 199);
+}
+
+.end-left {
+    font-size: 14px;
+    margin-right: 8px;
 }
 
 /* ------------------------------------------------------------------ 提示、软件光标 */
@@ -1062,9 +1421,17 @@
     color: rgb(222, 222, 222);
 }
 
-
 .icon-vector {
     flex-shrink: 0;
+}
+
+/* 图标右下角：朝哪边 */
+.icon-arrow {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    background-color: rgba(13, 18, 31, 0.82);
+    border-radius: 3px;
 }
 
 /* ------------------------------------------------------------------ 选中态（放在最后，压过上面按钮自己的底色） */

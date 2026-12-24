@@ -9,6 +9,20 @@ using UnityEngine.Rendering;
 
 namespace Match3.LevelEditor
 {
+    /// <summary>棋子右下角的一样东西：一个箭头，一张小图，或者几个字。</summary>
+    readonly struct Badge
+    {
+        public Badge(string text, Directions facing = Directions.None, PieceDef inside = null, IReadOnlyList<Opening> settings = null) { Text = text; Facing = facing; Inside = inside; Settings = settings; }
+
+        /// <summary>画成箭头、小图的，这里也有名字。</summary>
+        public readonly string Text;
+        public readonly Directions Facing;
+        /// <summary>里面装着的那一颗，和它自己单独设的。</summary>
+        public readonly PieceDef Inside;
+        public readonly IReadOnlyList<Opening> Settings;
+        public override string ToString() => Text;
+    }
+
     /// <summary>
     /// 编辑时的棋盘画面：照草稿把真的棋子摆出来，用的是游戏里那一个 <see cref="BoardView"/>。
     /// 再按层栏的状态改样子：藏着的不画，有置顶的层时，别的都在一层灰纱下面。
@@ -22,6 +36,7 @@ namespace Match3.LevelEditor
         readonly int topLayer = SortingLayer.layers[SortingLayer.layers.Length - 1].id;
         readonly List<(SortingGroup Group, int Layer, int Order, bool Enabled)> raised = new List<(SortingGroup, int, int, bool)>();   // 提上来的，和原来画在哪里
         readonly List<GameObject> hidden = new List<GameObject>();
+        readonly List<(SpriteRenderer Cell, Color Color)> tinted = new List<(SpriteRenderer, Color)>();   // 换过底色的格子，和原来的颜色
 
         public BoardStage(LevelFiles files, BoardView board, IReadOnlyList<PieceView> views)
         {
@@ -43,10 +58,14 @@ namespace Match3.LevelEditor
             var level = draft.ToDef();
             var anyColor = new HashSet<(int, int)>(level.Placements.Where(one => IsRandom(files.Pieces[one.Piece], typeof(Colors), one.Openings)).Select(one => (one.Piece, one.Cell)));
             level.Placements = level.Placements.Select(one => Settled(files, one)).ToArray();
+            level.ExitCells = level.BirthCells = level.WaterCells = Array.Empty<int>();   // 标记换成格子的底色，不画游戏里的草地和箭头
+            level.Groups = level.Groups.Where(group => group.Collects.Count > 0).ToArray();
             var state = Sandbox.Lay(new GameConfig(files.Pieces, files.Rules, level));
             board.Show(state, views);
 
-            var cells = board.transform.Find("Cells").gameObject;
+            // 换了形状时，旧的那一份要到这一帧结束才没，新的在后面。
+            var cells = board.transform.Cast<Transform>().Last(child => child.name == "Cells").gameObject;
+            if (!layers.Marks.Hidden) Tint(cells.transform, draft);
             if (layers.Cells.Hidden) Hide(cells);
             else if (layers.Focus == layers.Cells) Raise(cells, 1);
             for (int i = 0; i < state.World.Count; i++)
@@ -69,9 +88,23 @@ namespace Match3.LevelEditor
         {
             foreach (var (group, layer, order, enabled) in raised) (group.sortingLayerID, group.sortingOrder, group.enabled) = (layer, order, enabled);
             foreach (var one in hidden) one.SetActive(true);
+            foreach (var (cell, color) in tinted) if (cell != null) cell.color = color;
             raised.Clear();
             hidden.Clear();
+            tinted.Clear();
             veil.gameObject.SetActive(false);
+        }
+
+        /// <summary>有标记的格子换底色，有好几种的用排在前面的那一种。</summary>
+        void Tint(Transform cells, LevelDraft draft)
+        {
+            foreach (Transform child in cells)
+            {
+                var at = new Vector2Int(Mathf.RoundToInt(child.localPosition.x), Mathf.RoundToInt(-child.localPosition.y));
+                if (!child.TryGetComponent(out SpriteRenderer cell) || !CellMarks.All.Any(mark => draft.Has(mark, at))) continue;
+                tinted.Add((cell, cell.color));
+                cell.color = MarkLooks.CellOf(CellMarks.All.First(mark => draft.Has(mark, at)));
+            }
         }
 
         void Hide(GameObject one)
@@ -93,21 +126,13 @@ namespace Match3.LevelEditor
 
         // ---- 开局才随机的 ----
 
-        /// <summary>血量最多 1、只有一种颜色的，没有什么可选。颜色次数、装着哪种棋子还没有地方选，设好的原样留着。</summary>
-        public static bool HasChoice(ComponentValue component, OpeningField field)
-        {
-            if (field.Type != typeof(int) && !field.Type.IsEnum) return false;
-            if (!(field.LimitOf(component.Boxed) is object limit)) return true;
-            int most = (int)limit;
-            return field.Type == typeof(int) ? most > 1 : (most & (most - 1)) != 0;
-        }
-
         /// <summary>这种棋子有好几种颜色（或者方向）可选，又没有单独设，要到开局才定。</summary>
         static bool IsRandom(PieceDef piece, Type type, IEnumerable<Opening> settings)
             => piece.Components.Values.Any(component => component.Type.Openings.Any(field => field.Type == type && IsRandom(component, field, settings)));
 
         static bool IsRandom(ComponentValue component, OpeningField field, IEnumerable<Opening> settings)
-            => IsPicked(component, field) && HasChoice(component, field) && settings.All(setting => setting.Field != field);
+            => (IsPicked(component, field) || component.Boxed is ColorHit hit && hit.Kind == ColorHitKind.Fixed || component.Boxed is Container shell && shell.Random == YesNo.Yes)
+                && PieceSettings.HasChoice(component, field) && settings.All(setting => setting.Field != field);
 
         /// <summary>没有单独设，就从能选的里面抽一个的。没有写能选哪些的不抽，例如朝向，没设就是朝上。</summary>
         static bool IsPicked(ComponentValue component, OpeningField field) => field.Type.IsEnum && field.LimitOf(component.Boxed) != null;
@@ -147,28 +172,32 @@ namespace Match3.LevelEditor
             return Sandbox.Lay(new GameConfig(files.Pieces, files.Rules, level));
         }
 
-        /// <summary>棋子右下角写什么：设过的写设成了什么；开局才随机，图上又看不出来的，写问号。</summary>
-        public string BadgeOf(Placed one)
+        /// <summary>棋子右下角摆什么：朝哪边总是画出来；别的设过的写设成了什么；开局才随机，图上又看不出来的，写问号。组号和颜色次数另有地方画，见 <see cref="BoardNotes"/>；每回合藏几颗整盘都一样，不写。</summary>
+        public List<Badge> BadgesOf(Placed one)
         {
-            var texts = new List<string>();
+            var badges = new List<Badge>();
             foreach (var component in one.Piece.Components.Values)
                 foreach (var field in component.Type.Openings)
                 {
-                    int at = one.Settings.FindIndex(setting => setting.Field == field);
-                    if (at >= 0) texts.Add(NameOf(one.Settings[at]));
-                    else if (IsRandom(component, field, one.Settings) && !(field.Type == typeof(Colors) && HasRandomColor(one.Piece))) texts.Add("?");
+                    object value = PieceSettings.Of(one.Settings, field);
+                    if (field.Type == typeof(Directions))
+                    {
+                        var facing = PieceSettings.FacingOf(one.Piece, one.Settings);
+                        badges.Add(new Badge(Labels.Of(field.Type).Find(label => label.Value == (int)facing).Name, facing));
+                    }
+                    else if (value == null)
+                    {
+                        if (IsRandom(component, field, one.Settings) && !(field.Type == typeof(Colors) && HasRandomColor(one.Piece))) badges.Add(new Badge("?"));
+                    }
+                    else if (value is PieceRef inside) badges.Add(new Badge(files.Pieces[inside.Index].Name, inside: files.Pieces[inside.Index], settings: one.Settings.Find(setting => setting.Field == field).Inner));
+                    else if (value is YesNo has) { if (has == YesNo.Yes) badges.Add(new Badge("有")); }
+                    else if (component.Type.Type != typeof(PieceGroup) && component.Type.Type != typeof(Hides) && !(value is ColorCounts))
+                        badges.Add(new Badge(field.Type.IsEnum ? Labels.Of(field.Type).Find(label => label.Value == (int)value).Name : value.ToString()));
                 }
-            return string.Join(" ", texts);
+            return badges;
         }
 
         bool HasRandomColor(PieceDef piece) => views[files.IndexOf(piece)].TryGetComponent(out LookView look) && look.Random != null;
-
-        string NameOf(Opening setting)
-        {
-            if (setting.Value is PieceRef inside) return files.Pieces[inside.Index].Name;
-            if (setting.Value is ColorCounts counts) return string.Concat(LevelDraft.AllColors.Where(color => counts[(Colors)color.Value] > 0).Select(color => color.Name + counts[(Colors)color.Value]));
-            return setting.Field.Type.IsEnum ? Labels.Of(setting.Field.Type).Find(label => label.Value == (int)setting.Value).Name : setting.Value.ToString();
-        }
 
         /// <summary>单独设了些什么，写成一行：设得不一样，写出来就不一样。</summary>
         public static string KeyOf(IEnumerable<Opening> settings)

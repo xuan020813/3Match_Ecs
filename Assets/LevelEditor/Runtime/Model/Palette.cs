@@ -8,18 +8,22 @@ using UnityEngine;
 
 namespace Match3.LevelEditor
 {
-    /// <summary>能拿来当笔刷的一种东西：一种棋子，或者「随机」。</summary>
+    /// <summary>能拿来当笔刷的一种东西：一种棋子，「随机」，或者给格子做的一种标记。</summary>
     sealed class PaletteItem
     {
         public const string RandomId = "?";
 
-        /// <summary>null 是「随机」：开局时照「补充」的份数放一个。</summary>
+        /// <summary>null 是「随机」或者标记。</summary>
         public PieceDef Piece;
+        public CellMark? Mark;
         /// <summary>棋子资产放在哪个目录，最外层是空的。</summary>
         public string Folder = "";
 
-        public string Id => Piece == null ? RandomId : Piece.Id;
-        public string Name => Piece == null ? "随机" : Piece.Name;
+        /// <summary>开局时照「补充」的份数放一个。</summary>
+        public bool IsRandom => Piece == null && Mark == null;
+        /// <summary>棋子的编号里没有问号和井号，不会撞上。</summary>
+        public string Id => Mark is CellMark mark ? "#" + mark : Piece == null ? RandomId : Piece.Id;
+        public string Name => Mark is CellMark mark ? CellMarks.NameOf(mark) : Piece == null ? "随机" : Piece.Name;
         public bool Matches(string search) => Name.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0 || Id.IndexOf(search, StringComparison.OrdinalIgnoreCase) >= 0;
     }
 
@@ -31,12 +35,12 @@ namespace Match3.LevelEditor
         public string Key = "";
         /// <summary>没有的话，用里面第一个棋子的图。</summary>
         public string Glyph;
-        public bool Favorites;
+        public bool Favorites, Marks;
         public IReadOnlyList<PaletteItem> Items;
     }
 
     /// <summary>
-    /// 笔刷怎么分组：最前面是「常用」，接着棋子资产每个最外层目录一组，剩下的在「未分组」。
+    /// 笔刷怎么分组：最前面是「常用」，接着棋子资产每个最外层目录一组，再是「标记」，剩下的在「未分组」。
     /// 目录就是「棋子」窗口里的目录，所以在那里新建、挪动，这里跟着变。
     /// </summary>
     static class Palette
@@ -45,7 +49,7 @@ namespace Match3.LevelEditor
         /// <param name="assets">棋子编号对应的资产和它所在的目录。</param>
         public static List<PaletteItem> Items(IEnumerable<PieceDef> pieces, IReadOnlyDictionary<string, (PieceAsset Asset, string Folder)> assets)
         {
-            var items = new List<PaletteItem> { new PaletteItem() };
+            var items = CellMarks.All.Select(mark => new PaletteItem { Mark = mark }).Prepend(new PaletteItem()).ToList();
             foreach (var piece in pieces)
                 if (assets.TryGetValue(piece.Id, out var found) && found.Asset.IsBrush) items.Add(new PaletteItem { Piece = piece, Folder = found.Folder });
             return items;
@@ -58,8 +62,9 @@ namespace Match3.LevelEditor
                 new PaletteGroup { Id = "*", Name = "常用", Key = "1", Glyph = "★", Favorites = true, Items = favorites.Select(id => items.FirstOrDefault(item => item.Id == id)).Where(item => item != null).ToList() },
             };
             foreach (var folder in items.Where(item => item.Folder.Length > 0).GroupBy(item => item.Folder.Split('/')[0]).OrderBy(group => group.Key, StringComparer.Ordinal))
-                groups.Add(new PaletteGroup { Id = folder.Key, Name = folder.Key, Key = groups.Count < 8 ? (groups.Count + 1).ToString() : "", Items = folder.ToList() });
-            groups.Add(new PaletteGroup { Id = "", Name = "未分组", Key = "9", Glyph = "?", Items = items.Where(item => item.Folder.Length == 0).ToList() });
+                groups.Add(new PaletteGroup { Id = folder.Key, Name = folder.Key, Key = groups.Count < 7 ? (groups.Count + 1).ToString() : "", Items = folder.ToList() });
+            groups.Add(new PaletteGroup { Id = "#", Name = "标记", Key = "8", Marks = true, Items = items.Where(item => item.Mark != null).ToList() });
+            groups.Add(new PaletteGroup { Id = "", Name = "未分组", Key = "9", Glyph = "?", Items = items.Where(item => item.Folder.Length == 0 && item.Mark == null).ToList() });
             return groups;
         }
     }

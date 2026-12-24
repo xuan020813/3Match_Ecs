@@ -47,6 +47,21 @@ namespace Match3.LevelEditor
             return failed;
         }
 
+        public static string WhyNotPaint(LevelDraft draft, EditorLayers layers, CellMark mark, Vector2Int at) => EditorLayers.WhyNot(layers.Marks) ?? draft.WhyNot(mark, at);
+
+        /// <summary>给框里的格子都做上标记，上面的棋子不动。</summary>
+        public static List<string> Paint(LevelDraft draft, EditorLayers layers, CellMark mark, RectInt box)
+        {
+            var failed = new List<string>();
+            foreach (var at in box.allPositionsWithin)
+            {
+                string why = WhyNotPaint(draft, layers, mark, at);
+                if (why == null) draft.Mark(mark, at);
+                else failed.Add(why);
+            }
+            return failed;
+        }
+
         /// <summary>橡皮在这一格会擦掉哪些：看得见的都算，有置顶的层就只算那一层的。锁着的也列出来，擦的时候再说为什么不行。</summary>
         public static List<Placed> ErasedAt(LevelDraft draft, EditorLayers layers, Vector2Int at)
             => draft.At(at).Where(one => layers.Visible(one.Piece) && layers.InFocus(one.Piece)).ToList();
@@ -54,6 +69,10 @@ namespace Match3.LevelEditor
         /// <summary>这一格是开局随机放的，而且橡皮擦得到。</summary>
         public static bool ErasesRandom(LevelDraft draft, EditorLayers layers, Vector2Int at)
             => draft.GroundAt(at) == Ground.Random && layers.Visible(null) && layers.InFocus(null);
+
+        /// <summary>这一格有标记，而且橡皮擦得到。</summary>
+        public static bool ErasesMarks(LevelDraft draft, EditorLayers layers, Vector2Int at)
+            => layers.MarksShown && CellMarks.All.Any(mark => draft.Has(mark, at));
 
         public static List<string> Erase(LevelDraft draft, EditorLayers layers, RectInt box)
         {
@@ -63,6 +82,11 @@ namespace Match3.LevelEditor
                 foreach (var one in ErasedAt(draft, layers, at))
                     if (layers.Locked(one.Piece)) failed.Add(layers.WhyNot(one.Piece));
                     else draft.Remove(one);
+                if (ErasesMarks(draft, layers, at))
+                {
+                    if (layers.Marks.Locked) failed.Add(EditorLayers.WhyNot(layers.Marks));
+                    else draft.Unmark(at);
+                }
                 if (!ErasesRandom(draft, layers, at)) continue;
                 if (layers.Locked(null)) failed.Add(layers.WhyNot(null));
                 else draft.Unrandom(at);

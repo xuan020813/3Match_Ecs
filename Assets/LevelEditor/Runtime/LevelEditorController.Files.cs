@@ -61,6 +61,7 @@ namespace Match3.LevelEditor
             pathButton.EnableInClassList("on", showPath);
             dirtyLabel.text = session.Dirty || !session.HasFile ? "*未保存" : "";
             movesField.SetValueWithoutNotify(Draft.Moves);
+            RenderGoals();
         }
 
         // ---- 打开 ----

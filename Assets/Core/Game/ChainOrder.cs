@@ -20,6 +20,10 @@ namespace Match3.Game
             public readonly Directions Facing;
         }
 
+        /// <summary>这种棋子会不会被吃掉：有「编号」，自己不是链条，又有哪种链条会往前吃。</summary>
+        public static bool Feeds(PieceDef piece, IEnumerable<PieceDef> pieces)
+            => piece.Components.TryGet(out PieceGroup _) && !piece.Components.TryGet(out Chain _) && pieces.Any(other => other.Components.TryGet(out Chain chain) && chain.Kind != ChainKind.TailRetracts);
+
         /// <param name="nodes">同一组的全部，先后随意。</param>
         /// <param name="width">棋盘有几格宽。</param>
         /// <param name="problem">排不出来时，说明哪里不对。</param>

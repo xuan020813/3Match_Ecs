@@ -76,13 +76,49 @@ namespace Match3.LevelEditor
         /// <summary>和游戏里读到的完全一样的配置，版本也一样，所以试玩存下来的录像后端认得。</summary>
         public GameConfig ConfigOf(string id, string text) => new ContentPack(common.Append(new KeyValuePair<string, string>(Levels + id, text))).Level(id);
 
+        // ---- 目标 ----
+
+        /// <summary>
+        /// 这条目标为什么不行，行就是 null。由读关卡的来说：写成只有一格的一关，看它说这条「目标」哪里不对。盘面上够不够、出口标了没有，不在这里管。
+        /// </summary>
+        public string WhyNot(Goal goal, LevelDraft draft)
+        {
+            const string About = "关卡 的「目标」第 1 个：";
+            var level = new LevelDef { Width = 1, Height = 1, Moves = 1, Colors = draft.Colors, Exists = new[] { true }, Spawns = draft.ToDef().Spawns, Goals = new[] { goal } };
+            var problems = new List<string>();
+            LevelFile.Read(LevelFile.Write(level, Pieces), "关卡", Pieces, problems);
+            return problems.Where(problem => problem.StartsWith(About, StringComparison.Ordinal)).Select(problem => problem.Substring(About.Length)).FirstOrDefault();
+        }
+
+        /// <summary>这种棋子能怎么计。</summary>
+        public List<(CountKind Kind, string Name)> CountKindsOf(int piece, LevelDraft draft)
+            => Labels.Of(typeof(CountKind), (int)CountKind.Watered).Select(label => (Kind: (CountKind)label.Value, label.Name))
+                .Where(kind => WhyNot(new Goal(piece, kind.Kind, 1), draft) == null).ToList();
+
+        /// <summary>改过的一条里，不合适的都换掉：没有的颜色去掉，计不了的换成第一种能计的，不能写「全部」就写 <paramref name="count"/>。</summary>
+        public Goal Fit(Goal goal, LevelDraft draft, int count)
+        {
+            if (goal.OfCells) return Goal.AllWatered;
+            Pieces[goal.Piece].Components.TryGet(out PieceColor color);
+            var colors = goal.Colors & color.Options;
+            var kinds = CountKindsOf(goal.Piece, draft);
+            var kind = kinds.Any(one => one.Kind == goal.Kind) ? goal.Kind : kinds[0].Kind;
+            var all = new Goal(goal.Piece, kind, Goal.All, colors);
+            return goal.IsAll && WhyNot(all, draft) == null ? all : new Goal(goal.Piece, kind, goal.IsAll ? count : goal.Count, colors);
+        }
+
+        // ---- 检查 ----
+
         /// <summary>写成文件再读一遍，和游戏里读到的一样；读得了就真的开一局，看停不停得下来。</summary>
         /// <param name="text">写进文件的内容。</param>
         public List<Issue> Check(LevelDraft draft, string text)
         {
             var problems = new List<string>();
             var read = LevelFile.Read(text, "关卡", Pieces, problems);
-            if (problems.Count > 0) return problems.Select(problem => new Issue { Stops = true, Text = problem, Cells = CellsIn(problem) }).ToList();
+            // 还没有写要求的组，读关卡时只说得出是「组」里的第几个，换成看得出是哪几颗的。
+            var unwritten = draft.Groups.Where(group => group.Collects.Count == 0).Select(group => new Issue { Stops = true, Text = group.Group + " 组还没有写要收集什么，在「全局配置」最下面写", Cells = draft.CellsIn(group.Group) }).ToList();
+            if (unwritten.Count > 0) problems.RemoveAll(problem => problem.EndsWith("「收集」至少要写一条", StringComparison.Ordinal));
+            if (problems.Count + unwritten.Count > 0) return problems.Select(problem => new Issue { Stops = true, Text = problem, Cells = CellsIn(problem) }).Concat(unwritten).ToList();
 
             var found = new List<Issue>();
             var config = new GameConfig(Pieces, Rules, read);

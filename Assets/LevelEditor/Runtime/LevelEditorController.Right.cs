@@ -84,7 +84,7 @@ namespace Match3.LevelEditor
             var custom = LayerRow();
             LayerButton(usual, Small("◎", "small-name", "layer-glyph"), "全部", "F1", layers.Focus == null, () => { layers.ShowAll(); Render(); }, "都照原样显示（F1）");
             foreach (var layer in layers.All)
-                LayerButton(layer.Custom ? custom : usual, Small(layer.Glyph, "small-name", "layer-glyph"), layer.Name.Length > 3 ? layer.Name.Substring(0, 3) : layer.Name, layers.KeyOf(layer), layers.Focus == layer,
+                LayerButton(layer.Custom ? custom : usual, LayerGlyph(layer, 15), layer.Name.Length > 3 ? layer.Name.Substring(0, 3) : layer.Name, layers.KeyOf(layer), layers.Focus == layer,
                     () => { layers.Toggle(layer); Render(); }, layer.Name + "置顶，其余变灰（" + layers.KeyOf(layer) + "）");
             var menu = Glyphs.Menu(15, Plain);
             menu.AddToClassList("menu-glyph");
@@ -94,6 +94,14 @@ namespace Match3.LevelEditor
             layerRows.Clear();
             layerRows.Add(Small(layers.Focus == null ? "点层名置顶" : "「" + layers.Focus.Name + "」置顶，其余变灰（F1 或再点一次回到全部）", "layer-hint"));
             foreach (var layer in layers.All) layerRows.Add(LayerLine(layer));
+        }
+
+        static VisualElement LayerGlyph(EditorLayer layer, float size)
+        {
+            if (layer.Glyph.Length > 0) return Small(layer.Glyph, "small-name", "layer-glyph");
+            var flag = Glyphs.Flag(size, Plain);
+            flag.AddToClassList("menu-glyph");
+            return flag;
         }
 
         VisualElement LayerRow()
@@ -119,7 +127,9 @@ namespace Match3.LevelEditor
         {
             var row = new VisualElement();
             row.AddToClassList("layer-row");
-            row.Add(Small(layer.Glyph, "small-name", "layer-glyph", "layer-glyph--row"));
+            var glyph = LayerGlyph(layer, 13);
+            glyph.AddToClassList("layer-glyph--row");
+            row.Add(glyph);
             var name = new Label(layer.Name + (layer.Custom ? "  ·自定义" : "")) { tooltip = "置顶 / 取消置顶" };
             name.AddToClassList("layer-name");
             name.EnableInClassList("layer-name--hidden", layer.Hidden);
@@ -185,6 +195,7 @@ namespace Match3.LevelEditor
             foreach (var spawn in Draft.Spawns) spawnRows.Add(SpawnLine(spawn, total));
             addSpawn.choices = brushes.Where(item => item.Piece != null && item.Piece.Layer == Layer.Main && Draft.Spawns.All(spawn => spawn.Piece != item.Piece)).Select(item => item.Name).ToList();
             addSpawn.SetValueWithoutNotify("");
+            RenderCollects();
         }
 
         VisualElement SpawnLine(Spawn spawn, int total)

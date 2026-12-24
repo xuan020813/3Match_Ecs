@@ -18,12 +18,15 @@ namespace Match3.LevelEditor
     {
         const float Fast = 3f;
         const int LargestCell = 100;
+        static readonly Color DoneGreen = new Color(89 / 255f, 230 / 255f, 115 / 255f);
 
         readonly VisualElement view, end;
         readonly LevelFiles files;
         readonly BoardView board;
         readonly IReadOnlyList<PieceView> views;
+        readonly GoalLooks looks;
         readonly Action closed;
+        readonly VisualElement goals, endNote;
         readonly TextField seedField;
         readonly Toggle single;
         readonly DropdownField speed, replays;
@@ -38,15 +41,19 @@ namespace Match3.LevelEditor
         bool paused;       // 录像停着
         bool stopped;      // 单步停着，等着点「下一步」
         bool endSeen;
+        int shownStep;     // 目标的数字是第几步演完时的，−1 是还没有写
 
-        public TrialView(VisualElement view, LevelFiles files, BoardView board, IReadOnlyList<PieceView> views, Action closed)
+        public TrialView(VisualElement view, LevelFiles files, BoardView board, IReadOnlyList<PieceView> views, GoalLooks looks, Action closed)
         {
             this.view = view;
             this.files = files;
             this.board = board;
             this.views = views;
+            this.looks = looks;
             this.closed = closed;
+            goals = view.Q("play-goals");
             end = view.Q("end-panel");
+            endNote = view.Q("end-note");
             seedField = view.Q<TextField>("play-seed");
             single = view.Q<Toggle>("play-single");
             speed = view.Q<DropdownField>("play-speed");
@@ -142,10 +149,56 @@ namespace Match3.LevelEditor
             int at = play.Selected;
             if (at >= 0) Frame.Mark("selected", new[] { new RectInt(play.State.Board.X(at), play.State.Board.Y(at), 1, 1) }, Color.white, 0.12f);
             else Frame.Unmark("selected");
+            if (!board.Busy && shownStep != play.State.StepCount) ShowGoals();
             if (!play.Over || board.Busy || endSeen || watched != null) return;
             endSeen = true;
-            end.Q<Label>(className: "end-title").text = play.State.Outcome == Outcome.Won ? "目标完成了" : "步数用完了";
+            ShowEnd(play.State.Outcome == Outcome.Won);
+        }
+
+        /// <summary>每条目标还差几个。规则一下子就算完了，画面还要演一会儿，所以等演完再写。</summary>
+        void ShowGoals()
+        {
+            shownStep = play.State.StepCount;
+            goals.style.display = play.State.Goals.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            goals.Clear();
+            foreach (var one in play.State.Goals)
+            {
+                var row = new VisualElement();
+                row.AddToClassList("play-goal");
+                row.Add(looks.Icon(one.Goal, 28));
+                // 最常见的「消除」不写。
+                row.Add(Write(looks.NameOf(one.Goal) + (one.Goal.OfCells || one.Goal.Kind == CountKind.Cleared ? "" : " " + GoalLooks.KindOf(one.Goal.Kind)), "play-goal-name"));
+                if (one.Done) row.Add(Glyphs.Tick(18, DoneGreen));
+                else
+                {
+                    row.Add(Write("还差", "play-goal-word"));
+                    row.Add(Write(one.Left.ToString(), "play-goal-left"));
+                }
+                goals.Add(row);
+            }
+        }
+
+        void ShowEnd(bool won)
+        {
+            end.Q<Label>(className: "end-title").text = won ? "过关" : "步数用完了";
+            endNote.Clear();
+            var missing = play.State.Goals.Where(one => !one.Done).ToList();
+            if (won) endNote.Add(Write("还剩 " + play.State.MovesLeft + " 步", "end-word"));
+            else if (missing.Count > 0) endNote.Add(Write("还差", "end-word"));
+            if (!won)
+                foreach (var one in missing)
+                {
+                    endNote.Add(looks.Icon(one.Goal, 22));
+                    endNote.Add(Write(one.Left.ToString(), "end-left"));
+                }
             end.style.display = DisplayStyle.Flex;
+        }
+
+        static Label Write(string text, string look)
+        {
+            var label = new Label(text);
+            label.AddToClassList(look);
+            return label;
         }
 
         // ---- 开局、操作 ----
@@ -163,6 +216,7 @@ namespace Match3.LevelEditor
         void Begin(ulong seed, IReadOnlyCollection<string> with)
         {
             stopped = endSeen = false;
+            shownStep = -1;
             end.style.display = DisplayStyle.None;
             play = new PlaySession(config, seed, with, board, views);
             about.text = title + "\n这一局的种子：" + seed;

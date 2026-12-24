@@ -91,7 +91,7 @@ namespace Match3.LevelEditor
         }
 
         VisualElement GroupIcon(PaletteGroup group, float size)
-            => group.Glyph != null ? PieceIcons.Glyph(group.Glyph, size) : icons.Of(group.Items[0].Piece, Array.Empty<Opening>(), size);
+            => group.Marks ? Glyphs.Flag(size, Plain) : group.Glyph != null ? PieceIcons.Glyph(group.Glyph, size) : icons.Of(group.Items[0].Piece, Array.Empty<Opening>(), size);
 
         // ---- 棋子面板 ----
 
@@ -125,11 +125,11 @@ namespace Match3.LevelEditor
 
         VisualElement Tile(PaletteItem item)
         {
-            var tile = new VisualElement { tooltip = item.Piece == null ? "开局时照「全局配置」里「补充」的份数，随机放一个" : item.Id };
+            var tile = new VisualElement { tooltip = item.Mark != null ? "拖框标在格子上，同一格的棋子不动" : item.IsRandom ? "开局时照「全局配置」里「补充」的份数，随机放一个" : item.Id };
             tile.AddToClassList("tile");
             tile.EnableInClassList("tile--on", tool == Tool.Brush && held.Id == item.Id);
             if (item.Piece != null && item.Piece.Width * item.Piece.Height > 1) tile.Add(Small(item.Piece.Width + "×" + item.Piece.Height, "corner"));
-            var icon = icons.Of(item.Piece, Array.Empty<Opening>(), 30);
+            var icon = item.Mark is CellMark mark ? MarkLooks.Icon(mark, 30) : icons.Of(item.Piece, Array.Empty<Opening>(), 30);
             icon.AddToClassList("tile-icon");
             tile.Add(icon);
             tile.Add(Small(item.Name, "small-name", "tile-name"));
@@ -159,6 +159,14 @@ namespace Match3.LevelEditor
             Hold(Tool.Brush);
         }
 
+        /// <summary>按 R：手上拿着的换下一个方向，图、光标、卡片一起变。</summary>
+        void TurnHeld()
+        {
+            if (tool != Tool.Brush) Say("先拿着一个棋子，再按 R 换方向");
+            else if (held.Piece == null || !PieceSettings.Turn(held.Piece, heldSettings)) Say(held.Name + "没有方向");
+            else RenderBrushes();
+        }
+
         // ---- 当前笔刷配置卡 ----
 
         /// <summary>拿着笔刷时，设的是接下来摆的；空手点选了一颗，设的就是那一颗。</summary>
@@ -171,30 +179,30 @@ namespace Match3.LevelEditor
             if (!holding && !picking) return;
             var piece = holding ? held.Piece : picked.Piece;
             var now = holding ? heldSettings : picked.Settings;
+            bool marking = holding && held.Mark != null;
 
             var head = new VisualElement();
             head.AddToClassList("brush-head");
-            head.Add(icons.Of(piece, now, 22));
+            head.Add(holding ? IconOf(held, now, 22) : Dressed(piece, now, 22));
             var text = new VisualElement();
             text.AddToClassList("brush-head-text");
-            text.Add(Small(piece == null ? "随机" : piece.Name, "brush-title"));
-            text.Add(Small(piece == null ? "开局时照「补充」的份数放一个" : piece.Id + " · " + Labels.Of(typeof(Layer)).Find(layer => layer.Value == (int)piece.Layer).Name + " · 占 " + piece.Width + "×" + piece.Height, "brush-meta"));
+            text.Add(Small(holding ? held.Name : piece.Name, "brush-title"));
+            text.Add(Small(marking ? "格子标记 · 不占层" : piece == null ? "开局时照「补充」的份数放一个" : piece.Id + " · " + Labels.Of(typeof(Layer)).Find(layer => layer.Value == (int)piece.Layer).Name + " · 占 " + piece.Width + "×" + piece.Height, "brush-meta"));
             head.Add(text);
             head.Add(Small(holding ? "右键放下" : "只改这一颗", "brush-hint"));
             card.Add(head);
 
-            var fields = piece == null ? new List<(ComponentValue Component, OpeningField Field)>() : piece.Components.Values.SelectMany(component => component.Type.Openings, (component, field) => (component, field)).Where(one => BoardStage.HasChoice(one.component, one.field)).ToList();
-            foreach (var (component, field) in fields) card.Add(Choices(component, field, now, value =>
+            int settable = piece == null ? 0 : AddSettings(card, piece, now, holding, (field, how) =>
             {
                 if (holding)
                 {
-                    Set(heldSettings, field, value);
+                    how(heldSettings);
                     RenderBrushes();
                 }
                 else if (layers.WhyNot(piece) is string why) Say(piece.Name + "改不了：" + why);
-                else Edit("设" + piece.Name, draft => Set(draft.Pieces.Single(one => one.Piece == piece && one.At == picked.At).Settings, field, value));
-            }));
-            if (fields.Count == 0) card.Add(Small("没有可以单独设的", "brush-empty"));
+                else Edit("设" + piece.Name, draft => draft.Set(draft.Pieces.Single(one => one.Piece == piece && one.At == picked.At), field, how));
+            });
+            if (settable == 0) card.Add(Small(marking ? "画上去，同一格的棋子不动。橡皮能擦掉。" : "没有可以单独设的", "brush-empty"));
             if (piece == null) return;
             var link = new Button(() =>
             {
@@ -206,55 +214,13 @@ namespace Match3.LevelEditor
             card.Add(link);
         }
 
-        /// <param name="value">null 是不单独设。</param>
-        static void Set(List<Opening> settings, OpeningField field, int? value)
-        {
-            settings.RemoveAll(one => one.Field == field);
-            if (value != null) settings.Add(new Opening(field, value.Value));
-        }
-
-        /// <summary>一项一行：先是「不单独设」，后面是能选的。</summary>
-        static VisualElement Choices(ComponentValue component, OpeningField field, List<Opening> settings, Action<int?> choose)
-        {
-            int at = settings.FindIndex(one => one.Field == field);
-            int? now = at < 0 ? (int?)null : (int)settings[at].Value;
-            var line = new VisualElement();
-            line.Add(Small(field.Name, "choice-label"));
-            var row = new VisualElement();
-            row.AddToClassList("choices");
-            line.Add(row);
-            row.Add(Choice(field.Otherwise, now == null, () => choose(null)));
-            object limit = field.LimitOf(component.Boxed);
-            int most = field.Type == typeof(int) && limit != null ? (int)limit : int.MaxValue;
-            if (field.Type == typeof(int) && most > MostButtons)
-            {
-                var number = new IntegerField { value = now ?? (limit == null ? 0 : most), isDelayed = true, tooltip = limit == null ? "不小于 1" : "1 到 " + most };
-                number.RegisterValueChangedCallback(e => choose(Mathf.Clamp(e.newValue, 1, most)));
-                row.Add(number);
-            }
-            else if (field.Type == typeof(int))
-                for (int i = 1; i <= most; i++) { int value = i; row.Add(Choice(i.ToString(), now == i, () => choose(value))); }
-            else
-                foreach (var (name, value) in Labels.Of(field.Type))
-                    if (field.Allows(component.Boxed, value)) row.Add(Choice(name, now == value, () => choose(value)));
-            return line;
-        }
-
-        static Button Choice(string text, bool on, Action click)
-        {
-            var button = new Button(click) { text = text };
-            button.AddToClassList("choice");
-            button.EnableInClassList("on", on);
-            return button;
-        }
-
         // ---- 吸管 ----
 
         /// <summary>按 B：把点选的那一颗连同单独设的一起拿到手上。</summary>
         void TakePicked()
         {
             if (!picker.TryGet(Draft, layers, out var one)) { Say("先空手点一个棋子，再按 B"); return; }
-            var item = one == null ? brushes.Find(brush => brush.Piece == null) : brushes.Find(brush => brush.Piece == one.Piece);
+            var item = one == null ? brushes.Find(brush => brush.IsRandom) : brushes.Find(brush => brush.Piece == one.Piece);
             if (item == null) Say(one.Piece.Name + "不是独立笔刷，不能单独摆");
             else Take(item, one == null ? Enumerable.Empty<Opening>() : one.Settings);
         }
@@ -274,7 +240,7 @@ namespace Match3.LevelEditor
                 eyeButton.Add(Small("吸管", "small-name"));
                 return;
             }
-            var icon = icons.Of(one?.Piece, one?.Settings, 26);
+            var icon = Dressed(one?.Piece, one?.Settings, 26);
             icon.AddToClassList("eye-icon");
             eyeButton.Add(icon);
             var badge = new VisualElement { pickingMode = PickingMode.Ignore };
