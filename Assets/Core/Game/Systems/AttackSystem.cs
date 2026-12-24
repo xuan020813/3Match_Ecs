@@ -28,6 +28,7 @@ namespace Match3.Game
         readonly List<Target> targets = new List<Target>();
         readonly List<Entity> made = new List<Entity>();   // 这次攻击里换上来的
         int[] reached = new int[0];   // 有挡住的时候，还打得到哪几格
+        readonly WaterSystem water = new WaterSystem();
 
         /// <summary>结算到队列清空为止，包括途中新排进来的。给了 <paramref name="count"/> 就只结算这么多次。</summary>
         public void Run(GameState state, int count = int.MaxValue)
@@ -35,15 +36,17 @@ namespace Match3.Game
             while (count-- > 0 && state.Attacks.TryDequeue(out var attack, out var cells))
             {
                 state.Events.Add(GameEvent.Attacked(attack));
-                if (BlastLines.AnyStop(state, attack.Area.Shape)) cells = Reached(state, attack, cells);
+                if (BlastLines.AnyStop(state, attack.Start.Area.Shape)) cells = Reached(state, attack, cells);
                 if (attack.UntilEmpty)
                 {
                     targets.Clear();
                     foreach (int cell in cells) HitUntilEmpty(state, attack, cell);
+                    water.Spread(state, attack);
                     continue;
                 }
                 state.HitEnough.Clear();
                 FindTargets(state, attack, cells);
+                water.Look(state, attack, cells);
                 int newest = Newest(state);
                 for (int i = 0; i < targets.Count; i++)   // 打的时候后面还会添上
                 {
@@ -63,6 +66,7 @@ namespace Match3.Game
                     else Hit(state, attack, entity, target.Cell, target.Kind);
                 }
                 if (!attack.Into.IsNone) SetOffMade(state, attack);
+                water.Spread(state, attack);
             }
         }
 
@@ -100,6 +104,7 @@ namespace Match3.Game
             while (Changes(state, attack, state.Board.Top(cell), cell, newest)) { }
             if (!ReachesGround(state, cell)) return;
             while (Changes(state, attack, state.Board.At(Layer.Ground, cell), cell, newest)) { }
+            water.Look(state, attack, cell, attack.Kind);   // 打完才看：碎了的雪面不再占着地面
         }
 
         /// <summary>
@@ -134,7 +139,7 @@ namespace Match3.Game
         {
             if (reached.Length < cells.Length) reached = new int[state.Board.CellCount];
             cells.CopyTo(reached);
-            return new ReadOnlySpan<int>(reached, 0, BlastLines.Trim(state, attack.Area, attack.Origin, attack.Width, attack.Height, attack.Axis, reached.AsSpan(0, cells.Length)));
+            return new ReadOnlySpan<int>(reached, 0, BlastLines.Trim(state, attack.Origin, attack.Start, reached.AsSpan(0, cells.Length)));
         }
 
         void FindTargets(GameState state, in Attack attack, ReadOnlySpan<int> cells)
@@ -194,13 +199,14 @@ namespace Match3.Game
             if (top.Id > newest || state.HitEnough.Contains(top) || (StruckBefore(targets.Count, top) && state.World.Get<Unit>(top).IsSingleCell)) return;   // 挨过了才走进来的，也不再算
             Find(state, attack, top, gone.Cell, gone.Kind);
             if (!OnlyConverts(state, attack, top) && ReachesGround(state, gone.Cell) && !Found(ground, gone.Cell)) Find(state, attack, ground, gone.Cell, gone.Kind);
+            water.Look(state, attack, gone.Cell, gone.Kind);
         }
 
-        /// <summary>发起的那一格也放上一个，然后全部一起触发：先都扣血，它们引起的攻击排在后面。</summary>
+        /// <summary>发起的那一格也放上一个，然后全部一起触发：先都扣血，它们引起的攻击排在后面。发起的那一格是玩家换来的，另一格只跟着这一个。</summary>
         void SetOffMade(GameState state, in Attack attack)
         {
             if (state.Board.At(Layer.Main, attack.Origin).IsNone) made.Add(Lifecycle.Spawn(state, attack.Into.Index, attack.Origin, attack.Axis));
-            foreach (var entity in made) TriggerSystem.SetOff(state, entity);
+            foreach (var entity in made) TriggerSystem.SetOff(state, entity, state.World.Get<Unit>(entity).Cell == attack.Origin ? attack.Start.Other : -1);
             made.Clear();
         }
 

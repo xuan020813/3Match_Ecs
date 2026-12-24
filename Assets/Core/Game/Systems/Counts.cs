@@ -17,5 +17,13 @@ namespace Match3.Game
             var unit = state.World.Get<Unit>(entity);
             state.Reactions.Counted(state, new Counted(kind, entity, unit.Piece, Traits.Of(state.World, entity).Color, amount, cell < 0 ? unit.Cell : cell, replaced));
         }
+
+        /// <summary>报的是格子上的事，和哪一颗无关。</summary>
+        public static void Report(GameState state, CountKind kind, int cell)
+        {
+            if (!state.Opened) return;
+            state.Reports++;
+            state.Reactions.Counted(state, new Counted(kind, Entity.None, Goal.NoPiece, Colors.None, 1, cell, false));
+        }
     }
 }

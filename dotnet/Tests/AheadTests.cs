@@ -308,5 +308,31 @@ namespace Match3.Tests
             Assert.Contains("打到空", Text(YesNo.Yes));
             Assert.Contains("向前一排", Text(YesNo.Yes));
         }
+
+        // ---- 带水 ----
+
+        /// <summary>照实际打到的铺：打碎石头、雪面以后就到底了；打不坏的那一格碰不到底，不铺也不带，后面的照样走。</summary>
+        [Theory]
+        [InlineData("#.....", "###.#.")]
+        [InlineData("..#...", "..#.#.")]
+        [InlineData("...#..", "...#..")]
+        [InlineData("......", "......")]
+        public void An_anchor_lays_water_wherever_it_got_to_the_ground(string water, string wet)
+            => Assert.Equal(wet, Watered(Wants(1, "fruit", 1), water, ">GhHGS"));
+
+        /// <summary>只打一下的，这一下才打开的格铺不上，和别的爆炸一样。</summary>
+        [Fact]
+        public void A_log_lays_water_like_any_other_blast()
+            => Assert.Equal("###.#.", Watered(Wants(1, "short-nail", 1), "#.....", "MGnnGS", 8, ground: "......"));
+
+        /// <summary>第二行照着画，第一行只有左上角是水果；打一下 <paramref name="hit"/>，看第二行哪些格有水。</summary>
+        string Watered(GroupGoal goal, string water, string row, int hit = 0, string ground = ".s....")
+        {
+            var config = board.Config(new[] { "RSSSSS", row }, ground: new[] { "......", ground }, goals: goal);
+            config.Level.WaterCells = Enumerable.Range(0, 6).Where(x => water[x] == '#').Select(x => 6 + x).ToArray();
+            state = runner.NewGame(config, 1);
+            Hit(hit);
+            return string.Concat(Enumerable.Range(6, 6).Select(cell => state.Board.HasWater(cell) ? '#' : '.'));
+        }
     }
 }

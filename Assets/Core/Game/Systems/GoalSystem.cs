@@ -60,10 +60,18 @@ namespace Match3.Game
             foreach (var progress in state.GoalList)
             {
                 var goal = progress.Goal;
+                if (goal.OfCells) continue;
                 if (progress.Done && !goal.IsAll) continue;   // 清除全部的，它还在就是没有完成
                 if (goal.Kind != CountKind.Exited && goal.Kind != CountKind.Eaten && Worth(state, entity, goal) > 0) return true;
                 if (state.Reactions.YieldOf(state, entity, goal.Piece, goal.Colors) > 0) return true;
             }
+            return false;
+        }
+
+        /// <summary>草地还没有铺满，关卡又要铺满。</summary>
+        public static bool WantsWater(GameState state)
+        {
+            foreach (var progress in state.GoalList) if (progress.Goal.Kind == CountKind.Watered && !progress.Done) return true;
             return false;
         }
 
@@ -78,6 +86,7 @@ namespace Match3.Game
         /// <summary>还剩几个：活着的都算，装在别的里面、还没有露出来的也算，再加上以后会放出来的。只在没有东西在打的时候数。</summary>
         static int CountAll(GameState state, in Goal goal)
         {
+            if (goal.OfCells) return WaterSystem.CountDry(state);
             state.Config.Pieces[goal.Piece].Components.TryGet(out Health health);
             int each = goal.Kind == CountKind.HealthLost ? health.Max : 1, count = 0;
             for (int i = 0; i < state.World.Count; i++)

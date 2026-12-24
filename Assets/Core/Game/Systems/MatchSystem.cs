@@ -37,7 +37,9 @@ namespace Match3.Game
                 if (rule.Product != MatchRule.Nothing) merge.Prepare(state, rule, group, landing, other);
                 group.CopyTo(cells);
                 int count = state.Board.AddNeighbours(cells, group.Count);
-                var attack = new Attack(default, DamageKinds.Match, 1, group[0], colors[cell], splash: count - group.Count);
+                // 玩家换出来的，两格里总有一格在这一组里，另外给的是不在的那一格。
+                var start = new AttackStart(other: group.BinarySearch(landing) < 0 ? landing : other);
+                var attack = new Attack(default, DamageKinds.Match, 1, group[0], colors[cell], splash: count - group.Count, start: start);
                 state.Attacks.Enqueue(attack, new ReadOnlySpan<int>(cells, 0, count));
             }
         }

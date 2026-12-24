@@ -6,12 +6,14 @@ namespace Match3.Game
     /// <summary>等着出发的一次寻路。发起的棋子这时已经不在棋盘上了，要用的都抄在这里。</summary>
     readonly struct SeekShot
     {
-        public SeekShot(Entity source, int piece, Traits traits, int from, in Seek seek) { Source = source; Piece = piece; Traits = traits; From = from; Seek = seek; }
+        public SeekShot(Entity source, int piece, Traits traits, int from, in Seek seek, AttackStart start) { Source = source; Piece = piece; Traits = traits; From = from; Seek = seek; Start = start; }
         public readonly Entity Source;
         public readonly int Piece;
         public readonly Traits Traits;
         public readonly int From;
         public readonly Seek Seek;
+        /// <summary>它自己占了几格、和谁交换的，出发时看有没有水。</summary>
+        public readonly AttackStart Start;
     }
 
     /// <summary>带「寻路」的棋子死亡时排上队，等爆炸和连锁都打完，由 <see cref="BoardRunner"/> 一次一次放出去。</summary>
@@ -21,7 +23,8 @@ namespace Match3.Game
         {
             if (!state.World.TryGet(entity, out Seek seek)) return;
             var unit = state.World.Get<Unit>(entity);
-            var shot = new SeekShot(entity, unit.Piece, Traits.Of(state.World, entity), unit.Cell, seek);
+            var shot = new SeekShot(entity, unit.Piece, Traits.Of(state.World, entity), unit.Cell, seek,
+                new AttackStart(width: unit.Width, height: unit.Height, other: state.OtherCellOf(entity)));
             for (int i = 0; i < seek.Count; i++) state.Seeks.Enqueue(shot, default);
         }
 
@@ -35,7 +38,8 @@ namespace Match3.Game
                 state.Events.Add(GameEvent.Flew(shot.Source, shot.Piece, shot.Traits, shot.From, to));
                 Span<int> cells = stackalloc int[state.Board.CellCount];
                 int count = shot.Seek.Area.Cells(state.Board, to, 1, 1, shot.Traits.Axis, cells);
-                state.Attacks.Enqueue(new Attack(shot.Source, shot.Seek.Kind, shot.Seek.Damage, to, axis: shot.Traits.Axis, area: shot.Seek.Area,
+                var start = new AttackStart(shot.Seek.Area, shot.Traits.Axis, wet: WaterSystem.StartsWet(state, shot.From, shot.Start));
+                state.Attacks.Enqueue(new Attack(shot.Source, shot.Seek.Kind, shot.Seek.Damage, to, start: start,
                     victim: shot.Seek.Destroys == YesNo.Yes ? TargetAt(state, shot.Seek, to) : Entity.None), cells.Slice(0, count));
                 return true;
             }
@@ -55,7 +59,7 @@ namespace Match3.Game
             bool stops = BlastLines.AnyStop(state, seek.Area.Shape);
             for (int cell = 0; cell < state.Board.CellCount; cell++)
             {
-                if (TargetAt(state, seek, cell).IsNone) continue;
+                if (!CanChoose(state, seek, cell)) continue;
                 for (int i = 0; i < score.Length; i++) score[i] = Score(state, shot, seek.Order[i], cell, stops);
                 int order = count == 0 ? 1 : score.SequenceCompareTo(best);
                 if (order < 0) continue;
@@ -65,10 +69,20 @@ namespace Match3.Game
             return count == 0 ? -1 : ends[state.Rng.Range(count)];
         }
 
-        /// <summary>飞到这一格是冲着谁去的，不能选这一格就是 None。</summary>
+        /// <summary>
+        /// 能不能飞到这一格。指定了棋子的只看有没有，别的什么也不问。没有指定的，要最上层的打得动，又不是自己能触发的棋子（特殊棋子留给玩家用）。
+        /// 空格只有一种能选：终点规则里有「关卡目标」，草地还没有铺满，那里又有水。
+        /// </summary>
+        static bool CanChoose(GameState state, in Seek seek, int cell)
+        {
+            if (!seek.Pieces.IsEmpty) return !TargetAt(state, seek, cell).IsNone;
+            return CanHit(state, seek.Kind, cell) || (state.Board.Top(cell).IsNone && WaterAdvances(state, cell) && Asks(seek.Order, SeekRule.Goal));
+        }
+
+        /// <summary>飞到这一格是冲着谁去的：指定的那一颗，盖着的也算；没有指定就是最上层的。都没有就是 None。</summary>
         static Entity TargetAt(GameState state, in Seek seek, int cell)
         {
-            if (seek.Pieces.IsEmpty) return CanHit(state, seek.Kind, cell) ? state.Board.Top(cell) : Entity.None;
+            if (seek.Pieces.IsEmpty) return state.Board.Top(cell);
             for (var layer = Layer.Cover; layer >= Layer.Ground; layer--)
             {
                 var entity = state.Board.At(layer, cell);
@@ -77,25 +91,30 @@ namespace Match3.Game
             return Entity.None;
         }
 
-        /// <summary>最上层的打得动，又不是自己能触发的棋子（特殊棋子留给玩家用）。</summary>
         static bool CanHit(GameState state, DamageKinds kind, int cell)
         {
             var entity = state.Board.Top(cell);
             return !entity.IsNone && !state.World.Has<Trigger>(entity) && AttackSystem.Accepts(state, entity, kind, Colors.None);
         }
 
-        /// <summary>落在这一格，这一项是多少，越大越好。</summary>
+        static bool Asks(SeekOrder order, SeekRule rule)
+        {
+            for (int i = 0; i < SeekOrder.Length; i++) if (order[i] == rule) return true;
+            return false;
+        }
+
+        /// <summary>落在这一格，这一项是多少，越大越好。空格、没有血量的当成只剩 1 点血。</summary>
         /// <param name="stops">场上有挡得住这种伤害范围的，被它挡在后面的格不算。</param>
         static int Score(GameState state, in SeekShot shot, SeekRule rule, int end, bool stops)
         {
             if (rule == SeekRule.None) return 0;
-            if (rule == SeekRule.LowestHealth) return state.World.TryGet(TargetAt(state, shot.Seek, end), out Health health) ? -health.Current : 0;   // 指定的可以没有血量
+            if (rule == SeekRule.LowestHealth) return TargetAt(state, shot.Seek, end) is var target && !target.IsNone && state.World.TryGet(target, out Health health) ? -health.Current : -1;
             Span<int> cells = stackalloc int[state.Board.CellCount];
             int count = shot.Seek.Area.Cells(state.Board, end, 1, 1, shot.Traits.Axis, cells), fits = 0;
-            if (stops) count = BlastLines.Trim(state, shot.Seek.Area, end, 1, 1, shot.Traits.Axis, cells.Slice(0, count));
+            if (stops) count = BlastLines.Trim(state, end, new AttackStart(shot.Seek.Area, shot.Traits.Axis), cells.Slice(0, count));
             for (int i = 0; i < count; i++)
                 if ((CanHit(state, shot.Seek.Kind, cells[i]) && Fits(state, rule, state.Board.Top(cells[i])))
-                    || (rule == SeekRule.Goal && GroundAdvances(state, shot.Seek.Kind, cells[i]))) fits++;
+                    || (rule == SeekRule.Goal && (GroundAdvances(state, shot.Seek.Kind, cells[i]) || WaterAdvances(state, cells[i])))) fits++;
             return fits;
         }
 
@@ -105,6 +124,10 @@ namespace Match3.Game
             var ground = state.Board.At(Layer.Ground, cell);
             return !ground.IsNone && AttackSystem.ReachesGround(state, cell) && AttackSystem.Accepts(state, ground, kind, Colors.None) && GoalSystem.Advances(state, ground);
         }
+
+        /// <summary>草地还没有铺满，这一格有水又打得到底：从这里能把水带到旁边去。</summary>
+        static bool WaterAdvances(GameState state, int cell)
+            => state.Board.WaterCount > 0 && state.Board.HasWater(cell) && AttackSystem.ReachesGround(state, cell) && GoalSystem.WantsWater(state);
 
         static bool Fits(GameState state, SeekRule rule, Entity entity)
         {

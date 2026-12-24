@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Match3.Ecs;
 
 namespace Match3.Game
@@ -42,8 +44,15 @@ namespace Match3.Game
         /// <param name="direction">「向前一排」往哪边。</param>
         public int Cells(Board board, int cell, int width, int height, Axes axis, Span<int> cells, Directions direction = Directions.None)
         {
-            int x = board.X(cell), y = board.Y(cell);
-            if (Shape == AreaShape.Ahead) return CellsAhead(board, x, y, width, height, direction, cells);
+            int x = board.X(cell), y = board.Y(cell), count = 0;
+            if (Shape == AreaShape.Ahead)
+            {
+                // 几条并排一起走，每一条都一样长。
+                var arms = Arms(board, cell, width, height, axis, direction).ToList();
+                for (int i = 0; arms.Count > 0 && i < arms[0].Count; i++)
+                    foreach (var (first, step, _) in arms) if (board.Exists(first + i * step)) cells[count++] = first + i * step;
+                return count;
+            }
             int left = x, right = x + width, top = y, bottom = y + height;
             if (HasSize)
             {
@@ -59,7 +68,6 @@ namespace Match3.Game
             if (all || Shape == AreaShape.Line && axis == Axes.Horizontal) { left = 0; right = board.Width; }
             if (all || Shape == AreaShape.Line && axis == Axes.Vertical) { top = 0; bottom = board.Height; }
 
-            int count = 0;
             for (int row = Math.Max(0, top); row < Math.Min(board.Height, bottom); row++)
                 for (int column = Math.Max(0, left); column < Math.Min(board.Width, right); column++)
                 {
@@ -69,20 +77,40 @@ namespace Match3.Game
             return count;
         }
 
-        /// <summary>一步一步往前走，每一步都是棋子那么宽的一条，走到整条都出了棋盘。</summary>
-        static int CellsAhead(Board board, int x, int y, int width, int height, Directions direction, Span<int> cells)
+        /// <summary>
+        /// 一直打到边的形状，是一格一格往外走的几条：先横着的，从上到下，再竖着的，从左到右，两头各一条，都从中心那一格走起。
+        /// 「向前一排」只有一头，从前面一格走起。别的形状一条也没有，它们一下打一整片。
+        /// </summary>
+        /// <returns>第一格，走一步加多少，一共走几格。不存在的格也数在里面。</returns>
+        internal IEnumerable<(int First, int Step, int Count)> Arms(Board board, int cell, int width, int height, Axes axis, Directions direction = Directions.None)
         {
-            var (dx, dy) = direction.Step();
-            if (dx == 0 && dy == 0) return 0;
-            int count = 0;
-            // 走的那一边的边线：往右、往下是最末一列、一行，往左、往上是第一列、一行。
-            for (int left = dx > 0 ? x + width : x + dx, top = dy > 0 ? y + height : y + dy; board.Inside(left, top); left += dx, top += dy)
-                for (int side = 0; side < (dx != 0 ? height : width); side++)
-                {
-                    int column = left + (dx != 0 ? 0 : side), row = top + (dx != 0 ? side : 0);
-                    if (board.Inside(column, row) && board.Exists(board.Cell(column, row))) cells[count++] = board.Cell(column, row);
-                }
-            return count;
+            int x = board.X(cell), y = board.Y(cell);
+            if (Shape == AreaShape.Ahead)
+            {
+                bool across = direction == Directions.Left || direction == Directions.Right;
+                for (int side = 0; side < (across ? height : width); side++)
+                    switch (direction)
+                    {
+                        case Directions.Up: yield return (cell + side - board.Width, -board.Width, y); break;
+                        case Directions.Down: yield return (cell + side + height * board.Width, board.Width, board.Height - y - height); break;
+                        case Directions.Left: yield return (cell + side * board.Width - 1, -1, x); break;
+                        case Directions.Right: yield return (cell + side * board.Width + width, 1, board.Width - x - width); break;
+                    }
+                yield break;
+            }
+            if (Shape != AreaShape.Line && Shape != AreaShape.LineCross) yield break;
+            bool cross = Shape == AreaShape.LineCross;
+            int wider = cross ? (Size - width) / 2 : 0, taller = cross ? (Size - height) / 2 : 0;
+            for (int row = Math.Max(0, y - taller); (cross || axis == Axes.Horizontal) && row < Math.Min(board.Height, y + height + taller); row++)
+            {
+                yield return (board.Cell(x + width - 1, row), -1, x + width);
+                yield return (board.Cell(x, row), 1, board.Width - x);
+            }
+            for (int column = Math.Max(0, x - wider); (cross || axis == Axes.Vertical) && column < Math.Min(board.Width, x + width + wider); column++)
+            {
+                yield return (board.Cell(column, y + height - 1), -board.Width, y + height);
+                yield return (board.Cell(column, y), board.Width, board.Height - y);
+            }
         }
 
         public override string ToString()

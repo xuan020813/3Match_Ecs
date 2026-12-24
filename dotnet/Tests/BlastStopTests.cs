@@ -166,5 +166,20 @@ namespace Match3.Tests
             Assert.Contains("地面层的棋子铺在最下面，挡不住爆炸", Assert.Single(board.ErrorsOf(GroupBoard.Piece("tile", "地砖", Layer.Ground, GroupBoard.Health(1), Stops(BlastShapes.Line)))));
             Assert.Contains("整排、行列十字", Assert.Single(board.ErrorsOf(GroupBoard.Piece("nothing", "什么都不挡", GroupBoard.Health(1), Stops(0)))));
         }
+
+        /// <summary>挡住了就到不了后面：不往后铺水，后面的水也带不出来。</summary>
+        [Theory]
+        [InlineData("-RaRR", "#....", "##...")]
+        [InlineData("-RxRR", "#....", "##.##")]
+        [InlineData("RRa-R", "#....", "#....")]
+        [InlineData("RRx-R", ".#...", "##...")]
+        public void Water_does_not_get_past_it(string main, string water, string wet)
+        {
+            var config = board.Config(new[] { main });
+            config.Level.WaterCells = Enumerable.Range(0, 5).Where(x => water[x] == '#').ToArray();
+            state = runner.NewGame(config, 1);
+            runner.Step(state, PlayerInput.Click(main.IndexOf('-')));
+            Assert.Equal(wet, string.Concat(Enumerable.Range(0, 5).Select(cell => state.Board.HasWater(cell) ? '#' : '.')));
+        }
     }
 }

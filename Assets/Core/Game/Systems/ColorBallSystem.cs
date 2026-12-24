@@ -20,6 +20,7 @@ namespace Match3.Game
             if (!state.World.TryGet(entity, out ColorBall ball)) return;
             var unit = state.World.Get<Unit>(entity);
             var color = Pick(state, ball);
+            var start = new AttackStart(width: unit.Width, height: unit.Height, other: state.OtherCellOf(entity));
             Span<int> cells = stackalloc int[state.Board.CellCount];
             int hits = 0;
             for (int cell = 0; cell < state.Board.CellCount; cell++)
@@ -27,7 +28,7 @@ namespace Match3.Game
             if (!ball.Into.IsNone)
             {
                 var axis = Traits.Of(state.World, entity).For(state.Config.Pieces[ball.Into.Index]).Axis;
-                state.Attacks.Enqueue(new Attack(entity, DamageKinds.Match, 1, unit.Cell, color, into: ball.Into, axis: axis), cells.Slice(0, hits));
+                state.Attacks.Enqueue(new Attack(entity, DamageKinds.Match, 1, unit.Cell, color, into: ball.Into, axis: axis, start: start), cells.Slice(0, hits));
                 return;
             }
             // 它自己占的格子也算进去，这样周围照样受溅射。
@@ -35,7 +36,7 @@ namespace Match3.Game
                 for (int x = 0; x < unit.Width; x++)
                     if (cells.Slice(0, hits).IndexOf(unit.Cell + state.Board.Cell(x, y)) < 0) cells[hits++] = unit.Cell + state.Board.Cell(x, y);
             int count = state.Board.AddNeighbours(cells, hits);
-            state.Attacks.Enqueue(new Attack(entity, DamageKinds.Match, 1, unit.Cell, color, splash: count - hits), cells.Slice(0, count));
+            state.Attacks.Enqueue(new Attack(entity, DamageKinds.Match, 1, unit.Cell, color, splash: count - hits, start: start), cells.Slice(0, count));
         }
 
         /// <summary>这一次选中的颜色，全部合在一起。</summary>
