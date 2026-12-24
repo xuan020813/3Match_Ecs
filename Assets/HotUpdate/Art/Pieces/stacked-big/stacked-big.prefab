@@ -8,6 +8,66 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: common
+      value: 
+      objectReference: {fileID: 6612482654459636774, guid: 396597564f3a3b446a2d1234c4815740, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: random
+      value: 
+      objectReference: {fileID: 147125877964854969, guid: 213ca27843f953449adf88e07eac093e, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.size
+      value: 6
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].look
+      value: 
+      objectReference: {fileID: 6612482654459636774, guid: 396597564f3a3b446a2d1234c4815740, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[1].look
+      value: 
+      objectReference: {fileID: 3670184820859406894, guid: 294a8a0da0a6eac4f902efb142129da0, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[2].look
+      value: 
+      objectReference: {fileID: 8655930842765218572, guid: 4e9fb5d6a71ef084597d4bdea6478fd3, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[3].look
+      value: 
+      objectReference: {fileID: 3340523417008303691, guid: 4c7a6e31d95a99a49bf46827d381e39c, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[4].look
+      value: 
+      objectReference: {fileID: 3935632937713164735, guid: 8e5842d563ff0e843b8fc9b5d3a705f9, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[5].look
+      value: 
+      objectReference: {fileID: 8157565897659541269, guid: b2636dc26e905c64e8c016961e023222, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].color
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[1].color
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[2].color
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[3].color
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[4].color
+      value: 16
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[5].color
+      value: 32
+      objectReference: {fileID: 0}
     - target: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Name
       value: stacked-big
@@ -79,5 +139,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: Match3.Client::Match3.Client.DeathView
   fx: {fileID: 0}
   fxByColor:
-    items: []
+    items:
+    - {fileID: 230950741683582849, guid: 69a0b5d15aeab604889d253f5a19f6bb, type: 3}
+    - {fileID: 4658766517868016291, guid: 9ca6e09ab759b7e438d24f23051f4cea, type: 3}
+    - {fileID: 6927378392918548009, guid: 51ec3cdcf4a3f3e4e9a527360abfb9c7, type: 3}
+    - {fileID: 4526628267116497910, guid: e8802512db1fb164ea264f60574d1dcc, type: 3}
+    - {fileID: 7121546053805711675, guid: 8f5a31b68c132d54b84de2527356c0ef, type: 3}
+    - {fileID: 3246196852386232776, guid: 347617416ec19324c87fac7b2675f974, type: 3}
   speed: 1

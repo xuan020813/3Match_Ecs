@@ -147,10 +147,6 @@ namespace Match3.Tests.EditMode
         {
             "stone",
             // 样子还没搬过来的，搬一种删一种。
-            "crate", "colored-crate", "cage", "magic-chain", "mushroom-box", "chess", "gem-cutter", "sea-mine", "curtain", "liquid-explosive-box",
-            "weapon-rack", "chestnut", "perfume-box", "explosive-barrel-set", "marble", "target-rack", "target", "color-changing-gem", "candle-box",
-            "leaves", "snow-field", "bridge-arch", "turtle", "bird", "bird-feather", "ice-sculpture", "beehive", "beehive-closed", "stacked-small",
-            "stacked-medium", "stacked-big",
             "acorn", "acorn-box", "acorn-box-closed", "anchor-launcher", "bamboo", "bat-niche", "bonsai", "cauldron", "conveyor", "dryad-chest",
             "duck-egg", "flowerbed", "gummy-maker", "hamster-box", "harvester", "hopping-frog", "ice", "lantern", "magic-key", "mint-cart",
             "monster-book", "monster-book-connection-point", "owl-mailbox", "packaged-gummy-horizontal", "packaged-gummy-vertical", "rabbit-hole",

@@ -8,6 +8,46 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: common
+      value: 
+      objectReference: {fileID: 3695850176751999586, guid: 103193c9e8d418640943cad36b79da7b, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].look
+      value: 
+      objectReference: {fileID: 8329859799463763411, guid: f98714bf5662cd046a5d0eed1c006d5c, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[1].look
+      value: 
+      objectReference: {fileID: 6252849160012219962, guid: ff4c753fad93b2a46b0040426df1d6ab, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[2].look
+      value: 
+      objectReference: {fileID: 6360746607936824637, guid: 02de0436f59a7a646826caba4a575940, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[3].look
+      value: 
+      objectReference: {fileID: 214761872367055415, guid: b2eb11455abdeaf49bf517880cdcfb7a, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].health
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[1].health
+      value: 3
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[2].health
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[3].health
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Name
       value: explosive-barrel-set
@@ -80,7 +120,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b29d8a75b1e4710a49ea79f9b663dbf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.DeathView
-  fx: {fileID: 0}
+  fx: {fileID: 950057891569317924, guid: bef5dbe388f45ab43bf25b65c79967c7, type: 3}
   fxByColor:
     items: []
   speed: 1
@@ -96,11 +136,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1fceb188891ebf142be546cd53411a59, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.SeekView
-  flyer: {fileID: 0}
+  flyer: {fileID: 2496634670604929433, guid: 65404b2adb404d046b267e5e4bef6ff1, type: 3}
   flyerByAxis:
     horizontal: {fileID: 0}
     vertical: {fileID: 0}
-  hit: {fileID: 0}
+  hit: {fileID: 5845024347963558923, guid: 0e26403a4a78be24fa514ff9181a4272, type: 3}
   hitByAxis:
     horizontal: {fileID: 0}
     vertical: {fileID: 0}
