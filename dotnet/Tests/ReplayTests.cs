@@ -60,6 +60,23 @@ namespace Match3.Tests
             Assert.Equal((Verdict.Valid, 5), (result.Verdict, result.DifferentFrom));
         }
 
+        /// <summary>每一关随便玩到完，交给后端都算得一样。示范关把每种棋子都用到了。</summary>
+        [Fact]
+        public void Every_level_can_be_played_and_checked()
+        {
+            foreach (string name in ContentFiles.FromDirectory(Repo.Path("Assets/HotUpdate/Content")).Keys.Where(name => name.StartsWith("levels/")))
+            {
+                string level = name.Substring("levels/".Length);
+                var runner = new BoardRunner();
+                var replay = Replay.Start(Content.Level(level), 7);
+                var state = runner.NewGame(Content.Level(level), 7);
+                var picker = new Rng(7);
+                while (state.Outcome == Outcome.Playing && RandomPlayer.TryStep(runner, state, ref picker, out var input, out var result)) replay.Add(input, result.Checksum);
+                var checkedBack = new ReplayVerifier(Content).Verify(Replay.Parse(replay.ToJson()));
+                Assert.Equal((level, Verdict.Valid, null, state.Checksum()), (level, checkedBack.Verdict, checkedBack.DifferentFrom, checkedBack.Checksum));
+            }
+        }
+
         [Fact]
         public void Another_version_is_refused()
         {
