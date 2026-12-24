@@ -24,7 +24,7 @@ namespace Match3.Game
                 {
                     if (!state.World.IsAlive(entity)) continue;
                     // 颜色和方向不沿用，每一颗都重新随机。
-                    if (!attack.Into.IsNone && kind == attack.Kind && BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece])) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
+                    if (!attack.Into.IsNone && kind == attack.Kind && CanConvert(state, entity)) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
                     else Hit(state, attack, entity, cell, kind);
                 }
                 if (!attack.Into.IsNone) SetOffMade(state, attack);
@@ -56,9 +56,10 @@ namespace Match3.Game
         {
             targets.Clear();
             for (int i = 0; i < cells.Length; i++) Find(state, attack, state.Board.Top(cells[i]), cells[i], KindAt(attack, cells.Length, i));
-            if (!attack.Into.IsNone) return;   // 换成别的棋子不算挨打，碰不到地面
             for (int i = 0; i < cells.Length; i++)
             {
+                // 换成别的棋子不算挨打，碰不到地面；换不了的照常挨打，也就照常碰到。
+                if (!attack.Into.IsNone && (state.Board.Top(cells[i]).IsNone || CanConvert(state, state.Board.Top(cells[i])))) continue;
                 var ground = state.Board.At(Layer.Ground, cells[i]);
                 if (ground.IsNone) continue;
                 var kind = KindAt(attack, cells.Length, i);
@@ -66,6 +67,10 @@ namespace Match3.Game
                 if (kind == DamageKinds.None ? state.Board.Top(cells[i]).IsNone : ReachesGround(state, cells[i])) Find(state, attack, ground, cells[i], kind);
             }
         }
+
+        /// <summary>能不能换成别的棋子：棋子层上占一格的，没有勾「不会被换掉」。</summary>
+        static bool CanConvert(GameState state, Entity entity)
+            => BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece]) && (!state.World.TryGet(entity, out PieceColor color) || color.Irreplaceable == YesNo.No);
 
         static DamageKinds KindAt(in Attack attack, int cells, int i) => i < cells - attack.Splash ? attack.Kind : DamageKinds.Splash;
 
