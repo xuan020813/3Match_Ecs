@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
@@ -8,31 +10,77 @@ namespace Match3.Client
     [DisallowMultipleComponent, Label("死亡")]
     public sealed class DeathView : PieceViewPart
     {
+        /// <summary>另外再放一个。没有写的条件不看。</summary>
+        [Serializable]
+        public struct Row
+        {
+            [SerializeField] Directions direction;
+            [SerializeField] Colors color;
+            [SerializeField] GameObject fx;
+            [Tooltip("离自己的正中多远，单位是格")]
+            [SerializeField] Vector2 offset;
+
+            public GameObject Fx => fx;
+            public Vector3 Offset => offset;
+            public bool Suits(Traits traits) => (direction == Directions.None || direction == traits.Direction) && (color == Colors.None || color == traits.Color);
+        }
+
         [SerializeField, Label("死亡特效"), CanBeEmpty] GameObject fx;
         [SerializeField, Label("按颜色（没配的用上面那个）")] ByColor<GameObject> fxByColor;
         [SerializeField, Label("速度"), Min(0.01f)] float speed = 1f;
+        [Tooltip("有朝向的棋子：特效画的是朝哪边，别的朝向就照着转。不选就不转")]
+        [SerializeField, Label("特效画的朝向"), CanBeEmpty] Directions drawn;
+        [SerializeField, Label("另外再放")] List<Row> more = new List<Row>();
+        [Tooltip("演完以后才算死亡，格子才空出来")]
+        [SerializeField, Label("死前先演多久"), Min(0f)] float before;
+        [SerializeField, Label("死前本体播什么"), CanBeEmpty] AnimationClip clip;
+        [SerializeField, Label("特效一开始演就放")] bool early;
 
-        GameObject shown;
+        Traits traits;
+        Colors wanted;   // 自己没有颜色，要收集的有颜色，就跟着它
+        bool acted;      // 死前那一段演过了
 
-        public override void OnShow(PieceDef piece, Traits traits, int health) => OnRecolored(traits);
+        public override void OnShow(PieceDef piece, Traits newTraits, int health) => (traits, wanted, acted) = (newTraits, Colors.None, false);
+        public override void OnRecolored(Traits newTraits) => traits = newTraits;
+        public override void OnGoal(IReadOnlyList<Collect> collects, IReadOnlyList<int> left, GoalPlace? place) => wanted = collects.Count > 0 ? collects[0].Color : Colors.None;
 
-        public override void OnRecolored(Traits traits)
+        public override float SecondsBeforeDying(FxPool pool) => before;
+
+        public override void OnDying(FxPool pool)
         {
-            shown = fxByColor[traits.Color];
-            if (shown == null) shown = fx;
+            acted = before > 0f;
+            if (clip != null && View.Look != null) View.Look.Perform(clip);
+            if (acted && early) Play(pool);
         }
 
-        public override bool OnDied(FxPool pool)
+        public override bool OnDied(FxPool pool) => acted && early || Play(pool) || acted && clip != null;
+
+        bool Play(FxPool pool)
         {
-            if (shown == null) return false;
-            pool.Play(shown, speed, transform.localPosition);
-            return true;
+            var now = traits.Color == Colors.None ? new Traits(wanted, traits.Axis, traits.Direction) : traits;
+            var shown = fxByColor[now.Color] != null ? fxByColor[now.Color] : fx;
+            if (shown != null)
+            {
+                var instance = pool.Play(shown, speed, transform.localPosition);
+                if (drawn != Directions.None && now.Direction != Directions.None) instance.transform.localRotation = Quaternion.Euler(0f, 0f, AngleOf(now.Direction) - AngleOf(drawn)) * shown.transform.localRotation;
+            }
+            bool played = shown != null;
+            foreach (var row in more)
+            {
+                if (row.Fx == null || !row.Suits(now)) continue;
+                pool.Play(row.Fx, speed, transform.localPosition + row.Offset);
+                played = true;
+            }
+            return played;
         }
+
+        static float AngleOf(Directions direction) => direction == Directions.Up ? 90f : direction == Directions.Left ? 180f : direction == Directions.Down ? 270f : 0f;
 
         public override void PrepareFx(FxPool pool, int each)
         {
             if (fx != null) pool.Prepare(fx, speed, each);
             foreach (var one in fxByColor.All) if (one != null) pool.Prepare(one, speed, each);
+            foreach (var row in more) if (row.Fx != null) pool.Prepare(row.Fx, speed, each);
         }
     }
 }

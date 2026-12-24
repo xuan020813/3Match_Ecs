@@ -118,16 +118,52 @@ namespace Match3.Tests.EditMode
             {
                 rows.arraySize++;
                 var row = rows.GetArrayElementAtIndex(rows.arraySize - 1);
-                foreach (var one in new[] { "color", "axis", "direction", "health", "filled" }) row.FindPropertyRelative(one).intValue = one == field ? value : 0;
+                foreach (var one in new[] { "color", "axis", "direction", "health", "filled", "part" }) row.FindPropertyRelative(one).intValue = one == field ? value : 0;
                 row.FindPropertyRelative("look").objectReferenceValue = Look(field + value);
             }
             if (piece.Components.TryGet(out PieceDirection _)) for (int facing = 1; facing <= 8; facing *= 2) Add("direction", facing);
             if (piece.Components.TryGet(out PieceColor color)) foreach (var label in Labels.Of(typeof(Colors))) if ((label.Value & (int)color.Options) != 0) Add("color", label.Value);
+            if (piece.Components.TryGet(out Chain _) || ChainOrder.Feeds(piece, pieces)) for (int part = 1; part <= 3; part++) Add("part", part);
             if (piece.Components.TryGet(out Hides _)) Add("filled", (int)Filled.Full);
             else if (piece.Components.TryGet(out Health health)) for (int left = -1; left < health.Max; left++) if (left != 0) Add("health", left);
             data.ApplyModifiedPropertiesWithoutUndo();
+            if (piece.Layer != Layer.Main) foreach (var one in view.GetComponent<LookView>().All.Distinct()) AddJoins(one);
+            if (piece.Components.TryGet(out Chain _)) Configure<ChainView>(view, ("seconds", 0.3f));
+            if (piece.Components.TryGet(out Becomes _)) Configure<TurnView>(view, ("seconds", 0.2f));
+            if (piece.Components.TryGet(out Producer _)) Configure<EmitView>(view, ("wait", 0.1f), ("spreadSeconds", piece.Id == "painter" ? 0.25f : 0f));
+            if (piece.Components.TryGet(out Climb _) || piece.Id == "harvester") Configure<MoveView>(view, ("seconds", 0.5f), ("height", 0.3f));
+            if (piece.Id == "shrub" || piece.Id == "chest") Configure<DeathView>(view, ("before", 0.15f));
             return view;
         }
+
+        static T Configure<T>(PieceView view, params (string Field, float Value)[] some) where T : PieceViewPart
+        {
+            if (!view.TryGetComponent(out T part)) part = view.gameObject.AddComponent<T>();
+            var data = new SerializedObject(part);
+            foreach (var (field, value) in some) data.FindProperty(field).floatValue = value;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return part;
+        }
+
+        /// <summary>本体里加上四边和四个内角，哪几个开着就看得出和旁边怎么连着。</summary>
+        static void AddJoins(PieceLook look)
+        {
+            var data = new SerializedObject(look.gameObject.AddComponent<JoinedPicture>());
+            foreach (var field in new[] { "links", "corners" })
+            {
+                var list = data.FindProperty(field);
+                list.arraySize = 4;
+                for (int i = 0; i < 4; i++)
+                {
+                    var one = new GameObject("join " + field[0] + i);
+                    one.transform.SetParent(look.transform, false);
+                    list.GetArrayElementAtIndex(i).objectReferenceValue = one;
+                }
+            }
+            data.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        static string JoinsOf(PieceView view) => string.Join("", view.Look.GetComponentsInChildren<Transform>().Where(one => one.name.StartsWith("join ")).Select(one => one.name.Substring(5)));
 
         /// <summary>关着的，下面的东西都看不见。</summary>
         Transform Wardrobe

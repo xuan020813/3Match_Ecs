@@ -210,6 +210,14 @@ namespace Match3.Client
             if (merges.ContainsKey(e.Entity.Id)) { PlanVanish(e, Mathf.Max(ReadyOf(e), attacked)); return; }
             if (IsEaten(events, i, end)) { PlanVanish(e, Mathf.Max(ReadyOf(e), ReadyOf(events[i + 1].Entity))); return; }
             float at = Mathf.Max(CausedAt(e.Entity), cellReady[e.To]);
+            var turn = IsTurned(events, i) ? LookOf(e.Entity).GetComponent<TurnView>() : null;
+            if (turn != null && turn.Seconds > 0f)
+            {
+                agenda.Add(at, _ => Turning(e.Entity));
+                var center = CenterOf(KindOf(e.Entity), e.To);
+                foreach (var cue in turn.Cues) if (cue.Fx != null) agenda.Add(at + cue.At, _ => Fx.Play(cue.Fx, 1f, center));
+                at += turn.Seconds;
+            }
             if (!IsTurned(events, i))
             {
                 PlanVanish(e, at);
@@ -254,7 +262,7 @@ namespace Match3.Client
             agenda.Add(at, time => Vanish(e, time));
             last = Mathf.Max(last, at);
             bool died = e.Kind == EventKind.Died;
-            float free = at + (died ? LookOf(e.Entity).HoldSeconds : timing.Shrink);
+            float fold = FoldOf(e.Entity), free = at + (fold > 0f ? fold : died ? LookOf(e.Entity).HoldSeconds : timing.Shrink);
             if (merges.TryGetValue(e.Entity.Id, out int target))
             {
                 free = at + (died ? timing.Merge : timing.Swap);
@@ -276,6 +284,7 @@ namespace Match3.Client
         void PlanBatch(IReadOnlyList<GameEvent> events, int first, int end)
         {
             var batch = new List<GameEvent>();
+            var sources = new HashSet<int>();   // 动身时已经演过的
             float start = begin;
             for (int i = first; i < end && events[i].Kind != EventKind.Attacked && events[i].Kind != EventKind.Flew; i++)
             {
@@ -295,12 +304,19 @@ namespace Match3.Client
             {
                 if (e.Kind == EventKind.Died) continue;
                 bool released = e.Kind == EventKind.Released;
-                bool stretches = IsStretch(e);
-                float seconds = !released ? timing.Move : e.From != e.To && !stretches ? timing.Release : IsReveal(e) && IsSeenInside(e.Other) ? 0f : timing.Grow, landing = start + seconds;
-                if (released) agenda.Add(start, time => Emerge(e, time, seconds, stretches));
+                var source = released && !IsReveal(e) ? EmitterOf(e) : null;
+                float leave = start + (source != null ? source.Wait : 0f);
+                var arrival = !released || (e.From != e.To && !IsStretch(e)) ? source != null && source.SpreadSeconds > 0f ? Arrival.Spreads : Arrival.Flies : e.From == e.To ? Arrival.Grows : Arrival.Stretches;
+                float seconds = !released ? MoveSecondsOf(e.Entity) : arrival == Arrival.Spreads ? source.SpreadSeconds : arrival == Arrival.Flies ? timing.Release : IsReveal(e) && IsSeenInside(e.Other) ? 0f : timing.Grow, landing = leave + seconds;
+                if (source != null && source.Fx != null && sources.Add(e.Other.Id))
+                {
+                    var center = CenterOf(KindOf(e.Other), e.From);
+                    agenda.Add(leave, _ => Fx.Play(source.Fx, 1f, center));
+                }
+                if (released) agenda.Add(leave, time => Emerge(e, time, seconds, arrival));
                 else
                 {
-                    if (!IsWrap(e)) agenda.Add(start, time => Move(e, time));
+                    if (!IsWrap(e)) agenda.Add(start, time => Move(e, time, seconds));
                     else
                     {
                         agenda.Add(start, time => LeaveBelt(e, time));
@@ -318,7 +334,7 @@ namespace Match3.Client
                 foreach (int cell in CellsOf(e.Entity, e.To)) landing = Mathf.Max(landing, cellReady[cell]);
                 agenda.Add(landing, time => Vanish(e, time));
                 Occupy(e.Entity, e.To, landing);
-                if (reveals.TryGetValue(e.Entity.Id, out var inner)) agenda.Add(landing, time => Emerge(inner, time, 0f, stretches: false));   // 露出来的同时又被顶替，只看得见它发动的效果
+                if (reveals.TryGetValue(e.Entity.Id, out var inner)) agenda.Add(landing, time => Emerge(inner, time, 0f, Arrival.Grows));   // 露出来的同时又被顶替，只看得见它发动的效果
             }
             last = Mathf.Max(last, settled);
         }
@@ -437,7 +453,12 @@ namespace Match3.Client
             if (stops.Count == 0) return;
             GameObject shown = null;
             agenda.Add(start, _ => shown = played());
-            foreach (int cell in stops) agenda.Add(start + Spread(events[attack].To, cell), _ => { if (shown != null) BlastView.StopAt(shown, PositionOf(cell)); });
+            foreach (int cell in stops)
+                agenda.Add(start + Spread(events[attack].To, cell), _ =>
+                {
+                    var blocked = shown == null ? null : BlastView.StopAt(shown, PositionOf(cell));
+                    if (blocked != null) Fx.Play(blocked, 1f, PositionOf(cell));
+                });
         }
 
         /// <summary>这次攻击的光束停在哪几格：挨了打，又挡得住这种范围的。</summary>
@@ -490,6 +511,10 @@ namespace Match3.Client
             for (int y = 0; y < def.Height; y++)
                 for (int x = 0; x < def.Width; x++) yield return at + state.Board.Cell(x, y);
         }
+
+        /// <summary>放出它的那一颗怎么演；没有配，或者不知道是谁放的，就是 null。</summary>
+        EmitView EmitterOf(in GameEvent released)
+            => !released.Other.IsNone && (pieces.ContainsKey(released.Other.Id) || newcomers.ContainsKey(released.Other.Id)) && LookOf(released.Other).TryGetComponent(out EmitView emit) ? emit : null;
 
         SeekView SeekOf(in GameEvent flight) => prefabs[flight.Piece].TryGetComponent(out SeekView seek) ? seek : null;
 

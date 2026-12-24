@@ -15,7 +15,7 @@ namespace Match3.Game
         public void OnHurt(GameState state, Entity entity, in Attack attack, DamageKinds kind, int cell)
         {
             if (!state.World.TryGet(entity, out Chain chain)) return;
-            var order = Order(state, chain.Kind, Groups.Of(state, entity));
+            var order = ChainOrder.In(state, chain.Kind, Groups.Of(state, entity));
             if (order == null) return;   // 读关卡时查过，只有中途少了一节才会这样，那以后就打不动了
             if (chain.Kind == ChainKind.TailRetracts) { End(state, order.Last(), entity); return; }
 
@@ -54,18 +54,6 @@ namespace Match3.Game
         {
             if (entity == hit) state.World.Get<Health>(entity).Current = 0;
             else Lifecycle.Die(state, entity);
-        }
-
-        /// <summary>从头到尾，连不成一条就是 null。</summary>
-        static List<Entity> Order(GameState state, ChainKind kind, int group)
-        {
-            var members = Groups.In(state, group);
-            var nodes = members.Select(member =>
-            {
-                state.World.TryGet(member, out PieceDirection direction);
-                return new ChainOrder.Node(state.World.Get<Unit>(member).Cell, state.World.Has<Chain>(member), direction.Value);
-            }).ToList();
-            return ChainOrder.Of(kind, nodes, state.Board.Width, out _, out _)?.Select(i => members[i]).ToList();
         }
     }
 }

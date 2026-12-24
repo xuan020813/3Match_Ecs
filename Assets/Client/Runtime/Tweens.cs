@@ -39,11 +39,14 @@ namespace Match3.Client
             => active.Add(new Tween { Target = target, From = target.localPosition, To = to, Start = start, End = end, Falls = true, Lead = 2f * already / (end - start), Done = done });
 
         /// <summary>从看不见变到现在这么大。</summary>
-        public void Grow(Transform target, float start, float duration, Action<Transform> done = null)
-            => active.Add(new Tween { Target = target, From = Vector3.zero, To = target.localScale, Scale = true, Start = start, End = start + duration, Done = done });
+        /// <param name="from">一开始是现在的几倍大。</param>
+        public void Grow(Transform target, float start, float duration, Action<Transform> done = null, float from = 0f)
+            => active.Add(new Tween { Target = target, From = target.localScale * from, To = target.localScale, Scale = true, Start = start, End = start + duration, Done = done });
 
-        public void Shrink(Transform target, float start, float duration, Action<Transform> done = null)
-            => active.Add(new Tween { Target = target, From = target.localScale, To = Vector3.zero, Scale = true, Start = start, End = start + duration, Done = done });
+        public void Shrink(Transform target, float start, float duration, Action<Transform> done = null) => Resize(target, Vector3.zero, start, duration, done);
+
+        public void Resize(Transform target, Vector3 size, float start, float duration, Action<Transform> done = null)
+            => active.Add(new Tween { Target = target, From = target.localScale, To = size, Scale = true, Start = start, End = start + duration, Done = done });
 
         public void Clear() => active.Clear();
 

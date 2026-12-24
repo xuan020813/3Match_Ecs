@@ -16,9 +16,13 @@ namespace Match3.Client
         [Tooltip("收集够了，牌子拉下来以后多久才死亡")]
         [SerializeField, Label("拉下来多久"), Min(0f)] float pullSeconds = 0.4f;
 
-        [Tooltip("放在牌子上")]
+        [Tooltip("放在牌子上；没有牌子的，放在整片正中")]
         [SerializeField, Label("收集到一个的特效"), CanBeEmpty] GameObject collectFx;
 
+        [Tooltip("整片每一颗的本体都播，播完回到平常")]
+        [SerializeField, Label("收集到一个时播"), CanBeEmpty] AnimationClip collectClip;
+
+        Vector3? center;   // 整片的正中，不归自己挂牌子的没有
         readonly List<GoalTag> tags = new List<GoalTag>();
         readonly List<int> left = new List<int>();   // 每一条还差几个；没有要求的是空的
 
@@ -27,6 +31,7 @@ namespace Match3.Client
         public override void OnGoal(IReadOnlyList<Collect> collects, IReadOnlyList<int> newLeft, GoalPlace? place)
         {
             left.Clear();
+            center = place?.Center;
             for (int line = 0; line < collects.Count; line++) left.Add(newLeft[line]);
             int count = sign != null && place != null ? collects.Count : 0;
             for (int line = 0; line < Mathf.Max(count, tags.Count); line++)
@@ -42,8 +47,10 @@ namespace Match3.Client
         {
             if (newLeft >= left[line]) return;   // 同时收集到几个时，画面上不一定照先后到
             left[line] = newLeft;
-            if (line >= tags.Count || !tags[line].gameObject.activeSelf) return;
-            if (collectFx != null) fx.Play(collectFx, 1f, transform.localPosition + tags[line].transform.localPosition);
+            if (collectClip != null && View.Look != null) View.Look.Act(collectClip);
+            bool tagged = line < tags.Count && tags[line].gameObject.activeSelf;
+            if (collectFx != null && center != null) fx.Play(collectFx, 1f, transform.localPosition + (tagged ? tags[line].transform.localPosition : center.Value));
+            if (!tagged) return;
             if (newLeft > 0 || left.TrueForAll(one => one <= 0)) tags[line].Count(newLeft);   // 最后一块留着，等一起收
             else tags[line].gameObject.SetActive(false);
         }

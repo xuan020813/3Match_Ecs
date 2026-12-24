@@ -40,6 +40,8 @@ namespace Match3.Client
 
         public Transform Gem => gem;
         public LookView Look => look;
+        /// <summary>第几次上场。棋子物体会重复使用，靠它认出是不是还是那一颗。</summary>
+        internal int Life { get; private set; }
         /// <summary>死亡以后还占着这一格多少秒。</summary>
         public float HoldSeconds => holdSeconds;
         /// <summary>有东西可看。上场以后才准，不同的颜色、方向、血量用的外观不一样。</summary>
@@ -65,6 +67,7 @@ namespace Match3.Client
                 shown = piece;
                 acting = parts.Where(part => part.Serves(piece)).ToArray();
             }
+            Life++;
             Lower();
             Rest();
             gem.gameObject.SetActive(true);   // 上次死亡之前可能藏起来过
@@ -80,12 +83,36 @@ namespace Match3.Client
         /// <param name="left">还剩几点血。是 0 的，打空了还留着。</param>
         public void PlayHurt(int left, FxPool fx) { foreach (var part in acting) part.OnHurt(left, fx); }
         /// <param name="health">回完以后有几点血。</param>
-        public void PlayHealed(int health) { foreach (var part in acting) part.OnHealed(health); }
+        public void PlayHealed(int health, FxPool fx = null)
+        {
+            foreach (var part in acting) part.OnHealed(health);
+            Change(ChangeKind.Healed, fx);
+        }
+
         /// <param name="traits">换完以后的颜色和方向。</param>
-        public void PlayRecolored(Traits traits) { foreach (var part in acting) part.OnRecolored(traits); }
+        public void PlayRecolored(Traits traits, FxPool fx = null)
+        {
+            foreach (var part in acting) part.OnRecolored(traits);
+            Change(ChangeKind.Recolored, fx);
+        }
 
         /// <param name="full">里面藏着东西。</param>
-        public void PlayFilled(bool full) { foreach (var part in acting) part.OnFilled(full); }
+        /// <param name="kind">是怎么变的；0 是上场时就这样。</param>
+        public void PlayFilled(bool full, ChangeKind kind = 0, FxPool fx = null)
+        {
+            foreach (var part in acting) part.OnFilled(full, opening: kind == 0);
+            if (kind != 0) Change(kind, fx);
+        }
+
+        void Change(ChangeKind kind, FxPool fx) { if (fx != null) foreach (var part in acting) part.OnChanged(kind, fx); }
+
+        internal void PlayJoined(Joined joined) { foreach (var part in acting) part.OnJoined(joined); }
+        internal void PlayShortened(FxPool fx) { foreach (var part in acting) part.OnShortened(fx); }
+        internal void PlayReleased(bool flies, float seconds, FxPool fx) { foreach (var part in acting) part.OnReleased(flies, seconds, fx); }
+        internal void PlayReleaseLanded(FxPool fx) { foreach (var part in acting) part.OnReleaseLanded(fx); }
+        internal void PlayMove(Vector3 direction, FxPool fx) { foreach (var part in acting) part.OnMove(direction, fx); }
+        internal void PlayArrived(FxPool fx) { foreach (var part in acting) part.OnArrived(fx); }
+        internal void PlayTurning(FxPool fx) { foreach (var part in acting) part.OnTurning(fx); }
 
         /// <param name="left">每种颜色还剩几次；null 是没有次数，或者还没定。</param>
         public void PlayColorsLeft(ColorCounts? left) { foreach (var part in acting) part.OnColorsLeft(left); }

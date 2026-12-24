@@ -34,10 +34,19 @@ namespace Match3.Client
         [SerializeField, Label("落地"), CanBeEmpty] AnimationClip land;
         [Tooltip("挨了一下成为这个样子时播，播完回到「平常」。所以它要从上一级的样子演起")]
         [SerializeField, Label("挨打"), CanBeEmpty] AnimationClip hurt;
+        [Tooltip("没有挨打，自己变成这个样子时播：回血、换色、藏了东西。播完回到「平常」")]
+        [SerializeField, Label("变成这样"), CanBeEmpty] AnimationClip turned;
         [Tooltip("本体里别的播放器，挨打时也各播一段")]
         [SerializeField, Label("挨打时一起播")] List<Along> along = new List<Along>();
 
+        [Tooltip("平常隔一阵随便挑一段播，例如眨眼，播完回到「平常」")]
+        [SerializeField, Label("偶尔播一段")] AnimationClip[] idle = new AnimationClip[0];
+        [SerializeField, Label("最快隔几秒"), Min(0.1f)] float idleFrom = 5f;
+        [SerializeField, Label("最慢隔几秒"), Min(0.1f)] float idleTo = 15f;
+
         ColorSlot[] slots;
+        JoinedPicture[] joins;
+        float idleAt;   // 下一次偶尔播一段是什么时候，0 是还没定
 
         internal void Rest()
         {
@@ -54,8 +63,29 @@ namespace Match3.Client
             foreach (var one in along) one.Play();
         }
 
+        /// <returns>配了这一段。</returns>
+        internal bool Turned()
+        {
+            if (player == null || turned == null) return false;
+            Highlight(false);
+            player.Play(turned, then: rest);
+            return true;
+        }
+
         /// <summary>播这一段，直到下一次上场。空着就不动。</summary>
         internal void Perform(AnimationClip clip) { if (player != null && clip != null) player.Play(clip); }
+        /// <summary>播这一段，播完回到平常。</summary>
+        internal void Act(AnimationClip clip) { if (player != null && clip != null) player.Play(clip, then: rest); }
+
+        void Update()
+        {
+            if (idle.Length == 0 || player == null) return;
+            if (player.Clip != rest) idleAt = 0f;   // 正在演别的
+            else if (idleAt == 0f) idleAt = Time.time + UnityEngine.Random.Range(idleFrom, idleTo);
+            else if (Time.time >= idleAt) Act(idle[UnityEngine.Random.Range(0, idle.Length)]);
+        }
+
+        internal void Join(in Joined joined) { foreach (var one in joins ??= GetComponentsInChildren<JoinedPicture>(true)) one.Show(joined); }
 
         /// <summary>本体里自己有颜色的那几格。</summary>
         /// <param name="colors">每一格是什么颜色，空了的、排不到的都没有颜色。null 是不知道，照预制体上的画。</param>

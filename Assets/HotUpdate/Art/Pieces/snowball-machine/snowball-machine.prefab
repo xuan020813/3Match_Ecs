@@ -86,6 +86,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       insertIndex: -1
       addedObject: {fileID: -6853051662150879413}
+    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2602005174009047885}
+    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2175404703896061629}
   m_SourcePrefab: {fileID: 100100000, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
 --- !u!1 &3284194333038274607 stripped
 GameObject:
@@ -108,6 +114,11 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more: []
+  before: 0
+  clip: {fileID: 0}
+  early: 0
 --- !u!114 &-6853051662150879413
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -124,7 +135,41 @@ MonoBehaviour:
   - left: 2
     fx: {fileID: 2749344782585430978, guid: 2951680e2a8d02747beb82be69fc75c0, type: 3}
     offset: {x: 0, y: 0}
+    color: 0
+    follows: 0
   - left: -1
     fx: {fileID: 3388802706170406583, guid: 037a00aa98c1ce5459f5cd4094084b0e, type: 3}
     offset: {x: 0, y: 0}
+    color: 0
+    follows: 0
   speed: 1
+--- !u!114 &2602005174009047885
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3284194333038274607}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 53925f9b7bc984b4493c577b620f6eea, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.EmitView
+  wait: 0
+  fx: {fileID: 0}
+  spreadSeconds: 0
+--- !u!114 &2175404703896061629
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3284194333038274607}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0fc919216fdd5dc44a7c2c9077d6bf7e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.TurnView
+  seconds: 0
+  clip: {fileID: 0}
+  cues: []

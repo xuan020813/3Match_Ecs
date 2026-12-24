@@ -13,6 +13,8 @@ namespace Match3.Client
     public sealed class BlastView : MonoBehaviour
     {
         [SerializeField] GameObject[] up = new GameObject[0], down = new GameObject[0], left = new GameObject[0], right = new GameObject[0];
+        [Tooltip("撞上挡得住的那一格，在那里放")]
+        [SerializeField] GameObject blocked;
 
         static readonly List<BlastView> found = new List<BlastView>();
 
@@ -34,11 +36,14 @@ namespace Match3.Client
 
         /// <summary>射到了 <paramref name="at"/>，经过那里的光束停在那里。</summary>
         /// <param name="at">以棋盘为准，和特效自己的位置一样算。</param>
-        internal static void StopAt(GameObject fx, Vector3 at)
+        /// <returns>那一格该放什么特效，没有就是 null。</returns>
+        internal static GameObject StopAt(GameObject fx, Vector3 at)
         {
+            GameObject shown = null;
             fx.GetComponentsInChildren(true, found);
             foreach (var beam in found)
             {
+                if (beam.blocked != null) shown = beam.blocked;
                 var way = at - fx.transform.parent.InverseTransformPoint(beam.transform.position);
                 bool level = Mathf.Abs(way.y) < 0.5f, plumb = Mathf.Abs(way.x) < 0.5f;
                 foreach (var side in Sides)
@@ -47,6 +52,7 @@ namespace Match3.Client
                     if (level && plumb || (x != 0 ? level && way.x * x > 0f : plumb && way.y * -y > 0f)) beam.Stop(side);
                 }
             }
+            return shown;
         }
 
         static readonly Directions[] Sides = { Directions.Up, Directions.Down, Directions.Left, Directions.Right };

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
 
@@ -49,6 +50,21 @@ namespace Match3.Client
             foreach (var one in new[] { common, horizontal, vertical }) if (one != null) all.Add(one);
             return all;
         }
+    }
+
+    /// <summary>上下左右各一份。没有配的是空的。</summary>
+    [Serializable]
+    public struct BySide<T> where T : UnityEngine.Object
+    {
+        [SerializeField, Label("上")] T up;
+        [SerializeField, Label("下")] T down;
+        [SerializeField, Label("左")] T left;
+        [SerializeField, Label("右")] T right;
+
+        /// <param name="direction">y 向上。</param>
+        public T this[Vector3 direction] => Mathf.Abs(direction.x) > Mathf.Abs(direction.y) ? (direction.x > 0f ? right : left) : (direction.y > 0f ? up : down);
+
+        public IEnumerable<T> All => new[] { up, down, left, right };
     }
 
     /// <summary>一个动画和它的播放速度。片段都是 1 秒长，速度 4 就是 0.25 秒播完。</summary>

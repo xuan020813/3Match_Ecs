@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Match3.Ecs;
 
 namespace Match3.Game
 {
@@ -23,6 +24,18 @@ namespace Match3.Game
         /// <summary>这种棋子会不会被吃掉：有「编号」，自己不是链条，又有哪种链条会往前吃。</summary>
         public static bool Feeds(PieceDef piece, IEnumerable<PieceDef> pieces)
             => piece.Components.TryGet(out PieceGroup _) && !piece.Components.TryGet(out Chain _) && pieces.Any(other => other.Components.TryGet(out Chain chain) && chain.Kind != ChainKind.TailRetracts);
+
+        /// <summary>对局里这一组从头到尾是哪几颗，连不成一条就是 null。</summary>
+        public static List<Entity> In(GameState state, ChainKind kind, int group)
+        {
+            var members = Groups.In(state, group);
+            var nodes = members.Select(member =>
+            {
+                state.World.TryGet(member, out PieceDirection direction);
+                return new Node(state.World.Get<Unit>(member).Cell, state.World.Has<Chain>(member), direction.Value);
+            }).ToList();
+            return Of(kind, nodes, state.Board.Width, out _, out _)?.Select(i => members[i]).ToList();
+        }
 
         /// <param name="nodes">同一组的全部，先后随意。</param>
         /// <param name="width">棋盘有几格宽。</param>

@@ -76,7 +76,26 @@ namespace Match3.Client
         /// <param name="traits">换完以后的颜色和方向。</param>
         public virtual void OnRecolored(Traits traits) { }
         /// <summary>里面藏着东西，或者空了。上场时紧跟在 <see cref="OnShow"/> 后面也说一次，没有说就是空的。</summary>
-        public virtual void OnFilled(bool full) { }
+        /// <param name="opening">是上场时说的那一次。</param>
+        public virtual void OnFilled(bool full, bool opening) { }
+        /// <summary>回血、换色、藏东西这些，紧跟在说它们各自变成什么样的那一条后面。</summary>
+        public virtual void OnChanged(ChangeKind kind, FxPool fx) { }
+        /// <summary>和旁边的怎么连着。上场以后说一次，旁边的有变动再说。只有外观要看旁边的，和链条里的才说。</summary>
+        public virtual void OnJoined(Joined joined) { }
+        /// <summary>自己是链条的头，最末一节开始往回缩。</summary>
+        public virtual void OnShortened(FxPool fx) { }
+        /// <summary>被别的放出来，已经上场，开始飞过去。</summary>
+        /// <param name="flies">是飞过去的，不是在原地变大，也不是从旁边长过来。</param>
+        public virtual void OnReleased(bool flies, float seconds, FxPool fx) { }
+        /// <summary>飞到了。在 <see cref="OnLand"/> 之后。</summary>
+        public virtual void OnReleaseLanded(FxPool fx) { }
+        /// <summary>搬到别的格，不是玩家换的，也不是下落。</summary>
+        /// <param name="direction">往哪边，y 向上。</param>
+        public virtual void OnMove(Vector3 direction, FxPool fx) { }
+        /// <summary>搬到了。</summary>
+        public virtual void OnArrived(FxPool fx) { }
+        /// <summary>要变成别的棋子了，开始演之前的那一段。</summary>
+        public virtual void OnTurning(FxPool fx) { }
         /// <summary>每种颜色还剩几次。在 <see cref="OnShow"/> 之后说一次，没有说就是不知道。</summary>
         /// <param name="left">null 是没有次数，或者还没定。</param>
         public virtual void OnColorsLeft(ColorCounts? left) { }

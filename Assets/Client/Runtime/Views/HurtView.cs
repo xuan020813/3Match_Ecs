@@ -18,19 +18,31 @@ namespace Match3.Client
             [SerializeField] GameObject fx;
             [Tooltip("离自己的正中多远，单位是格")]
             [SerializeField] Vector2 offset;
+            [Tooltip("只有这种颜色时才放；不选就不看颜色")]
+            [SerializeField] Colors color;
+            [Tooltip("棋子掉下去、搬走时跟着它")]
+            [SerializeField] bool follows;
 
             public GameObject Fx => fx;
             public Vector3 Offset => offset;
-            public bool Suits(int now) => left == 0 || Mathf.Max(0, left) == now;
+            public bool Follows => follows;
+            public bool Suits(int now, Colors own) => (left == 0 || Mathf.Max(0, left) == now) && (color == Colors.None || color == own);
         }
 
         [SerializeField, Label("打完剩几点血，放什么（0 是每一下，−1 是打空了）")] List<Row> rows = new List<Row>();
         [SerializeField, Label("速度"), Min(0.01f)] float speed = 1f;
 
+        Colors color;
+
+        public override void OnShow(PieceDef piece, Traits traits, int health) => color = traits.Color;
+        public override void OnRecolored(Traits traits) => color = traits.Color;
+
         public override void OnHurt(int left, FxPool fx)
         {
             foreach (var row in rows)
-                if (row.Fx != null && row.Suits(left)) fx.Play(row.Fx, speed, transform.localPosition + row.Offset);
+                if (row.Fx == null || !row.Suits(left, color)) continue;
+                else if (row.Follows) fx.PlayWith(View, row.Fx, speed, row.Offset);
+                else fx.Play(row.Fx, speed, transform.localPosition + row.Offset);
         }
 
         public override void PrepareFx(FxPool pool, int each) { foreach (var row in rows) if (row.Fx != null) pool.Prepare(row.Fx, speed, 1); }

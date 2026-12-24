@@ -102,6 +102,12 @@ namespace Match3.Authoring.Editor
     [CustomEditor(typeof(SpriteNumber))]
     public sealed class SpriteNumberEditor : PieceViewPartEditor { }
 
+    [CustomEditor(typeof(JoinedPicture))]
+    public sealed class JoinedPictureEditor : PieceViewPartEditor { }
+
+    [CustomEditor(typeof(FxShake))]
+    public sealed class FxShakeEditor : PieceViewPartEditor { }
+
     /// <summary>名字下面，每种颜色一格，一行两格。</summary>
     [CustomPropertyDrawer(typeof(ByColor<>))]
     sealed class ByColorDrawer : PropertyDrawer
@@ -164,19 +170,82 @@ namespace Match3.Authoring.Editor
         }
     }
 
-    /// <summary>一行：剩几点血，特效，偏多少。</summary>
+    /// <summary>两行：剩几点血，特效，偏多少；哪种颜色，跟不跟着走。</summary>
     [CustomPropertyDrawer(typeof(HurtView.Row))]
     sealed class HurtRowDrawer : PropertyDrawer
     {
+        public override float GetPropertyHeight(SerializedProperty property, GUIContent label) => Rows.HeightOf(2);
+
         public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
         {
-            const float Left = 52f, Offset = 108f, Gap = 6f;
-            var offset = property.FindPropertyRelative("offset");
-            Rows.Field(new Rect(position.x, position.y, Left, position.height), "剩", 18f, property.FindPropertyRelative("left"));
-            Slot.Field(new Rect(position.x + Left + Gap, position.y, position.width - Left - Offset - Gap * 2f, position.height), GUIContent.none, property.FindPropertyRelative("fx"));
-            var place = new Rect(position.xMax - Offset, position.y, Offset, position.height);
-            Rows.Field(Rows.Part(place, 0, 2), "右", 18f, offset.FindPropertyRelative("x"));
-            Rows.Field(Rows.Part(place, 1, 2), "上", 18f, offset.FindPropertyRelative("y"));
+            const float Left = 52f, Gap = 6f;
+            var rows = new Rows(position);
+            var first = rows.Next();
+            Rows.Field(new Rect(first.x, first.y, Left, first.height), "剩", 18f, property.FindPropertyRelative("left"));
+            Rows.Placed(new Rect(first.x + Left + Gap, first.y, first.width - Left - Gap, first.height), property);
+            var second = rows.Next();
+            second.xMin += Left + Gap;
+            Rows.Field(Rows.Part(second, 0, 2), "只在颜色", 52f, property.FindPropertyRelative("color"));
+            Rows.Field(Rows.Part(second, 1, 2), "跟着棋子走", 66f, property.FindPropertyRelative("follows"));
+        }
+    }
+
+    /// <summary>两行：特效，偏多少；哪个朝向，哪种颜色。</summary>
+    [CustomPropertyDrawer(typeof(DeathView.Row))]
+    sealed class DeathRowDrawer : PropertyDrawer
+    {
+        public override float GetPropertyHeight(SerializedProperty property, GUIContent label) => Rows.HeightOf(2);
+
+        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            var rows = new Rows(position);
+            Rows.Placed(rows.Next(), property);
+            var second = rows.Next();
+            Rows.Field(Rows.Part(second, 0, 2), "只在朝向", 52f, property.FindPropertyRelative("direction"));
+            Rows.Field(Rows.Part(second, 1, 2), "只在颜色", 52f, property.FindPropertyRelative("color"));
+        }
+    }
+
+    /// <summary>一行：什么时候，特效。</summary>
+    [CustomPropertyDrawer(typeof(ChangeView.Row))]
+    sealed class ChangeRowDrawer : PropertyDrawer
+    {
+        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            EditorGUI.PropertyField(Rows.Part(position, 0, 2), property.FindPropertyRelative("when"), GUIContent.none);
+            Slot.Field(Rows.Part(position, 1, 2), GUIContent.none, property.FindPropertyRelative("fx"));
+        }
+    }
+
+    /// <summary>一行：特效，第几秒。</summary>
+    [CustomPropertyDrawer(typeof(TurnView.Cue))]
+    sealed class TurnCueDrawer : PropertyDrawer
+    {
+        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            const float At = 84f;
+            Slot.Field(new Rect(position.x, position.y, position.width - At - 6f, position.height), GUIContent.none, property.FindPropertyRelative("fx"));
+            Rows.Field(new Rect(position.xMax - At, position.y, At, position.height), "第几秒", 42f, property.FindPropertyRelative("at"));
+        }
+    }
+
+    /// <summary>名字下面，上下、左右各一行。</summary>
+    [CustomPropertyDrawer(typeof(BySide<>))]
+    sealed class BySideDrawer : PropertyDrawer
+    {
+        public override float GetPropertyHeight(SerializedProperty property, GUIContent label) => Rows.HeightOf(3);
+
+        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            const float Letter = 18f;
+            var rows = new Rows(position);
+            EditorGUI.LabelField(rows.Next(), label);
+            var row = rows.Next();
+            Rows.Field(Rows.Part(row, 0, 2), "上", Letter, property.FindPropertyRelative("up"), optional: true);
+            Rows.Field(Rows.Part(row, 1, 2), "下", Letter, property.FindPropertyRelative("down"), optional: true);
+            row = rows.Next();
+            Rows.Field(Rows.Part(row, 0, 2), "左", Letter, property.FindPropertyRelative("left"), optional: true);
+            Rows.Field(Rows.Part(row, 1, 2), "右", Letter, property.FindPropertyRelative("right"), optional: true);
         }
     }
 
@@ -237,6 +306,17 @@ namespace Match3.Authoring.Editor
             const float Space = 8f;
             float width = (row.width - Space * (count - 1)) / count;
             return new Rect(row.x + index * (width + Space), row.y, width, row.height);
+        }
+
+        /// <summary>特效，和离正中多远。</summary>
+        public static void Placed(Rect rect, SerializedProperty property)
+        {
+            const float Offset = 108f;
+            var offset = property.FindPropertyRelative("offset");
+            Slot.Field(new Rect(rect.x, rect.y, rect.width - Offset - 6f, rect.height), GUIContent.none, property.FindPropertyRelative("fx"));
+            var place = new Rect(rect.xMax - Offset, rect.y, Offset, rect.height);
+            Field(Part(place, 0, 2), "右", 18f, offset.FindPropertyRelative("x"));
+            Field(Part(place, 1, 2), "上", 18f, offset.FindPropertyRelative("y"));
         }
 
         public static void Field(Rect rect, string label, float labelWidth, SerializedProperty property, bool optional = false)
