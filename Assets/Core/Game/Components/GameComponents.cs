@@ -28,6 +28,7 @@ namespace Match3.Game
             .Add<Regen>()
             .Add<ColorHit>()
             .Add<Container>()
-            .Add<Producer>();
+            .Add<Producer>()
+            .Add<Becomes>();
     }
 }

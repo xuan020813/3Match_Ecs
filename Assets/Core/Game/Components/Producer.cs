@@ -38,5 +38,7 @@ namespace Match3.Game
         [NonSerialized, Opening("一共能放几个", "不限")] public int Left;
         /// <summary>有没有写「一共能放几个」。没有写的，<see cref="Left"/> 一直是 0。</summary>
         [NonSerialized] public YesNo Limited;
+        /// <summary>不用再放了：总数放完了；没有总数的，是刚放完时场上的已经够完成目标。给 <see cref="Becomes"/> 看。</summary>
+        [NonSerialized] public YesNo Spent;
     }
 }

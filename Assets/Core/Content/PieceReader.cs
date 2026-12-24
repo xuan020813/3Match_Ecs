@@ -54,7 +54,7 @@ namespace Match3.Content
         }
 
         /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
-        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer, CheckProducer };
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer, CheckProducer, CheckBecomes };
 
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
@@ -122,6 +122,16 @@ namespace Match3.Content
                 }
             }
             return false;
+        }
+
+        static void CheckBecomes(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            if (!piece.Components.TryGet(out Becomes becomes)) return;
+            foreach (var into in new[] { becomes.EachTurn.Into, becomes.GoalDone.Into, becomes.Spent.Into }.Where(into => !into.IsNone).Select(into => pieces[into.Index]).Distinct())
+            {
+                if (into.Id == piece.Id) error("「变成」不能选它自己，要一直不变就选「不变」");
+                else if (into.Layer != piece.Layer || into.Width != piece.Width || into.Height != piece.Height) error("「变成」选的要和它在同一层、占一样大，" + into.Name + "不行");
+            }
         }
 
         static void Check(Reader file, PieceDef piece)
@@ -204,6 +214,11 @@ namespace Match3.Content
                 if (producer.SameColor == YesNo.Yes && !piece.Components.Has(GameComponents.All.Get<PieceColor>())) file.Error("「产出」勾了「和自己同色」，就需要「颜色」");
                 if (producer.Where != ProduceWhere.Around) producer.Area = default;   // 用不到
                 if (!producer.Area.CanCenterOn(piece.Width, piece.Height)) file.Error("「产出」的范围 " + producer.Area + " 没法以占 " + piece.Width + "x" + piece.Height + " 的棋子为中心，两边差一格");
+            }
+            if (piece.Components.TryGet(out Becomes becomes))
+            {
+                if (becomes.EachTurn.IsStay && becomes.GoalDone.IsStay && becomes.Spent.IsStay) file.Error("「变成」的「每回合结束时」「目标完成后」「不用再放时」至少要选一个，不然它没有用");
+                if (!becomes.Spent.IsStay && (producer.When != ProduceWhen.Emptied)) file.Error("「变成」选了「不用再放时」，就需要「产出」，而且要选「打空时」");
             }
             foreach (var (component, area) in new[] { ("爆炸", explosion.Area), ("寻路", seek.Area), ("产出", producer.Area) })
                 if (area.NeedsAxis && !piece.Components.Has(GameComponents.All.Get<PieceAxis>())) file.Error("「" + component + "」的范围选了「" + area + "」，就需要「方向-横竖」");

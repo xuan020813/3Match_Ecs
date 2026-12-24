@@ -18,7 +18,7 @@ namespace Match3.Game
         Damaged,
         /// <summary>To 格的 Entity 死亡，随即从棋盘上拿走。Value 平常是 0；被放出来的棋子顶替时是那一批的批号，后面有同一批的 <see cref="Released"/> 落在它占的格上。</summary>
         Died,
-        /// <summary>To 格的 Entity 离场，但不是死亡。紧接着就是同一格的 <see cref="Spawned"/>，又没有 <see cref="Merged"/> 的，是原地变成了那一种；紧接着是别的 <see cref="Moved"/> 到这一格的，是被它吃掉了。</summary>
+        /// <summary>To 格的 Entity 离场，但不是死亡。紧接着就是同一格的 <see cref="Spawned"/>，又没有 <see cref="Merged"/> 的，是原地变成了那一种；紧接着是别的 <see cref="Moved"/> 到这一格的，是被它吃掉了；都不是的，就是自己走了，后面从顶上补到这一格的 <see cref="Spawned"/>（From 是负数）和它无关。</summary>
         Left,
         /// <summary>From 格的 Entity 合成到了 To 格，它自己已经死亡或马上离场。同一批都记完以后，To 格出现新棋子。</summary>
         Merged,

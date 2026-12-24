@@ -27,6 +27,7 @@ namespace Match3.Game
             new ColorHitSystem(),
             new ContainerSystem(),
             new ProducerSystem(),
+            new BecomesSystem(),
         };
     }
 }

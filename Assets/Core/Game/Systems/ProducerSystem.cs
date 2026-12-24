@@ -43,19 +43,52 @@ namespace Match3.Game
 
         static void Produce(GameState state, in Production production)
         {
+            var (source, producer) = (production.Source, production.Producer);
+            if (producer.When != ProduceWhen.Emptied) { PlaceAll(state, production); return; }
+            if (!state.World.IsAlive(source)) return;   // 等着的时候被带走了
+            bool limited = producer.Limited == YesNo.Yes;
+            if (limited || !IsEnough(state, producer, onBoard: false)) PlaceAll(state, production);
+            BoardActions.Heal(state, source, int.MaxValue);
+            if (limited ? state.World.Get<Producer>(source).Left == 0 : IsEnough(state, producer, onBoard: true))
+                foreach (var one in Sharing(state, source)) state.World.Get<Producer>(one).Spent = YesNo.Yes;
+        }
+
+        static void PlaceAll(GameState state, in Production production)
+        {
             var producer = production.Producer;
-            bool stays = producer.When == ProduceWhen.Emptied;
-            if (stays && !state.World.IsAlive(production.Source)) return;   // 等着的时候被带走了
             int batch = BoardActions.NewBatch(state), newest = state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
-            foreach (int piece in producer.Pieces.ToList())
+            foreach (int piece in Kinds(state.Config, producer))
             {
                 int most = producer.Count == 0 ? int.MaxValue : producer.Count;
-                if (producer.Limited == YesNo.Yes) most = Math.Min(most, state.World.Get<Producer>(production.Source).Left);
-                int made = Place(state, production, state.Config.Replaced(piece), most, batch, newest);
-                if (producer.Limited == YesNo.Yes) foreach (var one in Sharing(state, production.Source)) state.World.Get<Producer>(one).Left -= made;
+                if (producer.Limited == YesNo.No) { Place(state, production, piece, most, batch, newest); continue; }
+                int made = Place(state, production, piece, Math.Min(most, state.World.Get<Producer>(production.Source).Left), batch, newest);
+                foreach (var one in Sharing(state, production.Source)) state.World.Get<Producer>(one).Left -= made;
             }
-            if (stays) BoardActions.Heal(state, production.Source, int.MaxValue);
         }
+
+        /// <summary>放出来的够不够完成目标了。没有写要消除它们的目标，就一直不够。</summary>
+        /// <param name="onBoard">场上已经有的算不算；不算就是要已经完成。</param>
+        static bool IsEnough(GameState state, in Producer producer, bool onBoard)
+        {
+            var kinds = Kinds(state.Config, producer);
+            bool any = false;
+            foreach (var progress in state.GoalList)
+            {
+                var goal = progress.Goal;
+                if (goal.Kind != CountKind.Cleared || !kinds.Contains(goal.Piece)) continue;
+                int left = progress.Left;
+                for (int i = 0; onBoard && i < state.World.Count; i++)
+                {
+                    var unit = state.World.Get<Unit>(state.World.At(i));
+                    if (unit.OnBoard && goal.Covers(unit.Piece, Traits.Of(state.World, state.World.At(i)).Color)) left--;
+                }
+                if (left > 0) return false;
+                any = true;
+            }
+            return any;
+        }
+
+        static List<int> Kinds(GameConfig config, in Producer producer) => producer.Pieces.ToList().Select(config.Replaced).ToList();
 
         /// <summary>放一种，格子比要放的多才抽。返回放了几个。</summary>
         /// <param name="newest">开始放以前最新的实体编号。</param>
@@ -117,12 +150,13 @@ namespace Match3.Game
             return fills ? !IsForever(state, state.Board.At(Layer.Main, cell)) : top.IsNone || ActionSystem.CanSwap(state, top);
         }
 
-        /// <summary>永远待在那里：打不掉，自己走不开，也没有和谁一组，等着被带走、被吃掉。</summary>
+        /// <summary>永远待在那里：打不掉，自己走不开，没有和谁一组等着被带走、被吃掉，目标完成后也不离场。</summary>
         static bool IsForever(GameState state, Entity entity)
         {
             if (entity.IsNone) return false;
             if (state.World.TryGet(entity, out Producer producer) && producer.When == ProduceWhen.Emptied) return true;
             if (state.World.TryGet(entity, out Health health) && health.KeepsHealth == YesNo.No) return false;
+            if (state.World.TryGet(entity, out Becomes becomes) && becomes.GoalDone.IsLeave) return false;
             return !state.World.Has<Swappable>(entity) && !state.World.Has<Fallable>(entity) && Groups.Of(state, entity) == 0;
         }
 
@@ -162,7 +196,7 @@ namespace Match3.Game
         static int OneOfEach(GameConfig config, in Producer producer, Colors own, int piece, Colors colors)
         {
             int count = 0;
-            foreach (int kind in producer.Pieces.ToList().Select(config.Replaced))
+            foreach (int kind in Kinds(config, producer))
             {
                 var components = config.Pieces[kind].Components;
                 components.TryGet(out PieceColor color);

@@ -65,13 +65,13 @@ namespace Match3.Tests
 
         /// <summary>
         /// 冰雕：4×4 里地面空着的都铺，不管上面是什么；已有不满血的补满，满的不变。上面是永远打不掉的就不铺：没有血量的、不扣血的、打空会回满的；
-        /// 自己走得开的、和别的一组等着被带走的除外。
+        /// 自己走得开的、和别的一组等着被带走的、目标完成后会离场的除外。
         /// </summary>
         [Fact]
         public void An_ice_sculpture_covers_the_ground_around_it()
         {
-            var board = new GroupBoard().Add('I', Sculpture, 0, Starts(1)).Add('h', Hive).Add('M', SnowMachine).Add('T', Turtle).Add('W', Wheat, 1).Add('a', TestBoard.Pieces[TestBoard.IndexOf("snow")], 0, Starts(1));
-            var sandbox = Open(board.Config(new[] { "xShMS", "TI..S", "W..xS", "x*xgS", "xxxxS" }, new[] { ".....", ".....", "...b.", ".....", "....." }, new[] { "a....", ".....", ".....", "..s..", "....." }));
+            var board = new GroupBoard().Add('I', Sculpture, 0, Starts(1)).Add('h', Hive).Add('M', SnowMachine).Add('T', Turtle).Add('W', Wheat, 1).Add('L', GroupBoard.Piece("mailbox", "猫头鹰信箱", GroupBoard.Hard, C(new Becomes { GoalDone = Fate.Leaves }))).Add('a', TestBoard.Pieces[TestBoard.IndexOf("snow")], 0, Starts(1));
+            var sandbox = Open(board.Config(new[] { "xShMS", "TI..S", "W..xS", "L*xgS", "xxxxS" }, new[] { ".....", ".....", "...b.", ".....", "....." }, new[] { "a....", ".....", ".....", "..s..", "....." }));
             Hit(sandbox, 6);
             Assert.Equal(new[] { 2, 0, 0, 0, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 0, 2, 2, 2, 2, 0, 0, 0, 0, 0, 0 }, Grounds(sandbox.State));
             Assert.Equal(2, sandbox.State.World.Get<Health>(sandbox.State.Board.At(Layer.Ground, 0)).Current);
@@ -237,8 +237,8 @@ namespace Match3.Tests
             var board = new GroupBoard().Add('c', Claw);
             board.Add('U', GroupBoard.Piece("cauldron", "炼金坩埚", GroupBoard.Health(3), Makes(ProduceWhen.Emptied, ProduceWhere.Anywhere, 3, board.Ref("claw"))));
             board.Add('?', TestBoard.Blaster(5));
-            var sandbox = Open(board.Config(new[] { "?USSS", "SSRGY" }, ground: new[] { ".s...", "....." }), All(board, "claw"));
-            Assert.Equal(new[] { 0 }, Left(sandbox));   // 没有总数的算不准，放出来才算
+            var sandbox = Open(board.Config(new[] { "?USSS", "SSRGc" }, ground: new[] { ".s...", "....." }), All(board, "claw"));
+            Assert.Equal(new[] { 1 }, Left(sandbox));   // 没有总数的算不准，放出来才算
             var cauldron = sandbox.State.Board.Top(1);
             Assert.Equal(2, TestBoard.GroundAt(sandbox.State, 1));
             sandbox.Destroy(0);
@@ -246,7 +246,7 @@ namespace Match3.Tests
             Assert.Equal(new[] { 2, 1, 0 }, sandbox.State.Events.Where(e => e.Kind == EventKind.Damaged && e.Entity == cauldron).Select(e => e.Value));
             Assert.Equal(3, Released(sandbox).Length);
             Assert.Equal(3, sandbox.State.Events.Single(e => e.Kind == EventKind.Healed).Value);
-            Assert.Equal((2, 3), (TestBoard.GroundAt(sandbox.State, 1), Left(sandbox)[0]));
+            Assert.Equal((2, 4), (TestBoard.GroundAt(sandbox.State, 1), Left(sandbox)[0]));
         }
 
         /// <summary>雪球机：同一组合用一个总数，「清除全部雪面」把剩下的先算进去。只铺在空的、上面换得动的格，已有的不补满。</summary>
