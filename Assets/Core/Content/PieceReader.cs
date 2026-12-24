@@ -41,7 +41,7 @@ namespace Match3.Content
                 object component = type.NewBoxed();
                 foreach (var field in type.Fields)
                 {
-                    var token = card.Take(field.Name);
+                    var token = card.Take(field.Name, required: !field.Optional);
                     if (token == null) continue;
                     if (FieldCodec.TryRead(token, field.Type, out object value, out string problem, field.Min, field.Max, field.One, field.Except, ids)) field.Set(component, value);
                     else card.Error("「" + field.Name + "」" + problem);
@@ -52,9 +52,17 @@ namespace Match3.Content
             return new Blueprint(values);
         }
 
+        /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall };
+
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
         public static void CheckReferences(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            foreach (var check in ReferenceChecks) check(piece, pieces, error);
+        }
+
+        static void CheckColorBall(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
         {
             if (!piece.Components.TryGet(out ColorBall ball) || ball.Into.IsNone) return;
             var into = pieces[ball.Into.Index];

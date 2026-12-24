@@ -27,6 +27,7 @@ namespace Match3.Content
             var pieces = new List<PieceDef>();
             var pieceFiles = sorted.Where(f => f.Name.StartsWith(Pieces, StringComparison.Ordinal)).ToList();
             var ids = pieceFiles.Select(f => f.Name.Substring(Pieces.Length)).ToList();
+            if (ids.Count > PieceSet.Most) throw new ContentException(new[] { Pieces + "：棋子有 " + ids.Count + " 种，最多 " + PieceSet.Most + " 种" });
             for (int i = 0; i < ids.Count; i++)
             {
                 var reader = Reader.Open(pieceFiles[i].Text, pieceFiles[i].Name, errors);
