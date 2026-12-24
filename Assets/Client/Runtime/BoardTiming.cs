@@ -15,7 +15,7 @@ namespace Match3.Client
         [SerializeField, Min(0.01f)] float shrink = 0.15f;
         [Tooltip("爆炸往外波及，每远一格晚多久")]
         [SerializeField, Min(0f)] float spread = 0.05f;
-        [Tooltip("掉一格用多久；掉得越远，平均越快")]
+        [Tooltip("掉第一格用多久，往后越来越快")]
         [SerializeField, Min(0.01f)] float fall = 0.13f;
         [Tooltip("放出来的棋子飞过去用多久，远近都一样，所以同时放出的同时落下")]
         [SerializeField, Min(0.01f)] float release = 0.35f;
@@ -34,6 +34,7 @@ namespace Match3.Client
         public float ReleaseHeight => releaseHeight;
         public float Grow => grow;
         public float Move => move;
-        public float Fall(float cells) => fall * Mathf.Sqrt(Mathf.Max(1f, cells));
+        /// <summary>一次下落里，走完第几步时过了多久。一步走一行。</summary>
+        public float Fall(int steps) => fall * Mathf.Sqrt(steps);
     }
 }

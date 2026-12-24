@@ -47,6 +47,7 @@ namespace Match3.Client
             {
                 assets = await GameAssets.OpenAsync(source, server, (done, total) => message = "下载 " + done * 100 / total + "%");
                 loaded = await LevelAssets.LoadAsync(assets, level);
+                board.Ground = loaded.Ground;
                 if (this == null) assets.Dispose();   // 载入途中场景关了
                 else NewGame();
             }

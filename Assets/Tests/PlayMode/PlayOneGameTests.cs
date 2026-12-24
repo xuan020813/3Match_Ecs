@@ -67,7 +67,8 @@ namespace Match3.Tests.PlayMode
             var picker = new Rng(play.Replay.Seed);
             Assert.IsTrue(RandomPlayer.TryStep(scout, scout.NewGame(play.State.Config, play.Replay.Seed), ref picker, out var input, out var expected));
             var dead = expected.Events.TakeWhile(e => e.Kind != EventKind.Fell).Where(e => e.Kind == EventKind.Died).ToArray();
-            int held = dead[0].To, free = dead.First(e => board.X(e.To) != board.X(held)).To;
+            int held = dead.First(e => e.To != input.From && e.To != input.To).To;   // 换过来的那颗，这时还在别的格子上
+            int free = dead.First(e => board.X(e.To) != board.X(held)).To;
 
             var view = PieceAt(play, held);
             typeof(PieceView).GetField("holdSeconds", BindingFlags.NonPublic | BindingFlags.Instance).SetValue(view, Long);
@@ -134,6 +135,9 @@ namespace Match3.Tests.PlayMode
             throw new AssertionException("没有找到这样的一局");
         }
 
+        /// <summary>棋盘上有几颗，装在别的里面的不算。</summary>
+        static int OnBoard(GameState state) => Enumerable.Range(0, state.World.Count).Count(i => state.World.Get<Unit>(state.World.At(i)).OnBoard);
+
         static PieceView PieceAt(PlayController play, int cell)
         {
             var board = play.State.Board;
@@ -158,7 +162,7 @@ namespace Match3.Tests.PlayMode
                 Assert.IsNotNull(play.State, "资源没有载入");
 
                 var shown = Object.FindObjectsByType<FallbackView>(FindObjectsSortMode.None);
-                Assert.AreEqual(play.State.World.Count, shown.Length);
+                Assert.AreEqual(OnBoard(play.State), shown.Length);
                 Assert.IsTrue(shown.All(view => view.GetComponentInChildren<TextMesh>().text == fruit.DisplayName));
 
                 var picker = new Rng(play.Replay.Seed);
