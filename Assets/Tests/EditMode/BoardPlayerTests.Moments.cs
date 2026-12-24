@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Match3.Client;
+using Match3.Ecs;
 using Match3.Game;
 using NUnit.Framework;
 using UnityEditor;
@@ -86,9 +87,9 @@ namespace Match3.Tests.EditMode
 
         // ---- 死亡之前、变成别的之前 ----
 
-        /// <summary>先演完那一段才算死亡，格子才空出来。特效可以一开始演就放。</summary>
+        /// <summary>先演完那一段才算死亡，格子才空出来。特效可以一开始演就放，格子也可以一开始演就空。</summary>
         [Test]
-        public void A_piece_can_act_before_it_dies([Values] bool early)
+        public void A_piece_can_act_before_it_dies([Values] bool early, [Values] bool frees)
         {
             GameObject boom = Effect("boom"), left = Effect("left"), up = Effect("up");
             Dress("cutter", view =>
@@ -96,6 +97,7 @@ namespace Match3.Tests.EditMode
                 Configure<ChainView>(view, ("seconds", 0f));
                 var data = Wire(Configure<DeathView>(view, ("before", 0.5f)), "fx", boom);
                 data.FindProperty("early").boolValue = early;
+                data.FindProperty("frees").boolValue = frees;
                 var rows = data.FindProperty("more");
                 rows.arraySize = 2;
                 foreach (var (i, facing, fx) in new[] { (0, Directions.Left, left), (1, Directions.Up, up) })
@@ -113,7 +115,7 @@ namespace Match3.Tests.EditMode
             Hit(sandbox, 1);
             float died = all.Single(one => one.Act == PieceAct.Die).Time, dropped = all.First(one => one.Act == PieceAct.Drop).Time;
             Assert.That(died, Is.EqualTo(0.5f).Within(Frame * 2f));
-            Assert.GreaterOrEqual(dropped, died);
+            Assert.AreEqual(frees, dropped < died);
             CollectionAssert.AreEquivalent(new[] { "boom", "left" }, Effects().Select(one => one.Name));
             Assert.That(played, Is.EqualTo(early ? 0f : 0.5f).Within(Frame * 2f));
         }
@@ -144,7 +146,137 @@ namespace Match3.Tests.EditMode
             CollectionAssert.AreEqual(new[] { ("puff", Vector3.zero) }, Effects());
         }
 
+        /// <summary>同一时候变的一起变，不排队。</summary>
+        [Test]
+        public void Those_that_turn_at_the_same_time_turn_together()
+        {
+            Dress("shut", view => Configure<TurnView>(view, ("seconds", 0.6f)));
+            Say('s', "shut");
+            var sandbox = Set(Laid(new[] { "s#s#s", "##x##" }));
+            Step(sandbox, 7);
+            var began = all.Where(one => one.Act == PieceAct.WindUp).Select(one => one.Time).ToList();
+            Assert.AreEqual((3, 1), (began.Count, began.Distinct().Count()));
+            Assert.That(now, Is.LessThan(began[0] + 0.6f + Frame * 3f));
+        }
+
+        /// <summary>整组一起死亡的，可以只有挨打的那一颗演死前的那一段。</summary>
+        [Test]
+        public void Only_the_one_that_was_hit_acts([Values] bool only)
+        {
+            AnimationClip calm = new AnimationClip(), act = new AnimationClip();
+            try
+            {
+                Dress("curtain", view =>
+                {
+                    foreach (var look in view.GetComponent<LookView>().All.Distinct())
+                    {
+                        var body = new GameObject("Body").AddComponent<FxClipPlayer>();
+                        body.transform.SetParent(look.transform, false);
+                        Wire(look, "player", body);
+                        Wire(look, "rest", calm);
+                    }
+                    var data = Wire(Configure<DeathView>(view, ("before", 0.5f)), "clip", act);
+                    data.FindProperty("hitOnly").boolValue = only;
+                    data.ApplyModifiedPropertiesWithoutUndo();
+                });
+                Say('c', "curtain", With("组号", 1));
+                var sandbox = Set(Laid(new[] { "RYR" }, new[] { "ccc" }));
+                var three = Enumerable.Range(0, 3).Select(cell => ViewOf(falling.Board.At(Layer.Cover, cell))).ToList();
+                var acting = new List<PieceView>();
+                void Look(PieceView piece, PieceAct what, float seconds) { if (what == PieceAct.WindUp && piece.Look.GetComponentInChildren<FxClipPlayer>().Clip == act) acting.Add(piece); }
+                player.Acted += Look;
+                Hit(sandbox, 1);
+                CollectionAssert.AreEquivalent(only ? three.Skip(1).Take(1) : three, acting);
+                Assert.AreEqual(1, three.Select(view => ActsOf(view, PieceAct.Die).Single().Time).Distinct().Count(), "还是一起死亡");
+            }
+            finally
+            {
+                Object.DestroyImmediate(calm);
+                Object.DestroyImmediate(act);
+            }
+        }
+
+        /// <summary>两头往中间走，碰上了一起没：要等后到的那一头走到。</summary>
+        [Test]
+        public void Two_heads_go_together_when_both_have_arrived()
+        {
+            Dress("book", view => Configure<MoveView>(view, ("seconds", 0.9f)));
+            Say('b', "book", With("组号", 1));
+            Say('w', "wheat", With("组号", 1));
+            var sandbox = Set(Laid(new[] { "bwb" }));
+            PieceView first = ViewOf(Main(falling, 0)), second = ViewOf(Main(falling, 2));
+            Hit(sandbox, 0);
+            float arrived = ActsOf(first, PieceAct.Move).Single().Time + 0.9f;
+            foreach (var view in new[] { first, second }) Assert.That(ActsOf(view, PieceAct.Die).Single().Time, Is.EqualTo(arrived).Within(Frame * 2f));
+        }
+
+        /// <summary>走到了再转身的：路上还朝着原来那边，到了才朝向下一节。</summary>
+        [Test]
+        public void A_head_can_turn_after_it_arrives()
+        {
+            Dress("book", view =>
+            {
+                var data = Wire(Configure<MoveView>(view, ("seconds", 0.4f)), "turnFx", Effect("turned"));
+                data.FindProperty("turnsLate").boolValue = true;
+                data.ApplyModifiedPropertiesWithoutUndo();
+            });
+            Say('b', "book", With("组号", 1));
+            Say('w', "wheat", With("组号", 1));
+            var sandbox = Set(Laid(new[] { "bw", "#w", "#b" }));
+            var head = ViewOf(Main(falling, 0));
+            Assert.AreEqual(Directions.Right, head.Look.Facing);
+            Meet();
+            Assert.IsTrue(sandbox.Hit(0, DamageKinds.Splash));
+            player.Play(sandbox.State.Events);
+            float turned = -1f, arrived = -1f;
+            for (float time = Frame; player.Busy; time += Frame)
+            {
+                player.Advance(Frame);
+                if (turned < 0f && head.Look.Facing == Directions.Down) turned = time;
+                if (arrived < 0f && head.transform.localPosition == new Vector3(1f, 0f)) arrived = time;
+            }
+            Assert.Greater(arrived, 0.4f - Frame);
+            Assert.AreEqual(arrived, turned);
+            Assert.IsTrue(Effects().Any(one => one.Name == "turned" && one.At == new Vector3(1f, 0f)));
+        }
+
+        /// <summary>几颗连成一条的，飞出去的也照样连着。</summary>
+        [Test]
+        public void What_flies_out_of_a_line_is_joined_too()
+        {
+            Set(Laid(new[] { "x", "#" }));
+            var fly = Effect("fly");
+            var links = new GameObject[4];
+            for (int i = 0; i < 4; i++) (links[i] = new GameObject("join " + i)).transform.SetParent(fly.transform, false);
+            var joins = new SerializedObject(fly.AddComponent<JoinedPicture>()).FindProperty("links");
+            joins.arraySize = 4;
+            for (int i = 0; i < 4; i++) joins.GetArrayElementAtIndex(i).objectReferenceValue = links[i];
+            joins.serializedObject.ApplyModifiedPropertiesWithoutUndo();
+            var view = Object.Instantiate(views[KindOf("bomb")], root);
+            Wire(Configure<ExplosionView>(view), "fx", fly);
+            view.Prepare();
+            view.Show(pieces[KindOf("bomb")], default, 1);
+            view.PlayJoined(new Joined(new Links(Directions.Left | Directions.Right, 0)));
+            var explosion = view.GetComponent<ExplosionView>();
+            explosion.PlayAgain(player.Fx);
+            Assert.AreEqual("23", string.Join("", explosion.Played.GetComponentsInChildren<Transform>().Where(one => one.name.StartsWith("join ")).Select(one => one.name.Substring(5))));
+        }
+
         // ---- 放出来 ----
+
+        /// <summary>落在别的棋子上的，那一颗当场收走，什么也不放，不会挡住新来的。</summary>
+        [Test]
+        public void What_is_landed_on_goes_without_a_trace()
+        {
+            var pop = Effect("pop");
+            Dress("fruit", view => Wire(Configure<DeathView>(view), "fx", pop));
+            Say('n', "nest");
+            var sandbox = Set(Laid(new[] { "nRY" }));
+            var fruit = new[] { 1, 2 }.Select(cell => ViewOf(Main(falling, cell))).ToList();
+            Hit(sandbox, 0);
+            Assert.AreEqual(1, fruit.Count(view => ActsOf(view, PieceAct.Die).Any()));
+            CollectionAssert.DoesNotContain(Effects().Select(one => one.Name), "pop");
+        }
 
         /// <summary>配了「铺开多久」的，铺草的特效从正中铺出来：先在一半远的地方，草长出来时正好到格子上。</summary>
         [Test]
@@ -222,7 +354,7 @@ namespace Match3.Tests.EditMode
             GameObject dust = Effect("dust"), stop = Effect("stop");
             Dress("harvester", view =>
             {
-                var move = Configure<MoveView>(view, ("seconds", 0.9f));
+                var move = Configure<MoveView>(view, ("wait", 0f), ("seconds", 0.9f));
                 var data = Wire(move, "arriveFx", stop);
                 data.FindProperty("trail").FindPropertyRelative("right").objectReferenceValue = dust;
                 data.ApplyModifiedPropertiesWithoutUndo();
@@ -236,6 +368,39 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(0.9f, move.Seconds, 0.001f);
             Assert.GreaterOrEqual(now, move.Time + 0.9f - Frame);
             CollectionAssert.IsSubsetOf(new[] { ("stop", new Vector3(1f, 0f)) }, Effects());
+        }
+
+        /// <summary>先在原地演一会儿再走的，和它换位置的那一颗同走同到。</summary>
+        [Test]
+        public void Whoever_trades_places_waits_too()
+        {
+            Dress("frog", view =>
+            {
+                var data = new SerializedObject(Configure<MoveView>(view, ("wait", 0.5f), ("seconds", 0.4f), ("height", 0f)));
+                data.FindProperty("steady").boolValue = true;
+                data.ApplyModifiedPropertiesWithoutUndo();
+            });
+            Say('f', "frog");
+            var sandbox = Set(Laid(new[] { "R..", "f..", "#.x" }));
+            PieceView frog = ViewOf(Main(falling, 3)), red = ViewOf(Main(falling, 0));
+            Meet();
+            Assert.IsTrue(sandbox.Destroy(8).Legal);
+            var way = new List<(float Time, float Frog, float Red)>();
+            now = 0f;
+            all.Clear();
+            player.Play(sandbox.State.Events);
+            for (; player.Busy && now < 9f; now += Frame)
+            {
+                player.Advance(Frame);
+                way.Add((now + Frame, 1f + frog.transform.localPosition.y, -red.transform.localPosition.y));
+            }
+            float start = ActsOf(frog, PieceAct.Move).Single().Time;
+            foreach (var view in new[] { frog, red }) Assert.That(ActsOf(view, PieceAct.Move).Single().Seconds, Is.EqualTo(0.9f).Within(0.001f));
+            Assert.IsTrue(way.Where(one => one.Time < start + 0.5f).All(one => one.Frog == 0f && one.Red == 0f));
+            var early = way.First(one => one.Time >= start + 0.6f);
+            Assert.That(early.Frog, Is.EqualTo((early.Time - start - 0.5f) / 0.4f).Within(Frame / 0.4f));
+            Assert.Less(early.Red, early.Frog);
+            Assert.That(way.First(one => one.Frog == 1f && one.Red == 1f).Time, Is.EqualTo(start + 0.9f).Within(Frame * 2f));
         }
 
         // ---- 和旁边的连着 ----
@@ -253,6 +418,18 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual("l2", At(1), "右边那一颗不是同一组");
             Assert.AreEqual("l0", At(3));
             Assert.AreEqual("l0l1", At(5));
+        }
+
+        /// <summary>只有斜着的那一格是同类，两边都没有连着。</summary>
+        [Test]
+        public void Corners_that_only_touch_are_marked()
+        {
+            Dress("collector", view => { foreach (var look in view.GetComponent<LookView>().All.Distinct()) AddJoins(look); });
+            Say('a', "collector", With("组号", 1));
+            Set(Laid(new[] { "a.a", ".a.", "aa." }));
+            string At(int cell) => JoinsOf(ViewOf(Main(falling, cell)));
+            Assert.AreEqual("d1", At(0));
+            Assert.AreEqual("l1d0d3", At(4), "右上、左上只有斜着的；左下有一边连着，不算");
         }
 
         /// <summary>同一种的没了一颗，周围 8 格的跟着抖；有棋子掉进来，那一格的抖。</summary>
@@ -278,6 +455,169 @@ namespace Match3.Tests.EditMode
             tiles = new[] { 0, 1 }.Select(cell => ViewOf(falling.Board.At(Layer.Cover, cell))).ToList();
             Step(sandbox, 4);
             Assert.AreEqual("抖停", Quivering());
+        }
+
+        /// <summary>整节滑过去的不压扁，滑一整格；前一节是头或者是弯头，还是压扁。</summary>
+        [Test]
+        public void A_tail_can_slide_over_the_link_ahead([Values] bool bent)
+        {
+            Dress("cutter", view =>
+            {
+                var data = new SerializedObject(Configure<ChainView>(view, ("seconds", 0.8f)));
+                data.FindProperty("slides").boolValue = true;
+                data.ApplyModifiedPropertiesWithoutUndo();
+            });
+            Say('c', "cutter", With("组号", 1), With("开局朝向", Directions.Right));
+            Say('d', "cutter", With("组号", 1), With("开局朝向", Directions.Down));
+            var sandbox = Set(Laid(bent ? new[] { "cd", "#d" } : new[] { "ccc" }));
+            foreach (var (cell, far, flat) in new[] { (bent ? 3 : 2, bent ? 0.5f : 1f, bent), (1, 0.5f, true) })
+            {
+                var tail = ViewOf(Main(falling, cell));
+                Vector3 from = tail.transform.localPosition, size = tail.transform.localScale;
+                float moved = 0f, least = 1f;
+                Meet();
+                Assert.IsTrue(sandbox.Hit(0, DamageKinds.Splash));
+                player.Play(sandbox.State.Events);
+                while (player.Busy)
+                {
+                    player.Advance(Frame);
+                    if (!tail.gameObject.activeSelf) continue;
+                    moved = Mathf.Max(moved, (tail.transform.localPosition - from).magnitude);
+                    least = Mathf.Min(least, tail.transform.localScale.x / size.x, tail.transform.localScale.y / size.y);
+                }
+                Assert.That(moved, Is.EqualTo(far).Within(0.03f));
+                Assert.AreEqual(flat, least < 0.5f);
+            }
+        }
+
+        /// <summary>被消除的先飞到它叫动的那一只身上，再等一下，那一只才动身。</summary>
+        [Test]
+        public void What_calls_the_bird_flies_to_it_first()
+        {
+            GameObject hit = Effect("hit"), trail = Effect("trail");
+            Dress("fruit", view =>
+            {
+                var call = Configure<CallView>(view, ("speed", 9f), ("height", 2f), ("wait", 0.5f));
+                Wire(call, "hit", hit);
+                Wire(call, "trail", trail);
+            });
+            Say('b', "bird");
+            var sandbox = Set(Laid(new[] { "#Y##", "#b#R", "####" }));
+            var bird = ViewOf(Main(falling, 5));
+            Meet();
+            Assert.IsTrue(sandbox.Hit(7, DamageKinds.Match));
+            var trailed = new List<Vector3>();
+            (float Time, Vector3 At) landed = default;
+            now = 0f;
+            all.Clear();
+            player.Play(sandbox.State.Events);
+            for (; player.Busy && now < 9f; now += Frame)
+            {
+                player.Advance(Frame);
+                trailed.AddRange(Effects().Where(one => one.Name == "trail").Select(one => one.At));
+                if (landed.Time == 0f && Effects().Any(one => one.Name == "hit")) landed = (now, Effects().Single(one => one.Name == "hit").At);
+            }
+            float flight = 2f * Mathf.Sqrt(1f + 4f) / 9f;
+            Assert.That(landed.Time, Is.EqualTo(flight).Within(Frame * 2f));
+            Assert.AreEqual(new Vector3(1f, -1f), landed.At);
+            Assert.That(ActsOf(bird, PieceAct.Move).Single().Time, Is.EqualTo(flight + 0.5f).Within(Frame * 2f));
+            Assert.Greater(trailed.Max(at => at.y), 0.9f);
+        }
+
+        /// <summary>不用等的那几次，动身的动画跳过等的那一段。</summary>
+        [Test]
+        public void The_wind_up_of_a_move_can_be_skipped()
+        {
+            AnimationClip rest = new AnimationClip(), fly = new AnimationClip();
+            var body = new GameObject("Look").AddComponent<PieceLook>();
+            var clip = new GameObject("Body").AddComponent<FxClipPlayer>();
+            try
+            {
+                clip.transform.SetParent(body.transform, false);
+                Wire(body, "player", clip);
+                Wire(body, "rest", rest);
+                var view = Object.Instantiate(views[KindOf("bomb")], root);
+                foreach (string side in new[] { "up", "down", "left", "right" }) Wire(Configure<MoveView>(view, ("wait", 1f), ("height", 0f)), "clips." + side, fly);
+                var looks = new SerializedObject(view.GetComponent<LookView>());
+                looks.FindProperty("common").objectReferenceValue = body;
+                looks.FindProperty("rows").arraySize = 0;
+                looks.ApplyModifiedPropertiesWithoutUndo();
+                view.Prepare();
+                view.Show(pieces[KindOf("bomb")], default);
+                var shown = view.GetComponentInChildren<FxClipPlayer>();
+                foreach (float skipped in new[] { 0f, 1f })
+                {
+                    view.PlayMove(Vector3.up, player.Fx, skipped);
+                    Assert.AreSame(fly, shown.Clip);
+                    Assert.AreEqual(skipped, shown.Time);
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(body.gameObject);
+                Object.DestroyImmediate(rest);
+                Object.DestroyImmediate(fly);
+            }
+        }
+
+        /// <summary>一次消掉几个，同时飞到它待着的那一格；它只在头一次等，后面接着飞。</summary>
+        [Test]
+        public void Several_can_call_it_at_once()
+        {
+            Dress("fruit", view => Wire(Configure<CallView>(view, ("speed", 9f), ("height", 2f), ("wait", 0.5f)), "hit", Effect("hit")));
+            Dress("bird", view => Configure<MoveView>(view, ("wait", 1f), ("seconds", 0.35f), ("height", 0f)));
+            Say('b', "bird");
+            runner = new BoardRunner();
+            falling = runner.NewGame(Laid(new[] { "Y####", "G##R#", "B#RGR", "b####" }), 2);
+            player.Show(falling);
+            var bird = ViewOf(Main(falling, 15));
+            var step = runner.Step(falling, PlayerInput.Swap(8, 13));
+            Assert.IsTrue(step.Legal);
+            var hits = new List<(float Time, Vector3 At)>();
+            now = 0f;
+            all.Clear();
+            player.Play(step.Events);
+            int before = 0;
+            for (; player.Busy && now < 20f; now += Frame)
+            {
+                player.Advance(Frame);
+                var shown = Effects().Where(one => one.Name == "hit").ToList();
+                for (; before < shown.Count; before++) hits.Add((now, shown[before].At));
+            }
+            var moves = ActsOf(bird, PieceAct.Move).ToList();
+            CollectionAssert.AreEqual(new[] { new Vector3(0f, -3f) }, hits.Select(one => one.At).Distinct());
+            Assert.AreEqual(3, hits.Count);
+            Assert.AreEqual(3, moves.Count);
+            Assert.That(moves[0].Time, Is.EqualTo(hits[0].Time + 0.5f).Within(Frame * 3f));
+            Assert.That(moves[1].Time - moves[0].Time, Is.EqualTo(1.35f).Within(Frame * 2f));
+            Assert.That(moves[2].Time - moves[1].Time, Is.EqualTo(0.35f).Within(Frame * 2f));
+            CollectionAssert.AreEqual(new[] { 1.35f, 0.35f, 0.35f }, moves.Select(one => Mathf.Round(one.Seconds * 100f) / 100f));
+        }
+
+        /// <summary>组合出来的前摇，看用掉的火箭是横是竖，和两颗是左右换还是上下换。</summary>
+        [Test]
+        public void The_wind_up_depends_on_how_the_two_were_swapped([Values] bool upright, [Values(Axes.Horizontal, Axes.Vertical)] Axes used)
+        {
+            Dress("rocket-bomb", view =>
+            {
+                var blast = Configure<ExplosionView>(view);
+                Wire(blast, "windUp", Effect("common"));
+                foreach (var way in new[] { "Sideways", "Upright" }) foreach (var axis in new[] { "horizontal", "vertical" }) Wire(blast, "windUp" + way + "." + axis, Effect(way + axis));
+            });
+            Say('r', "rocket", With("开局方向", used));
+            runner = new BoardRunner();
+            falling = runner.NewGame(Laid(upright ? new[] { "r#", "*#", "##" } : new[] { "r*", "##", "##" }), 2);
+            player.Show(falling);
+            var step = runner.Step(falling, PlayerInput.Swap(0, upright ? 2 : 1));
+            Assert.IsTrue(step.Legal);
+            var seen = new HashSet<string>();
+            player.Play(step.Events);
+            while (player.Busy)
+            {
+                player.Advance(Frame);
+                foreach (var one in Effects()) if (one.Name == "common" || one.Name.StartsWith("Sideways") || one.Name.StartsWith("Upright")) seen.Add(one.Name);
+            }
+            CollectionAssert.AreEqual(new[] { (upright ? "Upright" : "Sideways") + (used == Axes.Horizontal ? "horizontal" : "vertical") }, seen);
         }
 
         /// <summary>传送按朝向连，挨着但不是一条的不连；开头那格没有来的，最后一格没有去的。</summary>
@@ -334,11 +674,24 @@ namespace Match3.Tests.EditMode
         [Test]
         public void A_blind_rolls_up_one_row()
         {
-            Dress("roller-blind", view => Configure<RollView>(view, ("seconds", 0.5f), ("height", 1.2f)));
+            Dress("roller-blind", view =>
+            {
+                var roll = Configure<RollView>(view, ("seconds", 0.5f), ("height", 1.2f));
+                Wire(roll, "mask", view.GetComponentInChildren<SpriteRenderer>(true).sprite);
+                Wire(roll, "rail", Effect("rail"));
+                Wire(roll, "jewel", Effect("jewel"));
+            });
             Say('r', "roller-blind", With("组号", 1));
             var sandbox = Set(Laid(new[] { "RY", "YR" }, new[] { "rr", "rr" }));
             var blind = Enumerable.Range(0, 4).Select(cell => ViewOf(falling.Board.At(Layer.Cover, cell))).ToList();
-            float highest = 0f;
+            // 遮罩从自己这一格一直盖到这一片的最上面；横杆在最上面一排，正中的整片只有一个。
+            (float, float) MaskOf(PieceView view) => (view.GetComponentInChildren<SpriteMask>().transform.localPosition.y, view.GetComponentInChildren<SpriteMask>().transform.localScale.y);
+            IEnumerable<Vector3> Shown(string name) => blind.SelectMany(view => view.GetComponentsInChildren<Transform>()).Where(one => one.name.StartsWith(name)).Select(one => root.InverseTransformPoint(one.position));
+            CollectionAssert.AreEqual(new[] { (0f, 1f), (0f, 1f), (0.5f, 2f), (0.5f, 2f) }, blind.Select(MaskOf));
+            CollectionAssert.AreEqual(new[] { Vector3.zero, Vector3.right }, Shown("rail"));
+            CollectionAssert.AreEqual(new[] { new Vector3(0.5f, 0f) }, Shown("jewel"));
+            float highest = 0f, joined = 0f;
+            string whole = JoinsOf(blind[0]);
             Meet();
             Assert.IsTrue(sandbox.Hit(0, DamageKinds.Splash));
             now = 0f;
@@ -349,11 +702,31 @@ namespace Match3.Tests.EditMode
                 player.Advance(Frame);
                 Assert.AreEqual(1, blind.Select(view => view.Gem.localPosition).Distinct().Count(), "整片一起动");
                 highest = Mathf.Max(highest, blind[0].Gem.localPosition.y);
+                if (JoinsOf(blind[0]) == whole) joined = now + Frame;
             }
             Assert.That(now, Is.EqualTo(0.5f).Within(Frame * 3f));
+            Assert.That(joined, Is.EqualTo(0.5f).Within(Frame * 3f), "卷完才重新拼");
+            Assert.AreNotEqual(whole, JoinsOf(blind[0]));
             Assert.That(highest, Is.EqualTo(1.2f).Within(0.05f));
             CollectionAssert.AreEqual(new[] { true, true, false, false }, blind.Select(view => view.gameObject.activeSelf));
             Assert.IsTrue(blind.All(view => view.Gem.localPosition == Vector3.zero));
+        }
+
+        /// <summary>下宽上窄的，两肩没有横杆；正中的那个在最上面一排的正中。</summary>
+        [Test]
+        public void Only_the_top_row_of_a_blind_has_a_rail()
+        {
+            Dress("roller-blind", view =>
+            {
+                var roll = Configure<RollView>(view, ("seconds", 0.5f));
+                Wire(roll, "rail", Effect("rail"));
+                Wire(roll, "jewel", Effect("jewel"));
+            });
+            Say('r', "roller-blind", With("组号", 1));
+            Set(Laid(new[] { "RYRY", "YRYR" }, new[] { "..rr", "rrrr" }));
+            IEnumerable<Vector3> Shown(string name) => root.GetComponentsInChildren<Transform>().Where(one => one.name.StartsWith(name)).Select(one => root.InverseTransformPoint(one.position)).OrderBy(at => at.x);
+            CollectionAssert.AreEqual(new[] { new Vector3(2f, 0f), new Vector3(3f, 0f) }, Shown("rail"));
+            CollectionAssert.AreEqual(new[] { new Vector3(2.5f, 0f) }, Shown("jewel"));
         }
 
         /// <summary>从尾巴往回收：头、中间、尾各有样子，挨一下最末一节缩回前一节，前一节变成尾。</summary>
@@ -406,6 +779,78 @@ namespace Match3.Tests.EditMode
             view.PlayRecolored(Colors.Red, player.Fx);
             foreach (var kind in kinds.Skip(2)) view.PlayFilled(kind == ChangeKind.Hid, kind, player.Fx);
             CollectionAssert.AreEqual(kinds.Select(kind => kind.ToString()), Effects().Select(one => one.Name));
+        }
+
+        /// <summary>里面的往哪边跑，就放哪边的。</summary>
+        [Test]
+        public void Running_away_is_shown_by_its_direction()
+        {
+            Dress("shrub", view =>
+            {
+                var data = new SerializedObject(Configure<ChangeView>(view));
+                var rows = data.FindProperty("rows");
+                rows.arraySize = 4;
+                foreach (var (i, way) in new[] { (0, Directions.Up), (1, Directions.Down), (2, Directions.Left), (3, Directions.Right) })
+                {
+                    rows.GetArrayElementAtIndex(i).FindPropertyRelative("when").intValue = (int)ChangeKind.RanOut;
+                    rows.GetArrayElementAtIndex(i).FindPropertyRelative("way").intValue = (int)way;
+                    rows.GetArrayElementAtIndex(i).FindPropertyRelative("fx").objectReferenceValue = Effect(way.ToString());
+                }
+                data.ApplyModifiedPropertiesWithoutUndo();
+            });
+            Say('s', "shrub", With("开局血量", 1), With("里面有东西", YesNo.Yes));
+            Say('e', "shrub", With("开局血量", 1));
+            var sandbox = Set(Laid(new[] { "seee#", "####x" }));
+            var seen = new List<string>();
+            var faces = new List<bool>();
+            var steps = new List<Vector3>();
+            void Look(PieceView piece, PieceAct act, float seconds)
+            {
+                if (act == PieceAct.Run) seen.Add(Effects().Last().Name);
+                if (act == PieceAct.Hide) faces.Add(piece.Look.State.Full);
+                if (act == PieceAct.Run || act == PieceAct.Hide) steps.Add(piece.transform.localPosition);
+            }
+            player.Acted += Look;
+            Step(sandbox, 9);
+            Assert.IsNotEmpty(seen);
+            CollectionAssert.AreEqual(seen.Select((_, i) => steps[i * 2 + 1].x > steps[i * 2].x ? "Right" : "Left"), seen);
+            CollectionAssert.AreEqual(seen.Select((_, i) => i == seen.Count - 1), faces, "只在最后停下的那一丛露脸");
+        }
+
+        /// <summary>换了颜色，旧的样子留在新的上面演完退场；再上场就只剩一个。</summary>
+        [Test]
+        public void An_old_color_can_leave_slowly()
+        {
+            AnimationClip rest = new AnimationClip(), leave = new AnimationClip();
+            try
+            {
+                var view = Dressed(pieces[KindOf("chameleon")]);
+                foreach (var look in view.GetComponent<LookView>().All.Distinct())
+                {
+                    var body = new GameObject("Body").AddComponent<FxClipPlayer>();
+                    body.transform.SetParent(look.transform, false);
+                    Wire(look, "player", body);
+                    Wire(look, "rest", rest);
+                    Wire(look, "leave", leave);
+                }
+                view = Object.Instantiate(view, root);
+                view.Prepare();
+                view.Show(pieces[KindOf("chameleon")], Colors.Red, 3);
+                List<PieceLook> Shown() => view.GetComponentsInChildren<PieceLook>().ToList();
+                var old = Shown().Single();
+                view.PlayRecolored(Colors.Blue, player.Fx);
+                Assert.AreEqual(2, Shown().Count);
+                Assert.AreSame(leave, old.GetComponentInChildren<FxClipPlayer>().Clip);
+                Assert.Less(old.transform.localPosition.z, 0f, "盖在新的上面");
+                view.Show(pieces[KindOf("chameleon")], Colors.Red, 3);
+                Assert.AreSame(old, Shown().Single());
+                Assert.AreEqual(Vector3.zero, old.transform.localPosition);
+            }
+            finally
+            {
+                Object.DestroyImmediate(rest);
+                Object.DestroyImmediate(leave);
+            }
         }
     }
 }

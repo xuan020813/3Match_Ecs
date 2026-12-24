@@ -62,6 +62,10 @@ namespace Match3.Client
         public virtual void OnShow(PieceDef piece, Traits traits, int health) { }
         /// <summary>直接出现在格子里，例如合成出来的。在 <see cref="OnShow"/> 之后；开局摆好的和从上面掉下来的没有这一步。</summary>
         public virtual void OnMade() { }
+        /// <summary>两颗组合成了它，在 <see cref="OnMade"/> 以后。</summary>
+        /// <param name="used">用掉的那颗是横的还是竖的，都不分方向就是没有。</param>
+        /// <param name="across">左右换的是横，上下换的是竖。</param>
+        public virtual void OnCombined(Axes used, Axes across) { }
         public virtual void OnSwap(Vector3 direction) { }
         /// <summary>对面的棋子换不动。</summary>
         public virtual void OnBlocked(Vector3 direction) { }
@@ -79,7 +83,8 @@ namespace Match3.Client
         /// <param name="opening">是上场时说的那一次。</param>
         public virtual void OnFilled(bool full, bool opening) { }
         /// <summary>回血、换色、藏东西这些，紧跟在说它们各自变成什么样的那一条后面。</summary>
-        public virtual void OnChanged(ChangeKind kind, FxPool fx) { }
+        /// <param name="way">里面的跑走时，往哪边跑；别的都没有。</param>
+        public virtual void OnChanged(ChangeKind kind, Directions way, FxPool fx) { }
         /// <summary>和旁边的怎么连着。上场以后说一次，旁边的有变动再说。只有外观要看旁边的，和链条里的才说。</summary>
         public virtual void OnJoined(Joined joined) { }
         /// <summary>自己是链条的头，最末一节开始往回缩。</summary>
@@ -91,7 +96,7 @@ namespace Match3.Client
         public virtual void OnReleaseLanded(FxPool fx) { }
         /// <summary>搬到别的格，不是玩家换的，也不是下落。</summary>
         /// <param name="direction">往哪边，y 向上。</param>
-        public virtual void OnMove(Vector3 direction, FxPool fx) { }
+        public virtual void OnMove(Vector3 direction, float skipped, FxPool fx) { }
         /// <summary>搬到了。</summary>
         public virtual void OnArrived(FxPool fx) { }
         /// <summary>要变成别的棋子了，开始演之前的那一段。</summary>
@@ -110,7 +115,8 @@ namespace Match3.Client
         /// <summary>死亡之前要先演一段的，演多久，演完才算死亡；没有就是 0。在预制体上也会问，这时 <see cref="View"/> 是空的。</summary>
         public virtual float SecondsBeforeDying(FxPool fx) => 0f;
         /// <summary>开始演死亡之前的那一段。</summary>
-        public virtual void OnDying(FxPool fx) { }
+        /// <param name="hit">挨打的就是它，不是跟着别的一起死亡的。</param>
+        public virtual void OnDying(bool hit, FxPool fx) { }
         /// <summary>死亡。放了特效就返回 true，棋子立刻不见；否则由棋盘缩小它。</summary>
         public virtual bool OnDied(FxPool fx) => false;
 

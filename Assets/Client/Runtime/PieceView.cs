@@ -15,8 +15,8 @@ namespace Match3.Client
     [DisallowMultipleComponent]
     public sealed class PieceView : MonoBehaviour
     {
-        /// <summary>被彩球射中时亮出的描边在这一层的最上面。</summary>
-        const string TopLayer = "SuperGem";
+        /// <summary>比覆盖层还高；比普通棋子高，但是在石头这样的障碍下面。</summary>
+        const string TopLayer = "Window", OverLayer = "SuperGem";
         /// <summary>地面层画在格子上面、棋子下面，覆盖层画在棋子上面。</summary>
         const string GroundLayer = "Tile", CoverLayer = "Chain";
 
@@ -32,7 +32,8 @@ namespace Match3.Client
         [Label("提示动画")] public AnimationClip highlightClip;
         [Label("速度"), Min(0.01f)] public float highlightSpeed = 1f;
 
-        PieceViewPart[] parts, acting;   // 全部的；这种棋子用得上的
+        // 全部的；这种棋子用得上的。不存：不然编辑器重新编译以后，预制体上的会从没有变成空的一串
+        [System.NonSerialized] PieceViewPart[] parts, acting;
         PieceDef shown;
         LookView look;
         SortingGroup group;              // 整个并成一组来排画的先后；棋子层平常用不着，各种图和特效各有各的先后
@@ -75,6 +76,7 @@ namespace Match3.Client
         }
 
         public void PlayMade() { foreach (var part in acting) part.OnMade(); }
+        internal void PlayCombined(Axes used, Axes across) { foreach (var part in acting) part.OnCombined(used, across); }
         /// <param name="direction">往哪边换，y 向上。</param>
         public void PlaySwap(Vector3 direction) { foreach (var part in acting) part.OnSwap(direction); }
         public void PlayBlocked(Vector3 direction) { foreach (var part in acting) part.OnBlocked(direction); }
@@ -98,19 +100,21 @@ namespace Match3.Client
 
         /// <param name="full">里面藏着东西。</param>
         /// <param name="kind">是怎么变的；0 是上场时就这样。</param>
-        public void PlayFilled(bool full, ChangeKind kind = 0, FxPool fx = null)
+        /// <param name="way">里面的往哪边跑。</param>
+        public void PlayFilled(bool full, ChangeKind kind = 0, FxPool fx = null, Directions way = Directions.None)
         {
             foreach (var part in acting) part.OnFilled(full, opening: kind == 0);
-            if (kind != 0) Change(kind, fx);
+            if (kind != 0) Change(kind, fx, way);
         }
 
-        void Change(ChangeKind kind, FxPool fx) { if (fx != null) foreach (var part in acting) part.OnChanged(kind, fx); }
+        void Change(ChangeKind kind, FxPool fx, Directions way = Directions.None) { if (fx != null) foreach (var part in acting) part.OnChanged(kind, way, fx); }
 
-        internal void PlayJoined(Joined joined) { foreach (var part in acting) part.OnJoined(joined); }
+        public void PlayJoined(Joined joined) { foreach (var part in acting) part.OnJoined(joined); }
         internal void PlayShortened(FxPool fx) { foreach (var part in acting) part.OnShortened(fx); }
         internal void PlayReleased(bool flies, float seconds, FxPool fx) { foreach (var part in acting) part.OnReleased(flies, seconds, fx); }
         internal void PlayReleaseLanded(FxPool fx) { foreach (var part in acting) part.OnReleaseLanded(fx); }
-        internal void PlayMove(Vector3 direction, FxPool fx) { foreach (var part in acting) part.OnMove(direction, fx); }
+        /// <param name="skipped">动身前要先演的，这次有多少秒不演。</param>
+        public void PlayMove(Vector3 direction, FxPool fx, float skipped = 0f) { foreach (var part in acting) part.OnMove(direction, skipped, fx); }
         internal void PlayArrived(FxPool fx) { foreach (var part in acting) part.OnArrived(fx); }
         internal void PlayTurning(FxPool fx) { foreach (var part in acting) part.OnTurning(fx); }
 
@@ -132,7 +136,8 @@ namespace Match3.Client
             return seconds;
         }
 
-        public void PlayDying(FxPool fx) { foreach (var part in acting) part.OnDying(fx); }
+        /// <param name="hit">挨打的就是它，不是跟着别的一起死亡的。</param>
+        public void PlayDying(bool hit, FxPool fx) { foreach (var part in acting) part.OnDying(hit, fx); }
 
         /// <summary>在自己的位置放死亡特效；没有配特效就返回 false。</summary>
         public bool PlayRemove(FxPool fx)
@@ -162,6 +167,9 @@ namespace Match3.Client
 
         /// <summary>整个盖到别的棋子上面，直到 <see cref="Lower"/>，或者下一次上场。</summary>
         internal void Raise() => Draw(TopLayer, short.MaxValue);
+
+        /// <summary>只比普通的棋子高一点，例如缩回去的一节盖住前一节，头上的零件还在它上面。</summary>
+        internal void Lift() => Draw(OverLayer, short.MaxValue);
 
         /// <summary>装在壳里的：画在棋子层下面，直到 <see cref="Lower"/>。</summary>
         internal void Tuck() => Draw(GroundLayer, 1);

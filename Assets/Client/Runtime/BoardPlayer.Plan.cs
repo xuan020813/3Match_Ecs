@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
@@ -18,10 +19,14 @@ namespace Match3.Client
         readonly Dictionary<int, int> merges = new Dictionary<int, int>();       // 要合成的实体 → 合到哪一格
         readonly Dictionary<int, int> newcomers = new Dictionary<int, int>();    // 这一步里才出现的实体 → 哪种棋子
         readonly HashSet<int> struck = new HashSet<int>();                       // 正在排的这次攻击，已经打中的实体
+        readonly Dictionary<int, GameEvent> calls = new Dictionary<int, GameEvent>();   // 第几个事件是被叫动的 → 叫它的那一颗的死亡
+        readonly HashSet<int> called = new HashSet<int>();                       // 死亡以后要飞去叫别的棋子的实体
         readonly HashSet<int> needed = new HashSet<int>();                       // 死亡以后还要用它放特效的实体：会飞出去的，要炸好几遍的，光束会被挡住的
         readonly HashSet<int> shooters = new HashSet<int>();                     // 要射光线的彩球
         readonly Dictionary<int, GameEvent> reveals = new Dictionary<int, GameEvent>();   // 会碎的壳 → 里面那一颗露出来
-        readonly HashSet<int> belts = new HashSet<int>();                        // 哪几格铺着传送
+        readonly Dictionary<int, float> arrived = new Dictionary<int, float>();  // 搬动过的实体 → 上一次什么时候到的
+        readonly Dictionary<int, (int Cell, float Until)> perches = new Dictionary<int, (int, float)>();   // 被叫动的实体 → 上次动身前待在哪一格、待到什么时候
+        readonly Dictionary<int, PieceView> belts = new Dictionary<int, PieceView>();   // 铺着传送的格子 → 那一格传送
         float begin, last;   // 这一轮从什么时候开始；排好的最晚演到什么时候
 
         // 只管一轮的。一轮是两次下落之间。
@@ -52,12 +57,17 @@ namespace Match3.Client
         {
             merges.Clear();
             newcomers.Clear();
+            calls.Clear();
+            called.Clear();
+            var waiting = new List<GameEvent>();   // 这一轮里消除了、还没有叫动谁的
             needed.Clear();
             shooters.Clear();
             reveals.Clear();
+            arrived.Clear();
+            perches.Clear();
             belts.Clear();
             blasts.Clear();
-            foreach (var piece in pieces.Values) if (state.Config.Pieces[kinds[piece]].Components.TryGet(out Belt _)) belts.Add(CellAt(piece.transform.position));
+            foreach (var piece in pieces.Values) if (state.Config.Pieces[kinds[piece]].Components.TryGet(out Belt _)) belts[CellAt(piece.transform.position)] = piece;
             for (int i = 0; i < events.Count; i++)
             {
                 var e = events[i];
@@ -65,6 +75,18 @@ namespace Match3.Client
                 if (e.Kind == EventKind.Spawned || e.Kind == EventKind.Released) newcomers.Add(e.Entity.Id, e.Piece);
                 if (e.Kind == EventKind.Released && !e.Other.IsNone && e.From == e.To && state.Config.Pieces[KindOf(e.Other)].Components.TryGet(out Container _)) reveals.TryAdd(e.Other.Id, e);
                 if (IsVolley(e)) shooters.Add(e.Entity.Id);
+                if (Falls(e)) waiting.Clear();
+                if (e.Kind == EventKind.Died && prefabs[KindOf(e.Entity)].TryGetComponent(out CallView _)) waiting.Add(e);
+                if (e.Kind == EventKind.Moved && state.Config.Pieces[KindOf(e.Entity)].Components.TryGet(out Climb climb) && climb.When == ClimbTime.EachCleared)
+                {
+                    int one = waiting.FindIndex(gone => KindOf(gone.Entity) == climb.Cleared.Index);
+                    if (one >= 0)
+                    {
+                        calls.Add(i, waiting[one]);
+                        called.Add(waiting[one].Entity.Id);
+                        waiting.RemoveAt(one);
+                    }
+                }
                 if (e.Kind == EventKind.Flew || (IsOwnBlast(events, i) && !blasts.TryAdd(e.Entity.Id, 0f))) needed.Add(e.Entity.Id);
             }
             for (int i = 0; i < events.Count; i++) if (IsOwnBlast(events, i) && StopsOf(events, i).Count > 0) needed.Add(events[i].Entity.Id);
@@ -125,6 +147,7 @@ namespace Match3.Client
                         if (e.Kind == EventKind.Died && !struck.Contains(e.Entity.Id)) at = hit;
                         else if (e.Kind == EventKind.Damaged && oneByOne) at = Mathf.Max(at, hit + (e.To == hitCell ? timing.Spread : 0f));
                         at = Mathf.Max(ReadyOf(e), at);
+                        if (e.Kind == EventKind.Died) at = Mathf.Max(at, MetAt(e.Entity));
                         if (e.Kind == EventKind.Damaged)
                         {
                             struck.Add(e.Entity.Id);
@@ -164,7 +187,7 @@ namespace Match3.Client
                         break;
                     case EventKind.Spawned:
                         at = Mathf.Max(ReadyOf(e), gathered[e.To]);
-                        agenda.Add(at, _ => Appear(e, CenterOf(e.Piece, e.To), made: true));
+                        agenda.Add(at, _ => Make(e));
                         Occupy(e.Entity, e.To, at);
                         settled = Mathf.Max(settled, at);
                         break;
@@ -199,8 +222,9 @@ namespace Match3.Client
                 return;
             }
             float seconds = look.SecondsBeforeDying(Fx, state.Config.Pieces[KindOf(e.Entity)]);
-            if (seconds > 0f) agenda.Add(at, _ => WindUp(e.Entity));
-            PlanVanish(e, at + seconds);
+            bool hit = struck.Contains(e.Entity.Id);
+            if (seconds > 0f) agenda.Add(at, _ => WindUp(e.Entity, hit));
+            PlanVanish(e, at + seconds, look.TryGetComponent(out DeathView death) && death.Frees ? at : at + seconds);
         }
 
         /// <summary>合成的，和打出去的那一下同时；被吃掉的，等吃它的那颗动身；别的都是自己走的，等这之前的都演完。</summary>
@@ -209,60 +233,85 @@ namespace Match3.Client
             var e = events[i];
             if (merges.ContainsKey(e.Entity.Id)) { PlanVanish(e, Mathf.Max(ReadyOf(e), attacked)); return; }
             if (IsEaten(events, i, end)) { PlanVanish(e, Mathf.Max(ReadyOf(e), ReadyOf(events[i + 1].Entity))); return; }
+            if (IsTurned(events, i)) { PlanTurning(events, i, end); return; }
             float at = Mathf.Max(CausedAt(e.Entity), cellReady[e.To]);
-            var turn = IsTurned(events, i) ? LookOf(e.Entity).GetComponent<TurnView>() : null;
-            if (turn != null && turn.Seconds > 0f)
-            {
-                agenda.Add(at, _ => Turning(e.Entity));
-                var center = CenterOf(KindOf(e.Entity), e.To);
-                foreach (var cue in turn.Cues) if (cue.Fx != null) agenda.Add(at + cue.At, _ => Fx.Play(cue.Fx, 1f, center));
-                at += turn.Seconds;
-            }
-            if (!IsTurned(events, i))
-            {
-                PlanVanish(e, at);
-                Occupy(e.Entity, e.To, at + timing.Shrink);
-                return;
-            }
-            var made = events[i + 1];
-            planned.Add(i + 1);
-            agenda.Add(at, _ => Turn(e, made));
-            Occupy(e.Entity, e.To, at);
-            Occupy(made.Entity, e.To, at);
-            settled = Mathf.Max(settled, at);
+            PlanVanish(e, at);
+            Occupy(e.Entity, e.To, at + timing.Shrink);
         }
 
-        /// <summary>重新藏的一起变；同一轮跑的一起跑，跑出来的那颗先空，到了以后那一颗里才有。</summary>
+        /// <summary>原地变成别的。连着的几颗是同一时候的，等最慢的那颗也能变了，一起变。</summary>
+        /// <param name="first">头一颗的离场是第几个事件，后面紧跟着它变成的那一颗。中间会夹着目标进度。</param>
+        void PlanTurning(IReadOnlyList<GameEvent> events, int first, int end)
+        {
+            var turns = new List<int>();
+            float start = begin;
+            for (int i = first; i < end; i++)
+            {
+                var e = events[i];
+                if (e.Kind == EventKind.GoalChanged) continue;
+                if (e.Kind != EventKind.Left || planned.Contains(i) || merges.ContainsKey(e.Entity.Id) || !IsTurned(events, i)) break;
+                turns.Add(i++);
+                start = Mathf.Max(start, Mathf.Max(CausedAt(e.Entity), cellReady[e.To]));
+            }
+            foreach (int i in turns)
+            {
+                GameEvent e = events[i], made = events[i + 1];
+                float at = start;
+                if (LookOf(e.Entity).TryGetComponent(out TurnView turn) && turn.Seconds > 0f)
+                {
+                    agenda.Add(start, _ => Turning(e.Entity));
+                    var center = CenterOf(KindOf(e.Entity), e.To);
+                    foreach (var cue in turn.Cues) if (cue.Fx != null) agenda.Add(start + cue.At, _ => Fx.Play(cue.Fx, 1f, center));
+                    at += turn.Seconds;
+                }
+                planned.Add(i);
+                planned.Add(i + 1);
+                agenda.Add(at, _ => Turn(e, made));
+                Occupy(e.Entity, e.To, at);
+                Occupy(made.Entity, e.To, at);
+                settled = Mathf.Max(settled, at);
+            }
+        }
+
+        /// <summary>重新藏的一起变；同一轮跑的一起跑，跑出来的那颗先空，到了以后那一颗里才有。接着又从那里跑走的，中间不露脸。</summary>
         /// <param name="first">头一件是第几个事件，后面连着的都是同时的。</param>
         void PlanHiding(IReadOnlyList<GameEvent> events, int first, int end)
         {
             var together = new List<GameEvent>();
             float start = settled;
+            int next = first;
             for (int i = first; i < end && events[i].Kind == events[first].Kind && (events[i].Kind == EventKind.Hid || events[i].Value == events[first].Value); i++)
             {
                 planned.Add(i);
                 together.Add(events[i]);
                 start = Mathf.Max(start, ReadyOf(events[i]));
+                next = i + 1;
             }
+            var onward = new HashSet<int>();   // 下一轮还要从这里跑走
+            for (int i = next; i < end && events[i].Kind == EventKind.Ran && events[i].Value == events[next].Value; i++) onward.Add(events[i].Entity.Id);
             foreach (var e in together)
             {
                 if (e.Kind == EventKind.Hid) agenda.Add(start, _ => Fill(e.Entity, e.Value == 1, PieceAct.Hide));
                 else
                 {
-                    agenda.Add(start, _ => Fill(e.Entity, false, PieceAct.Run, timing.Move));
-                    agenda.Add(settled = start + timing.Move, _ => Fill(e.Other, true, PieceAct.Hide));
+                    var way = SideOf(PositionOf(e.To) - PositionOf(e.From));
+                    agenda.Add(start, _ => Fill(e.Entity, false, PieceAct.Run, timing.Move, way));
+                    agenda.Add(settled = start + timing.Move, _ => Fill(e.Other, !onward.Contains(e.Other.Id), PieceAct.Hide, way: way));
                 }
             }
             last = Mathf.Max(last, settled = Mathf.Max(settled, start));
         }
 
+        void PlanVanish(GameEvent e, float at) => PlanVanish(e, at, at);
+
         /// <summary>死亡或离场。格子先占住，等它不见了，上面的才能掉过来；铺在地上的不占位置，不用等。</summary>
-        void PlanVanish(GameEvent e, float at)
+        /// <param name="empties">从什么时候算起，再占一会儿就空出来。</param>
+        void PlanVanish(GameEvent e, float at, float empties)
         {
             agenda.Add(at, time => Vanish(e, time));
             last = Mathf.Max(last, at);
             bool died = e.Kind == EventKind.Died;
-            float busy = Mathf.Max(FoldOf(e.Entity), RollOf(e.Entity)), free = at + (busy > 0f ? busy : died ? LookOf(e.Entity).HoldSeconds : timing.Shrink);
+            float busy = Mathf.Max(FoldOf(e.Entity), RollOf(e.Entity)), free = empties + (busy > 0f ? busy : died ? LookOf(e.Entity).HoldSeconds : timing.Shrink);
             if (merges.TryGetValue(e.Entity.Id, out int target))
             {
                 free = at + (died ? timing.Merge : timing.Swap);
@@ -285,6 +334,7 @@ namespace Match3.Client
         {
             var batch = new List<GameEvent>();
             var sources = new HashSet<int>();   // 动身时已经演过的
+            var callers = new List<(GameEvent Gone, Entity Called, int To)>();
             float start = begin;
             for (int i = first; i < end && events[i].Kind != EventKind.Attacked && events[i].Kind != EventKind.Flew; i++)
             {
@@ -297,36 +347,56 @@ namespace Match3.Client
                 if (e.Value != events[first].Value || (e.Kind != EventKind.Released && e.Kind != EventKind.Moved && e.Kind != EventKind.Died)) continue;
                 planned.Add(i);
                 batch.Add(e);
+                if (calls.TryGetValue(i, out var caller)) callers.Add((caller, e.Entity, e.From));
                 start = Mathf.Max(start, e.Kind == EventKind.Died ? ReadyOf(e.Entity) : Mathf.Max(CausedAt(e.Kind == EventKind.Released ? e.Other : e.Entity), cellReady[e.From]));
                 foreach (int cell in CellsOf(e.Entity, e.To)) start = Mathf.Max(start, cellReady[cell]);
             }
+            foreach (var (caller, called, cell) in callers)   // 叫它的飞到了，再等一下，才动身。几个一起飞来的，都到它还没动身时待的那一格
+            {
+                int kind = KindOf(caller.Entity);
+                var call = prefabs[kind].GetComponent<CallView>();
+                Vector3 from = CenterOf(kind, caller.To), to = PositionOf(cell);
+                float leave = ReadyOf(caller.Entity), arrive = leave + call.SecondsFor(from, to);
+                bool moving = perches.TryGetValue(called.Id, out var perch), early = false;
+                if (moving)
+                {
+                    var at = PositionOf(perch.Cell);
+                    float there = leave + call.SecondsFor(from, at);
+                    early = there <= perch.Until;
+                    (to, arrive) = early ? (at, there) : (to, Mathf.Max(arrive, start));   // 赶不上的，等它飞到下一格
+                }
+                agenda.Add(leave, time => Call(caller.Entity, kind, from, to, time, arrive));
+                start = Mathf.Max(start, arrive + call.Wait);
+                if (!early) perches[called.Id] = (cell, start);
+            }
+            var landed = new List<(int Id, float At)>();   // 换位置的两颗要互相看上一次是什么时候到的，所以整批排完再记
             foreach (var e in batch)
             {
                 if (e.Kind == EventKind.Died) continue;
                 bool released = e.Kind == EventKind.Released;
+                var (wait, moves) = released ? (0f, 0f) : MoveSecondsOf(e, batch, start);
                 var source = released && !IsReveal(e) ? EmitterOf(e.Other) : null;
-                float leave = start + (source != null ? source.Wait : 0f);
+                float leave = start + (source != null && !IsLastLink(e.Other) ? source.Wait : wait);
                 var arrival = !released || (e.From != e.To && !IsStretch(e)) ? source != null && source.SpreadSeconds > 0f ? Arrival.Spreads : Arrival.Flies : e.From == e.To ? Arrival.Grows : Arrival.Stretches;
-                float seconds = !released ? MoveSecondsOf(e.Entity) : arrival == Arrival.Spreads ? source.SpreadSeconds : arrival == Arrival.Flies ? timing.Release : IsReveal(e) && IsSeenInside(e.Other) ? 0f : timing.Grow, landing = leave + seconds;
+                float seconds = !released ? moves : arrival == Arrival.Spreads ? source.SpreadSeconds : arrival == Arrival.Flies ? timing.Release : IsReveal(e) && IsSeenInside(e.Other) ? 0f : timing.Grow, landing = leave + seconds;
                 if (source != null && source.Fx != null && sources.Add(e.Other.Id))
                 {
-                    var center = CenterOf(KindOf(e.Other), e.From);
+                    var center = CenterOf(KindOf(e.Other), HeadOf(e.Other, e.From));
                     agenda.Add(leave, _ => Fx.Play(source.Fx, 1f, center));
                 }
-                if (released) agenda.Add(leave, time => Emerge(e, time, seconds, arrival));
+                var origin = PositionOf(released ? HeadOf(e.Other, e.From) : e.From);
+                if (released) agenda.Add(leave, time => Emerge(e, origin, time, seconds, arrival));
                 else
                 {
-                    if (!IsWrap(e)) agenda.Add(start, time => Move(e, time, seconds));
-                    else
-                    {
-                        agenda.Add(start, time => LeaveBelt(e, time));
-                        agenda.Add(start + seconds / 2f, time => EnterBelt(e, time));
-                    }
+                    if (IsWrap(e)) agenda.Add(start, time => GoRound(e, time, seconds));
+                    else agenda.Add(start, time => Move(e, time, wait, seconds));
                     foreach (int cell in CellsOf(e.Entity, e.From)) Occupy(e.Entity, cell, start);
+                    landed.Add((e.Entity.Id, landing));
                 }
                 foreach (int cell in CellsOf(e.Entity, e.To)) Occupy(e.Entity, cell, landing);
                 settled = Mathf.Max(settled, landing);
             }
+            foreach (var (id, at) in landed) arrived[id] = at;
             foreach (var e in batch)
             {
                 if (e.Kind != EventKind.Died) continue;
@@ -334,9 +404,32 @@ namespace Match3.Client
                 foreach (int cell in CellsOf(e.Entity, e.To)) landing = Mathf.Max(landing, cellReady[cell]);
                 agenda.Add(landing, time => Vanish(e, time));
                 Occupy(e.Entity, e.To, landing);
-                if (reveals.TryGetValue(e.Entity.Id, out var inner)) agenda.Add(landing, time => Emerge(inner, time, 0f, Arrival.Grows));   // 露出来的同时又被顶替，只看得见它发动的效果
+                if (reveals.TryGetValue(e.Entity.Id, out var inner)) agenda.Add(landing, time => Emerge(inner, PositionOf(inner.From), time, 0f, Arrival.Grows));   // 露出来的同时又被顶替，只看得见它发动的效果
             }
             last = Mathf.Max(last, settled);
+        }
+
+        /// <summary>
+        /// 这一颗搬一次：动身前先等多久，路上用多久。和它互换位置的那一颗同走同到，用慢的那一颗的。
+        /// 刚到就接着走的，不用再等。
+        /// </summary>
+        (float Wait, float Seconds) MoveSecondsOf(GameEvent e, List<GameEvent> batch, float start)
+        {
+            var (wait, seconds) = Own(e);
+            foreach (var other in batch)
+            {
+                if (other.Kind != EventKind.Moved || other.From != e.To || other.To != e.From || other.Entity == e.Entity) continue;
+                var (longer, slower) = Own(other);
+                (wait, seconds) = (Mathf.Max(wait, longer), Mathf.Max(seconds, slower));
+            }
+            return (wait, seconds);
+
+            (float, float) Own(GameEvent one)
+            {
+                if (!LookOf(one.Entity).TryGetComponent(out MoveView move)) return (0f, timing.Move);
+                bool still = !arrived.TryGetValue(one.Entity.Id, out float before) || start > before;
+                return (still ? move.Wait : 0f, move.Seconds > 0f ? move.Seconds : timing.Move);
+            }
         }
 
         /// <summary>连着铺上的草地一起长出来：等铺它的那次攻击、铺它的那一颗，和这几格上的都演完。</summary>
@@ -496,6 +589,9 @@ namespace Match3.Client
         /// <summary>由它引起的事最早什么时候演：等它这一轮里演过的。它这一轮什么也没有演过，或者不知道是谁引起的，就等前面的都打出去。</summary>
         float CausedAt(Entity entity) => ready.ContainsKey(entity.Id) ? ReadyOf(entity) : settled;
 
+        /// <summary>两头往中间走的，两头都走到了才算碰上；别的不用等。</summary>
+        float MetAt(Entity entity) => lines.TryGetValue(entity.Id, out var line) && line.Kind == ChainKind.BothEnds ? line.Members.Max(member => ReadyOf(member)) : begin;
+
         /// <summary>这件事碰到的棋子和格子，什么时候都能演下一件事。</summary>
         float ReadyOf(in GameEvent e) => Mathf.Max(ReadyOf(e.Entity), cellReady[e.To]);
 
@@ -532,6 +628,13 @@ namespace Match3.Client
         EmitView EmitterOf(Entity source)
             => !source.IsNone && (pieces.ContainsKey(source.Id) || newcomers.ContainsKey(source.Id)) && LookOf(source).TryGetComponent(out EmitView emit) ? emit : null;
 
+        /// <summary>直接出现在格子里。是组合出来的，告诉它是怎么换的。</summary>
+        void Make(in GameEvent e)
+        {
+            Appear(e, CenterOf(e.Piece, e.To), made: true);
+            if (mixes.Remove(e.To, out var mix)) pieces[e.Entity.Id].PlayCombined(mix.Used, mix.Across);
+        }
+
         SeekView SeekOf(in GameEvent flight) => prefabs[flight.Piece].TryGetComponent(out SeekView seek) ? seek : null;
 
         /// <summary>要从上面掉下来的：原来就在的往下掉，和从顶上补充的。直接出现在格子里的不算。</summary>
@@ -550,7 +653,7 @@ namespace Match3.Client
         bool IsStretch(in GameEvent e) => e.Kind == EventKind.Released && e.From != e.To && state.Config.Pieces[e.Piece].Components.TryGet(out Spread _) && KindOf(e.Other) == e.Piece;
 
         /// <summary>直的一条传送，尾巴上的那一颗回到头上，中间隔着整条。</summary>
-        bool IsWrap(in GameEvent e) => belts.Contains(e.From) && !state.Board.Adjacent(e.From, e.To);
+        bool IsWrap(in GameEvent e) => belts.ContainsKey(e.From) && !state.Board.Adjacent(e.From, e.To);
 
         /// <summary>这个离场的，是被紧接着走进来的头吃掉的。</summary>
         bool IsEaten(IReadOnlyList<GameEvent> events, int i, int end)

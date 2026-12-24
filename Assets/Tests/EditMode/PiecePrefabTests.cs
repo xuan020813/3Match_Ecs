@@ -159,7 +159,9 @@ namespace Match3.Tests.EditMode
                 foreach (var look in view.All)
                 {
                     string name = AssetDatabase.GetAssetPath(look);
-                    CollectionAssert.Contains(bases, PrefabUtility.GetCorrespondingObjectFromSource(look.gameObject), name);
+                    var from = PrefabUtility.GetCorrespondingObjectFromSource(look.gameObject);
+                    while (from != null && !bases.Contains(from)) from = PrefabUtility.GetCorrespondingObjectFromSource(from);   // 可以在另一个外观上再改
+                    Assert.IsNotNull(from, name + " 不是从底板来的");
                     CollectionAssert.AreEquivalent(new[] { "Body", "Outline" }, look.transform.Cast<Transform>().Select(child => child.name), name);
                     Assert.AreSame(look.transform.Find("Outline"), ((Component)Get(look, "outline")).transform, name);
                     Assert.IsFalse(look.transform.Find("Outline").gameObject.activeSelf, name);

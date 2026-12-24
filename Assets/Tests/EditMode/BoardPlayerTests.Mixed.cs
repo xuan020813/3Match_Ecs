@@ -118,7 +118,7 @@ namespace Match3.Tests.EditMode
             {
                 rows.arraySize++;
                 var row = rows.GetArrayElementAtIndex(rows.arraySize - 1);
-                foreach (var one in new[] { "color", "axis", "direction", "health", "filled", "part" }) row.FindPropertyRelative(one).intValue = one == field ? value : 0;
+                foreach (var one in new[] { "color", "axis", "direction", "health", "filled", "part", "walked" }) row.FindPropertyRelative(one).intValue = one == field ? value : 0;
                 row.FindPropertyRelative("look").objectReferenceValue = Look(field + value);
             }
             if (piece.Components.TryGet(out PieceDirection _)) for (int facing = 1; facing <= 8; facing *= 2) Add("direction", facing);
@@ -129,10 +129,22 @@ namespace Match3.Tests.EditMode
             data.ApplyModifiedPropertiesWithoutUndo();
             if (piece.Layer != Layer.Main) foreach (var one in view.GetComponent<LookView>().All.Distinct()) AddJoins(one);
             if (piece.Components.TryGet(out RollUp _)) Configure<RollView>(view, ("seconds", 0.3f));
-            if (piece.Components.TryGet(out Chain _)) Configure<ChainView>(view, ("seconds", 0.3f));
+            if (piece.Components.TryGet(out Chain _))
+            {
+                var chain = new SerializedObject(Configure<ChainView>(view, ("seconds", 0.3f)));
+                chain.FindProperty("slides").boolValue = true;
+                chain.ApplyModifiedPropertiesWithoutUndo();
+            }
+            if (piece.Id == "fruit") Configure<CallView>(view, ("wait", 0.2f));
             if (piece.Components.TryGet(out Becomes _)) Configure<TurnView>(view, ("seconds", 0.2f));
             if (piece.Components.TryGet(out Producer _)) Configure<EmitView>(view, ("wait", 0.1f), ("spreadSeconds", piece.Id == "painter" ? 0.25f : 0f));
-            if (piece.Components.TryGet(out Climb _) || piece.Id == "harvester") Configure<MoveView>(view, ("seconds", 0.5f), ("height", 0.3f));
+            if (piece.Components.TryGet(out Climb _) || piece.Id == "harvester") Configure<MoveView>(view, ("wait", 0.2f), ("seconds", 0.5f), ("height", 0.3f));
+            if (piece.Id == "book")
+            {
+                var move = new SerializedObject(Configure<MoveView>(view, ("seconds", 0.4f)));
+                move.FindProperty("turnsLate").boolValue = true;
+                move.ApplyModifiedPropertiesWithoutUndo();
+            }
             if (piece.Id == "shrub" || piece.Id == "chest") Configure<DeathView>(view, ("before", 0.15f));
             return view;
         }
@@ -151,7 +163,7 @@ namespace Match3.Tests.EditMode
         {
             var joins = look.gameObject.AddComponent<JoinedPicture>();
             var data = new SerializedObject(joins);
-            foreach (var field in new[] { "links", "corners", "middles" })
+            foreach (var field in new[] { "links", "corners", "middles", "diagonals" })
             {
                 var list = data.FindProperty(field);
                 list.arraySize = 4;

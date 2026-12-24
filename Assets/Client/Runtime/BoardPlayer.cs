@@ -75,6 +75,8 @@ namespace Match3.Client
         readonly Dictionary<int, PieceView> pieces = new Dictionary<int, PieceView>();   // 实体编号 → 画面
         readonly Dictionary<PieceView, int> kinds = new Dictionary<PieceView, int>();    // 画面 → 哪种棋子，包括备用的
         readonly Dictionary<int, PieceView> gone = new Dictionary<int, PieceView>();     // 已经死亡，这一轮里还要用到的实体 → 画面
+        readonly Dictionary<int, Traits> cleared = new Dictionary<int, Traits>();        // 消除以后还要飞去叫别的棋子的实体 → 它当时的颜色和方向
+        readonly Dictionary<int, (Axes Used, Axes Across)> mixes = new Dictionary<int, (Axes, Axes)>();   // 组合发生在哪一格 → 用掉的是横是竖，左右换还是上下换
         readonly Dictionary<int, int> inside = new Dictionary<int, int>();               // 壳 → 里面看得见的那一颗，都是实体编号
         readonly Dictionary<int, (int Health, bool Full, ColorCounts? Colors)> openings = new Dictionary<int, (int, bool, ColorCounts?)>();   // 开局就装在壳里的实体 → 几点血，里面有没有东西，每种颜色还剩几次：露出来的事件里不写
         readonly List<Flight> flights = new List<Flight>();
@@ -112,6 +114,8 @@ namespace Match3.Client
         public bool Busy { get; private set; }
         /// <summary>棋盘上的棋子，不包括已经死亡和离场的。</summary>
         public IEnumerable<PieceView> Pieces => pieces.Values;
+        /// <summary>画面上看得见的，还有正在离场的，例如正在缩回去的一节。</summary>
+        public IEnumerable<PieceView> Seen => kinds.Keys.Where(piece => piece.gameObject.activeSelf);
 
         public bool TryGetView(Entity entity, out PieceView view) => pieces.TryGetValue(entity.Id, out view);
 
@@ -128,6 +132,8 @@ namespace Match3.Client
             openings.Clear();
             goals.Clear();
             reveals.Clear();
+            cleared.Clear();
+            mixes.Clear();
             Release();
             foreach (var piece in kinds.Keys)
                 if (piece.gameObject.activeSelf) Retire(piece);
@@ -295,17 +301,19 @@ namespace Match3.Client
         void SpendColor(Entity entity, Colors color, int left) { if (pieces.TryGetValue(entity.Id, out var piece)) piece.PlayColorSpent(color, left); }
 
         /// <summary>里面藏了东西，或者空了。</summary>
-        void Fill(Entity entity, bool full, PieceAct act, float seconds = 0f)
+        /// <param name="way">里面的往哪边跑。</param>
+        void Fill(Entity entity, bool full, PieceAct act, float seconds = 0f, Directions way = Directions.None)
         {
             if (!pieces.TryGetValue(entity.Id, out var piece)) return;   // 死亡时才拿出来的
-            piece.PlayFilled(full, act == PieceAct.Find ? ChangeKind.Found : act == PieceAct.Run ? ChangeKind.RanOut : full ? ChangeKind.Hid : ChangeKind.Cleared, Fx);
+            piece.PlayFilled(full, act == PieceAct.Find ? ChangeKind.Found : act == PieceAct.Run ? ChangeKind.RanOut : full || way != Directions.None ? ChangeKind.Hid : ChangeKind.Cleared, Fx, way);
             Acted?.Invoke(piece, act, seconds);
         }
 
-        void WindUp(Entity entity)
+        /// <param name="hit">挨打的就是它，不是跟着别的一起死亡的。</param>
+        void WindUp(Entity entity, bool hit)
         {
             var piece = pieces[entity.Id];
-            piece.PlayDying(Fx);
+            piece.PlayDying(hit, Fx);
             Acted?.Invoke(piece, PieceAct.WindUp, 0f);
         }
 
@@ -405,7 +413,8 @@ namespace Match3.Client
         }
 
         /// <summary>放出来的都盖在别的上面，到位才放下。壳里早就看得见的，提到平常那一层就行。</summary>
-        void Emerge(in GameEvent e, float start, float seconds, Arrival arrival)
+        /// <param name="from">从哪里放出来。</param>
+        void Emerge(in GameEvent e, Vector3 from, float start, float seconds, Arrival arrival)
         {
             var to = CenterOf(e.Piece, e.To);
             if (pieces.TryGetValue(e.Entity.Id, out var seen))
@@ -417,7 +426,7 @@ namespace Match3.Client
                 return;
             }
             bool inPlace = arrival == Arrival.Grows;
-            Appear(e, inPlace ? to : arrival == Arrival.Spreads ? (PositionOf(e.From) + to) / 2f : PositionOf(e.From), made: inPlace);
+            Appear(e, inPlace ? to : arrival == Arrival.Spreads ? (from + to) / 2f : from, made: inPlace);
             var piece = pieces[e.Entity.Id];
             if (seconds > 0f) piece.Raise();
             if (arrival != Arrival.Flies) { if (seconds > 0f) tweens.Grow(piece.transform, start, seconds, _ => piece.Lower(), from: arrival == Arrival.Spreads ? 0.5f : 0f); }
@@ -432,35 +441,49 @@ namespace Match3.Client
             Acted?.Invoke(piece, PieceAct.Release, seconds);
         }
 
-        void Move(in GameEvent e, float start, float seconds)
+        /// <param name="wait">先在原地演多久才走。</param>
+        void Move(in GameEvent e, float start, float wait, float seconds)
         {
             var piece = pieces[e.Entity.Id];
-            Settle(e.Entity, kinds[piece], e.To);
+            bool own = piece.TryGetComponent(out MoveView move);
+            var entity = e.Entity;
+            Settle(entity, kinds[piece], e.To);
+            if (own && move.TurnsLate) frozen.Add(entity.Id);
             Join();   // 先朝向新的那一边，再动身
-            piece.PlayMove(PositionOf(e.To) - PositionOf(e.From), Fx);
-            tweens.Move(piece.transform, CenterOf(kinds[piece], e.To), start, seconds, _ => piece.PlayArrived(Fx), piece.TryGetComponent(out MoveView move) ? move.Height : 0f);
+            piece.PlayMove(PositionOf(e.To) - PositionOf(e.From), Fx, own ? Mathf.Max(0f, move.Wait - wait) : 0f);
+            Carry(e.From);
+            tweens.Move(piece.transform, CenterOf(kinds[piece], e.To), start + wait, seconds, _ =>
+            {
+                piece.PlayArrived(Fx);
+                TurnRound(entity, piece, move);
+            }, own ? move.Height : 0f, own && move.Steady);
+            Acted?.Invoke(piece, PieceAct.Move, wait + seconds);
+        }
+
+        /// <summary>从传送的尾巴回到头上，不从中间横穿过去：一个照样往前滑一格出去，另一个同时从头的后面滑进来。</summary>
+        void GoRound(in GameEvent e, float start, float seconds)
+        {
+            var piece = pieces[e.Entity.Id];
+            int kind = kinds[piece];
+            var (health, full) = piece.Look.State;
+            var leaving = Take(kind, piece.Look.Traits, health, piece.transform.localPosition);
+            leaving.PlayFilled(full);
+            tweens.Move(leaving.transform, leaving.transform.localPosition + WayOf(e.From), start, seconds, _ => Retire(leaving));
+            var to = CenterOf(kind, e.To);
+            piece.transform.localPosition = to - WayOf(e.To);
+            Settle(e.Entity, kind, e.To);
+            Carry(e.From);
+            tweens.Move(piece.transform, to, start, seconds, _ => piece.PlayArrived(Fx));
             Acted?.Invoke(piece, PieceAct.Move, seconds);
         }
 
-        /// <summary>这一颗搬一次用多久。</summary>
-        float MoveSecondsOf(Entity entity) => LookOf(entity).TryGetComponent(out MoveView move) && move.Seconds > 0f ? move.Seconds : timing.Move;
+        /// <summary>这一格的传送往哪边送一格。</summary>
+        Vector3 WayOf(int cell) => belts.TryGetValue(cell, out var belt) ? Facing.StepOf(belt.Look.Traits.Direction) : Vector3.zero;
 
-        /// <summary>从传送的尾巴上出去：在那里缩小。</summary>
-        void LeaveBelt(in GameEvent e, float start)
+        /// <summary>从这一格搬走了。铺着传送的，传送自己也动一下。</summary>
+        void Carry(int cell)
         {
-            var piece = pieces[e.Entity.Id];
-            tweens.Shrink(piece.transform, start, timing.Move / 2f);
-            Acted?.Invoke(piece, PieceAct.Move, timing.Move);
-        }
-
-        /// <summary>接着从头上长出来。</summary>
-        void EnterBelt(in GameEvent e, float start)
-        {
-            var piece = pieces[e.Entity.Id];
-            piece.transform.localPosition = CenterOf(kinds[piece], e.To);
-            Settle(e.Entity, kinds[piece], e.To);
-            piece.transform.localScale = prefabs[kinds[piece]].transform.localScale;
-            tweens.Grow(piece.transform, start, timing.Move / 2f);
+            if (belts.TryGetValue(cell, out var belt) && belt.TryGetComponent(out CarryView carry)) carry.Carry(WayOf(cell));
         }
 
         void Land(Transform faller)
@@ -499,18 +522,41 @@ namespace Match3.Client
         /// <param name="made">直接出现在格子里，例如合成出来的。</param>
         void Appear(Entity entity, int kind, Traits traits, (int Health, bool Full, ColorCounts? Colors) now, Vector3 position, bool made)
         {
+            var piece = Take(kind, traits, now.Health, position);
+            piece.PlayFilled(now.Full);
+            piece.PlayColorsLeft(now.Colors);
+            if (made) piece.PlayMade();
+            pieces.Add(entity.Id, piece);
+            if (Busy) Acted?.Invoke(piece, PieceAct.Appear, 0f);   // 开局摆上去的不算
+        }
+
+        /// <summary>拿一个这种棋子的画面摆在这里，用完了要 <see cref="Retire"/>。</summary>
+        PieceView Take(int kind, Traits traits, int health, Vector3 position)
+        {
             var piece = spares[kind].Count > 0 ? spares[kind].Pop() : Object.Instantiate(prefabs[kind], root);
             piece.Prepare();
             piece.transform.localPosition = position;
             piece.transform.localScale = prefabs[kind].transform.localScale;
             piece.gameObject.SetActive(true);
-            piece.Show(state.Config.Pieces[kind], traits, now.Health);
-            piece.PlayFilled(now.Full);
-            piece.PlayColorsLeft(now.Colors);
-            if (made) piece.PlayMade();
-            pieces.Add(entity.Id, piece);
+            piece.Show(state.Config.Pieces[kind], traits, health);
             kinds[piece] = kind;
-            if (Busy) Acted?.Invoke(piece, PieceAct.Appear, 0f);   // 开局摆上去的不算
+            return piece;
+        }
+
+        /// <summary>消除了的 <paramref name="gone"/> 照原来的样子跳到它叫动的那一颗身上。它自己的死亡已经演过，这是另外的一个。</summary>
+        void Call(Entity gone, int kind, Vector3 from, Vector3 to, float start, float landing)
+        {
+            if (!cleared.Remove(gone.Id, out var traits)) return;
+            state.Config.Pieces[kind].Components.TryGet(out Health health);
+            var piece = Take(kind, traits, health.Max, from);
+            var call = piece.GetComponent<CallView>();
+            piece.Raise();
+            call.Leave(Fx, landing - start);
+            tweens.Move(piece.transform, to, start, landing - start, _ =>
+            {
+                call.Arrive(Fx);
+                Retire(piece);
+            }, call.Height);
         }
 
         /// <summary>
@@ -541,13 +587,14 @@ namespace Match3.Client
 
         /// <summary>
         /// 要合成的滑过去再不见；玩家互换的两个组合时，拖的那个像交换一样移到对方身上，对方不动。
-        /// 其余的，不管是死亡、被吃掉还是自己离场，都放死亡特效，棋子立刻不见；没有配特效的，缩小消失。被顶替的总是立刻不见，新的已经落在它身上。
+        /// 其余的，不管是死亡、被吃掉还是自己离场，都放死亡特效，棋子立刻不见；没有配特效的，缩小消失。被顶替的当场收走，什么也不放，免得挡住落在它身上的新的那颗。
         /// </summary>
         void Vanish(in GameEvent e, float start)
         {
             var piece = pieces[e.Entity.Id];
             float fold = FoldOf(e.Entity), roll = RollOf(e.Entity);
             pieces.Remove(e.Entity.Id);
+            if (called.Contains(e.Entity.Id) && piece.Look != null) cleared[e.Entity.Id] = piece.Look.Traits;
             LoseInside(e);
             if (fold > 0f)
             {
@@ -576,7 +623,7 @@ namespace Match3.Client
                 Acted?.Invoke(piece, PieceAct.Merge, timing.Merge);
                 return;
             }
-            bool hidden = piece.PlayRemove(Fx) || (died && e.Value != 0);
+            bool hidden = (died && e.Value != 0) || piece.PlayRemove(Fx);
             if (hidden) Retire(piece);
             else tweens.Shrink(piece.transform, start, timing.Shrink, _ => Retire(piece));
             Acted?.Invoke(piece, died ? PieceAct.Die : PieceAct.Leave, hidden ? 0f : timing.Shrink);
@@ -585,6 +632,10 @@ namespace Match3.Client
         /// <summary>组合：在 <paramref name="target"/> 上的不动，另一个移过去盖在它上面。到位以后两个一起不见。</summary>
         void Combine(PieceView piece, int from, int target, float start)
         {
+            mixes.TryGetValue(target, out var mix);
+            if (piece.Look != null && piece.Look.Traits.Axis != Axes.None) mix.Used = piece.Look.Traits.Axis;
+            if (from != target) mix.Across = state.Board.Y(from) == state.Board.Y(target) ? Axes.Horizontal : Axes.Vertical;
+            mixes[target] = mix;
             if (from == target)
             {
                 tweens.Move(piece.transform, PositionOf(target), start, timing.Swap, done: _ => Retire(piece));

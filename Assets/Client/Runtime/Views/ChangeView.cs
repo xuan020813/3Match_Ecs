@@ -25,17 +25,19 @@ namespace Match3.Client
         public struct Row
         {
             [SerializeField] ChangeKind when;
+            [Tooltip("里面的往这边跑时才放；不选就不看")]
+            [SerializeField] Directions way;
             [SerializeField] GameObject fx;
 
-            public ChangeKind When => when;
             public GameObject Fx => fx;
+            public bool Suits(ChangeKind kind, Directions side) => when == kind && (way == Directions.None || way == side);
         }
 
         [SerializeField, Label("什么时候，放什么")] List<Row> rows = new List<Row>();
 
-        public override void OnChanged(ChangeKind kind, FxPool fx)
+        public override void OnChanged(ChangeKind kind, Directions way, FxPool fx)
         {
-            foreach (var row in rows) if (row.When == kind && row.Fx != null) fx.PlayWith(View, row.Fx, 1f);
+            foreach (var row in rows) if (row.Suits(kind, way) && row.Fx != null) fx.PlayWith(View, row.Fx, 1f);
         }
 
         public override void PrepareFx(FxPool fx, int each) { foreach (var row in rows) if (row.Fx != null) fx.Prepare(row.Fx, 1f, 1); }

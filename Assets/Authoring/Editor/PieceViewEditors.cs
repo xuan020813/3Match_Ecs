@@ -209,6 +209,19 @@ namespace Match3.Authoring.Editor
         }
     }
 
+    /// <summary>一行：从哪边转到哪边，动画。</summary>
+    [CustomPropertyDrawer(typeof(MoveView.Turn))]
+    sealed class TurnDrawer : PropertyDrawer
+    {
+        public override void OnGUI(Rect position, SerializedProperty property, GUIContent label)
+        {
+            var row = new Rows(position).Next();
+            Rows.Field(Rows.Part(row, 0, 3), "从", 18f, property.FindPropertyRelative("from"));
+            Rows.Field(Rows.Part(row, 1, 3), "到", 18f, property.FindPropertyRelative("to"));
+            Rows.Field(Rows.Part(row, 2, 3), "播", 18f, property.FindPropertyRelative("clip"));
+        }
+    }
+
     /// <summary>一行：什么时候，特效。</summary>
     [CustomPropertyDrawer(typeof(ChangeView.Row))]
     sealed class ChangeRowDrawer : PropertyDrawer

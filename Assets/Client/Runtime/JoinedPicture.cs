@@ -25,7 +25,7 @@ namespace Match3.Client
     /// <summary>一颗棋子和旁边的怎么连着。</summary>
     public readonly struct Joined
     {
-        public Joined(Links all, Links alike = default, Vector2Int at = default, ChainPart part = 0, int count = 1, Vector3? center = null, bool bare = false)
+        public Joined(Links all, Links alike = default, Vector2Int at = default, ChainPart part = 0, int count = 1, Vector3? center = null, bool bare = false, int above = 0, Vector3 crown = default)
         {
             All = all;
             Alike = alike;
@@ -34,6 +34,8 @@ namespace Match3.Client
             Count = count;
             Center = center;
             Bare = bare;
+            Above = above;
+            Crown = crown;
         }
 
         /// <summary>和同一片的。链条、传送带只算前一节和后一节。</summary>
@@ -50,6 +52,10 @@ namespace Match3.Client
         public readonly Vector3? Center;
         /// <summary>同一组里没有别的棋子和自己叠在同一格。例如靶子没了的架子。</summary>
         public readonly bool Bare;
+        /// <summary>正上方连着的有几颗是同一片的。</summary>
+        public readonly int Above;
+        /// <summary>这一片最上面一排的正中，从自己量起。</summary>
+        public readonly Vector3 Crown;
         public Directions Sides => All.Sides;
     }
 
@@ -73,6 +79,8 @@ namespace Match3.Client
         [SerializeField, Label("内角")] GameObject[] corners = new GameObject[0];
         [Tooltip("4 个，从右上起顺时针。两边和斜着的那一格都连着时才显示")]
         [SerializeField, Label("四格之间")] GameObject[] middles = new GameObject[0];
+        [Tooltip("4 个，从右上起顺时针。只有斜着的那一格是同类、两边都没有连时才显示")]
+        [SerializeField, Label("斜角")] GameObject[] diagonals = new GameObject[0];
         [Tooltip("4 个：上、下、左、右。那一边连着才显示")]
         [SerializeField, Label("连接处")] GameObject[] links = new GameObject[0];
         [Tooltip("4 个：上、下、左、右。那一边没有连着才显示")]
@@ -99,6 +107,7 @@ namespace Match3.Client
                 bool turns = (now.Sides & Beside[i]) == Beside[i], filled = (now.Corners & 1 << i) != 0, linked = (now.Sides & Sides[i]) != 0;
                 Show(corners, i, turns && !filled);
                 Show(middles, i, turns && filled);
+                Show(diagonals, i, filled && (now.Sides & Beside[i]) == 0);
                 Show(links, i, linked);
                 Show(edges, i, !linked);
             }

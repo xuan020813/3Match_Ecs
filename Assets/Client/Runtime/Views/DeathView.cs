@@ -42,12 +42,18 @@ namespace Match3.Client
         [Tooltip("演完以后才算死亡，格子才空出来")]
         [SerializeField, Label("死前先演多久"), Min(0f)] float before;
         [SerializeField, Label("死前本体播什么"), CanBeEmpty] AnimationClip clip;
+        [Tooltip("整片一起死亡时，别的几颗保持原样")]
+        [SerializeField, Label("只有挨打的那颗播")] bool hitOnly;
         [SerializeField, Label("特效一开始演就放")] bool early;
+        [Tooltip("例如往前开走的：不等它演完，上面的就能掉下来")]
+        [SerializeField, Label("一开始演就空出格子")] bool frees;
 
         Traits traits;
         Colors wanted;   // 自己没有颜色，要收集的有颜色，就跟着它
         bool acted;      // 死前那一段演过了
         Joined joined;
+
+        public bool Frees => frees;
 
         public override void OnShow(PieceDef piece, Traits newTraits, int health) => (traits, wanted, acted, joined) = (newTraits, Colors.None, false, default);
         public override void OnRecolored(Traits newTraits) => traits = newTraits;
@@ -56,10 +62,10 @@ namespace Match3.Client
 
         public override float SecondsBeforeDying(FxPool pool) => before;
 
-        public override void OnDying(FxPool pool)
+        public override void OnDying(bool hit, FxPool pool)
         {
             acted = before > 0f;
-            if (clip != null && View.Look != null) View.Look.Perform(clip);
+            if (clip != null && View.Look != null && (hit || !hitOnly)) View.Look.Perform(clip);
             if (acted && early) Play(pool);
         }
 
@@ -81,12 +87,7 @@ namespace Match3.Client
         }
 
         /// <summary>跟着朝向转。写明了只在哪个朝向放的，也一样转。</summary>
-        void Turned(GameObject instance, GameObject prefab, Traits now)
-        {
-            if (drawn != Directions.None && now.Direction != Directions.None) instance.transform.localRotation = Quaternion.Euler(0f, 0f, AngleOf(now.Direction) - AngleOf(drawn)) * prefab.transform.localRotation;
-        }
-
-        static float AngleOf(Directions direction) => direction == Directions.Up ? 90f : direction == Directions.Left ? 180f : direction == Directions.Down ? 270f : 0f;
+        void Turned(GameObject instance, GameObject prefab, Traits now) => instance.transform.localRotation = Facing.Turn(drawn, now.Direction) * prefab.transform.localRotation;
 
         public override void PrepareFx(FxPool pool, int each)
         {

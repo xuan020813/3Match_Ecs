@@ -289,9 +289,9 @@ namespace Match3.Tests.EditMode
             Assert.IsTrue(timeline.Others.All(row => row.Spans.Single().Start < timeline.DiedAt + 0.5f), "第一遍就都打掉了");
         }
 
-        /// <summary>用不上的那几格，画面卡片里不显示：只炸一遍的没有「每遍间隔」和「间隔特效」，不分横竖的没有「按方向」。</summary>
-        [TestCase("bomb", "fxByAxis", "interval", "between")]
-        [TestCase("rocket", "interval", "between")]
+        /// <summary>用不上的那几格，画面卡片里不显示：只炸一遍的没有「每遍间隔」和「间隔特效」，不分横竖的没有「按方向」，没有前摇的不问怎么换成的。</summary>
+        [TestCase("bomb", "fxByAxis", "interval", "between", "windUpSideways", "windUpUpright")]
+        [TestCase("rocket", "interval", "between", "windUpSideways", "windUpUpright")]
         [TestCase("super-rainbow-rainbow", "fxByAxis")]
         public void The_blast_card_only_asks_for_what_the_piece_can_use(string id, params string[] unused)
         {

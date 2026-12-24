@@ -165,7 +165,7 @@ namespace Match3.Authoring.Editor
         static string TextOf(SerializedProperty row)
         {
             var parts = new List<string>();
-            foreach (var (field, type) in new[] { ("color", typeof(Colors)), ("axis", typeof(Axes)), ("direction", typeof(Directions)), ("filled", typeof(Filled)), ("part", typeof(ChainPart)) })
+            foreach (var (field, type) in new[] { ("color", typeof(Colors)), ("axis", typeof(Axes)), ("direction", typeof(Directions)), ("filled", typeof(Filled)), ("part", typeof(ChainPart)), ("walked", typeof(Walked)) })
             {
                 int value = row.FindPropertyRelative(field).intValue;
                 if (value != 0) parts.Add(Labels.Of(type).First(label => label.Value == value).Name);
@@ -183,11 +183,12 @@ namespace Match3.Authoring.Editor
             var direction = (Directions)row.FindPropertyRelative("direction").intValue;
             var filled = (Filled)row.FindPropertyRelative("filled").intValue;
             var part = (ChainPart)row.FindPropertyRelative("part").intValue;
+            var walked = (Walked)row.FindPropertyRelative("walked").intValue;
             int health = row.FindPropertyRelative("health").intValue;
             var parts = new[]
             {
                 color == Colors.None ? "" : color.ToString(), axis == Axes.None ? "" : axis.ToString(), direction == Directions.None ? "" : direction.ToString(),
-                health == 0 ? "" : Mathf.Max(0, health).ToString(), filled == 0 ? "" : filled.ToString(), part == 0 ? "" : part.ToString(),
+                health == 0 ? "" : Mathf.Max(0, health).ToString(), filled == 0 ? "" : filled.ToString(), part == 0 ? "" : part.ToString(), walked == 0 ? "" : walked == Walked.Yes ? "walked" : "still",
             };
             return string.Join("-", parts.Where(one => one.Length > 0).DefaultIfEmpty("look")).ToLowerInvariant();
         }
@@ -205,6 +206,7 @@ namespace Match3.Authoring.Editor
             def.Components.TryGet(out PieceColor color);
             def.Components.TryGet(out PieceAxis axis);
             def.Components.TryGet(out Health health);
+            bool walks = def.Components.TryGet(out Chain chain) && chain.Kind != ChainKind.TailRetracts;
             bool chained = def.Components.TryGet(out Chain _) || ChainOrder.Feeds(def, PieceLibrary.All().Where(other => !other.HasBrokenCards).Select(other => other.ToDef()));
             var all = new[]
             {
@@ -214,6 +216,7 @@ namespace Match3.Authoring.Editor
                 new Condition { Field = "health", Name = "血量", All = "每少一点一行", Options = HealthsOf(def, health.Max) },
                 new Condition { Field = "filled", Name = "里面", All = "有的、空的各一行", Options = OptionsOf(typeof(Filled), def.Components.TryGet(out Hides _) ? ~0 : 0) },
                 new Condition { Field = "part", Name = "哪一节", All = "头、中间、尾各一行", Options = OptionsOf(typeof(ChainPart), chained ? ~0 : 0) },
+                new Condition { Field = "walked", Name = "走过没有", All = "走过的、没走的各一行", Options = OptionsOf(typeof(Walked), walks ? ~0 : 0) },
             };
             return all.Where(condition => condition.Options.Count > (condition.Field == "health" ? 0 : 1));   // 满血就是「默认」，不列
         }
@@ -248,7 +251,7 @@ namespace Match3.Authoring.Editor
                 {
                     rows.arraySize++;
                     var row = rows.GetArrayElementAtIndex(rows.arraySize - 1);   // Unity 会照抄前一行
-                    foreach (string one in new[] { "color", "axis", "direction", "health", "filled", "part" }) row.FindPropertyRelative(one).intValue = one == field ? value : 0;
+                    foreach (string one in new[] { "color", "axis", "direction", "health", "filled", "part", "walked" }) row.FindPropertyRelative(one).intValue = one == field ? value : 0;
                     row.FindPropertyRelative("look").objectReferenceValue = null;
                 }
                 rows.serializedObject.ApplyModifiedProperties();

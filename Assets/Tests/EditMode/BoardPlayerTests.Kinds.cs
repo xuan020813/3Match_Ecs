@@ -122,6 +122,32 @@ namespace Match3.Tests.EditMode
             public int Shown => looks.IndexOf(view.Look.Shown);
         }
 
+        /// <summary>自己没有颜色的，按它要收集的颜色选样子。</summary>
+        [Test]
+        public void What_it_collects_can_choose_the_look()
+        {
+            var book = new LookBook(this, ("color", (int)Colors.Blue));
+            book.View.Show(pieces[KindOf("collector")], default);
+            Assert.AreEqual(0, book.Shown);
+            book.View.PlayGoal(new[] { new Collect(KindOf("fruit"), 3, Colors.Blue) }, new[] { 3 }, null);
+            Assert.AreEqual(1, book.Shown);
+            book.View.Show(pieces[KindOf("collector")], default);
+            Assert.AreEqual(0, book.Shown);
+        }
+
+        /// <summary>搬动过的，从动身起就换样子，再上场又算没走过。</summary>
+        [Test]
+        public void Having_walked_can_choose_the_look()
+        {
+            var book = new LookBook(this, ("walked", (int)Walked.Yes));
+            book.View.Show(pieces[KindOf("book")], default);
+            Assert.AreEqual(0, book.Shown);
+            book.View.PlayMove(Vector3.right, null);
+            Assert.AreEqual(1, book.Shown);
+            book.View.Show(pieces[KindOf("book")], default);
+            Assert.AreEqual(0, book.Shown);
+        }
+
         /// <summary>朝哪边、里面有没有东西，各能选一个样子。上场时没有说的，里面就是空的。</summary>
         [Test]
         public void Facing_and_being_filled_can_have_looks_of_their_own()
@@ -402,7 +428,7 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual((frog, red), (ViewOf(Main(falling, 0)), ViewOf(Main(falling, 3))));
         }
 
-        /// <summary>一条传送上的一起往前一格；最后一颗在尾巴上缩小，再从头上长出来，不从中间横穿过去。壳里面看得见的跟着。</summary>
+        /// <summary>一条传送上的一起往前一格；最后一颗从尾巴上滑出去一格，同时从头的后面滑进来，不从中间横穿过去。壳里面看得见的跟着。</summary>
         [Test]
         public void The_last_one_on_a_belt_comes_back_in_at_the_head()
         {
@@ -411,23 +437,25 @@ namespace Match3.Tests.EditMode
             var sandbox = Set(Laid(new[] { "RG.t##", "#####x" }, ground: new[] { "bbbb..", "......" }));
             Entity last = Main(falling, 3), held = HeldIn(3), first = Main(falling, 0);
             Meet();
+            int before = root.GetComponentsInChildren<PieceView>().Length;
             Assert.IsTrue(sandbox.Destroy(11).Legal);
             player.Play(falling.Events);
-            var start = Vector3.zero;
-            var end = new Vector3(3f, 0f);
-            float move = new BoardTiming().Move;
+            float furthest = 0f;
             PieceView cart = ViewOf(last), inside = ViewOf(held);
-            bool shrank = false;
             for (float time = Frame; player.Busy; time += Frame)
             {
                 player.Advance(Frame);
-                bool leaving = time < move / 2f - Frame / 2f;
-                Assert.AreEqual(leaving ? end : start, cart.transform.localPosition, "第 " + time + " 秒");
+                var at = cart.transform.localPosition;
+                Assert.That(at.x, Is.InRange(-1f, 0f), "第 " + time + " 秒");
+                Assert.AreEqual(0f, at.y);
+                Assert.AreEqual(Vector3.one, cart.transform.localScale);
+                var shown = root.GetComponentsInChildren<PieceView>();
+                furthest = Mathf.Max(furthest, shown.Max(one => one.transform.localPosition.x));
                 Assert.AreEqual((cart.transform.localPosition, cart.transform.localScale), (inside.transform.localPosition, inside.transform.localScale));
-                shrank |= cart.transform.localScale.x < 0.2f;
             }
-            Assert.IsTrue(shrank);
-            Assert.AreEqual(Vector3.one, cart.transform.localScale);
+            Assert.That(furthest, Is.InRange(3.5f, 5f), "从尾巴上滑出去");
+            Assert.AreEqual(before - 1, root.GetComponentsInChildren<PieceView>().Length, "滑出去的收走了，只少了打掉的那一个箱子");
+            Assert.AreEqual(Vector3.zero, cart.transform.localPosition);
             Assert.AreEqual(last, Main(falling, 0));
             Assert.AreEqual(new Vector3(1f, 0f), ViewOf(first).transform.localPosition);
         }

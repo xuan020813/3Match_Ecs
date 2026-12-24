@@ -15,7 +15,7 @@ namespace Match3.Client
             public Transform Target;
             public Vector3 From, To;
             public bool Scale;
-            public bool Falls;
+            public bool Falls, Steady;
             public float Lead;   // 到 Start 为止已经掉了多久，是这一段时长的一半的几倍
             public float Height;
             public float Start, End;
@@ -26,11 +26,11 @@ namespace Match3.Client
 
         public bool Busy => active.Count > 0;
 
-        /// <summary>匀滑地起步和停下。</summary>
+        /// <summary>匀滑地起步和停下；<paramref name="steady"/> 就一直一样快。</summary>
         /// <param name="done">到位时调用。</param>
         /// <param name="height">走一条抛物线，最多高出这么多。</param>
-        public void Move(Transform target, Vector3 to, float start, float duration, Action<Transform> done = null, float height = 0f)
-            => active.Add(new Tween { Target = target, From = target.localPosition, To = to, Start = start, End = start + duration, Height = height, Done = done });
+        public void Move(Transform target, Vector3 to, float start, float duration, Action<Transform> done = null, float height = 0f, bool steady = false)
+            => active.Add(new Tween { Target = target, From = target.localPosition, To = to, Start = start, End = start + duration, Height = height, Steady = steady, Done = done });
 
         /// <summary>掉下去，越来越快。</summary>
         /// <param name="already">到 <paramref name="start"/> 为止已经掉了多久，接着那时的速度往下掉。</param>
@@ -56,7 +56,7 @@ namespace Match3.Client
             {
                 var tween = active[i];
                 float t = now >= tween.End ? 1f : Mathf.InverseLerp(tween.Start, tween.End, now);
-                float way = tween.Falls ? t * (t + tween.Lead) / (1f + tween.Lead) : t * t * (3f - 2f * t);
+                float way = tween.Falls ? t * (t + tween.Lead) / (1f + tween.Lead) : tween.Steady ? t : t * t * (3f - 2f * t);
                 var value = Vector3.LerpUnclamped(tween.From, tween.To, way) + Vector3.up * (tween.Height * 4f * way * (1f - way));
                 if (tween.Scale) tween.Target.localScale = value;
                 else tween.Target.localPosition = value;

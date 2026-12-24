@@ -229,7 +229,7 @@ namespace Match3.Authoring.Editor
             NameOthers(sandbox.State);
             if (last is PreviewMove move) Play(sandbox, move);
             FocusAlive = sandbox.State.World.IsAlive(focus);
-            if (!recording) clock.Advance(player.Fx, player.Pieces, 0f);
+            if (!recording) clock.Advance(player.Fx, player.Seen, 0f);
         }
 
         /// <summary>让核心算出结果，再按结果播放，和 <see cref="PlayController.Submit"/> 一样。</summary>
@@ -279,8 +279,8 @@ namespace Match3.Authoring.Editor
             RememberFx();
             knownBodies.Clear();
             player.Advance(seconds);
-            foreach (var piece in player.Pieces) Animate(piece, seconds);
-            if (!recording) clock.Advance(player.Fx, player.Pieces, seconds);
+            foreach (var piece in player.Seen) Animate(piece, seconds);
+            if (!recording) clock.Advance(player.Fx, player.Seen, seconds);
         }
 
         void OnActed(PieceView piece, PieceAct act, float seconds)

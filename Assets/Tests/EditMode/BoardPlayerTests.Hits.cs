@@ -119,6 +119,24 @@ namespace Match3.Tests.EditMode
             CollectionAssert.AreEqual(new[] { 2, 2 }, Tags().Select(tag => tag.Left));
         }
 
+        /// <summary>有朝向的，牌子可以挂在它的后面，收集到的特效跟着朝向转。</summary>
+        [Test]
+        public void A_tag_can_hang_behind_what_faces_somewhere()
+        {
+            Collecting(new Collect(KindOf("fruit"), 3, Colors.Red));
+            var view = Object.Instantiate(views[KindOf("collector")], root);
+            var data = Wire(Configure<GoalView>(view, ("behind", 0.6f)), "collectFx", Effect("got"));
+            data.FindProperty("drawn").intValue = (int)Directions.Right;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            view.Prepare();
+            view.Show(pieces[KindOf("collector")], Directions.Up);
+            view.PlayGoal(new[] { new Collect(KindOf("fruit"), 3, Colors.Red) }, new[] { 3 }, new GoalPlace(Vector3.zero, 2));
+            Assert.AreEqual(new Vector3(0f, -0.6f), Tags().Single().At);
+            view.PlayCollected(0, 2, player.Fx);
+            var got = player.Fx.Active.Single(one => one.Instance.name.StartsWith("got")).Instance.transform;
+            Assert.AreEqual((new Vector3(0f, -0.6f), 90f), (got.localPosition, Mathf.Round(got.localEulerAngles.z)));
+        }
+
         /// <summary>几条要求几块牌子并排，够了的那一块先收掉。全部够了，牌子先拉下来，再整组一起死亡。</summary>
         [Test]
         public void A_group_dies_together_after_the_last_tag_is_pulled()

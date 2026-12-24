@@ -36,6 +36,8 @@ namespace Match3.Client
         [SerializeField, Label("挨打"), CanBeEmpty] AnimationClip hurt;
         [Tooltip("没有挨打，自己变成这个样子时播：回血、换色、藏了东西。播完回到「平常」")]
         [SerializeField, Label("变成这样"), CanBeEmpty] AnimationClip turned;
+        [Tooltip("换成别的颜色时，旧的这个留在新的上面，播完这一段才收走，例如淡出")]
+        [SerializeField, Label("换色时退场"), CanBeEmpty] AnimationClip leave;
         [Tooltip("本体里别的播放器，挨打时也各播一段")]
         [SerializeField, Label("挨打时一起播")] List<Along> along = new List<Along>();
 
@@ -47,6 +49,31 @@ namespace Match3.Client
         ColorSlot[] slots;
         JoinedPicture[] joins;
         float idleAt;   // 下一次偶尔播一段是什么时候，0 是还没定
+        /// <summary>已经换成别的了，正在演退场。</summary>
+        internal bool Leaving { get; private set; }
+
+        internal void Show()
+        {
+            Leaving = false;
+            transform.localPosition = Vector3.zero;
+            gameObject.SetActive(true);
+        }
+
+        internal void Hide()
+        {
+            Leaving = false;
+            gameObject.SetActive(false);
+        }
+
+        /// <summary>换成了别的颜色：演完退场再不见。没有配就立刻不见。</summary>
+        internal void Leave()
+        {
+            if (player == null || leave == null) { Hide(); return; }
+            Highlight(false);
+            Leaving = true;
+            transform.localPosition = new Vector3(0f, 0f, -0.01f);   // 图的先后都一样，靠近镜头的画在上面
+            player.Play(leave);
+        }
 
         internal void Rest()
         {
@@ -75,11 +102,12 @@ namespace Match3.Client
         /// <summary>播这一段，直到下一次上场。空着就不动。</summary>
         internal void Perform(AnimationClip clip) { if (player != null && clip != null) player.Play(clip); }
         /// <summary>播这一段，播完回到平常。</summary>
-        internal void Act(AnimationClip clip) { if (player != null && clip != null) player.Play(clip, then: rest); }
+        internal void Act(AnimationClip clip, float from = 0f) { if (player != null && clip != null) player.Play(clip, from, rest); }
 
         void Update()
         {
-            if (idle.Length == 0 || player == null) return;
+            if (Leaving && player.Finished) { Hide(); return; }
+            if (Leaving || idle.Length == 0 || player == null) return;
             if (player.Clip != rest) idleAt = 0f;   // 正在演别的
             else if (idleAt == 0f) idleAt = Time.time + UnityEngine.Random.Range(idleFrom, idleTo);
             else if (Time.time >= idleAt) Act(idle[UnityEngine.Random.Range(0, idle.Length)]);

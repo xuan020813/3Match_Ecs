@@ -30,13 +30,15 @@ namespace Match3.Client
         readonly Dictionary<int, bool> joining = new Dictionary<int, bool>();     // 哪种棋子要看旁边
         readonly Dictionary<(int Cell, int Kind, int Group), (PieceLook Look, Directions Carries)> spotted = new Dictionary<(int, int, int), (PieceLook, Directions)>();
         readonly Dictionary<(int Cell, int Group), int> stacks = new Dictionary<(int, int), int>();
-        readonly Dictionary<(int Cell, int Kind, int Group), (int First, int Count, Vector3 Center)> patches = new Dictionary<(int, int, int), (int, int, Vector3)>();
+        readonly Dictionary<(int Cell, int Kind, int Group), (int First, int Count, Vector3 Center, Vector3 Crown)> patches = new Dictionary<(int, int, int), (int, int, Vector3, Vector3)>();
+        readonly HashSet<int> frozen = new HashSet<int>();                        // 先不重新连的：正在路上、走到了才转身的，正在卷的那一片
         bool unjoined;
 
         void ShowLines()
         {
             lines.Clear();
             spots.Clear();
+            frozen.Clear();
             for (int i = 0; i < state.World.Count; i++)
             {
                 var entity = state.World.At(i);
@@ -121,9 +123,19 @@ namespace Match3.Client
             }
             foreach (var one in spots)
             {
-                if (!pieces.TryGetValue(one.Key, out var piece)) continue;
+                if (frozen.Contains(one.Key) || !pieces.TryGetValue(one.Key, out var piece)) continue;
                 piece.PlayJoined(lines.TryGetValue(one.Key, out var line) ? InLine(line, one.Key) : InPatch(one.Value, kinds[piece]));
             }
+        }
+
+        /// <summary>走到了，这时才朝向新的那一边。</summary>
+        void TurnRound(Entity entity, PieceView piece, MoveView move)
+        {
+            if (!frozen.Remove(entity.Id) || !pieces.TryGetValue(entity.Id, out var now) || now != piece) return;   // 路上就没了
+            var from = piece.Look.Facing;
+            unjoined = true;
+            Join();
+            if (piece.Look.Facing != from) move.Turned(from, piece.Look.Facing, Fx);
         }
 
         Joined InLine(Line line, int id)
@@ -155,7 +167,9 @@ namespace Match3.Client
             var all = LinksOf(false);
             var part = spot.Carries == Directions.None ? 0 : (all.Sides & ~spot.Carries) == 0 ? ChainPart.Head : (all.Sides & spot.Carries) == 0 ? ChainPart.Tail : ChainPart.Middle;
             if (!patches.TryGetValue(key, out var patch)) patch = Survey(spot, kind);
-            return new Joined(all, LinksOf(true), AtOf(spot.Cell), part, patch.Count, patch.First == spot.Cell ? patch.Center - PositionOf(spot.Cell) : (Vector3?)null, spot.Group != 0 && stacks[(spot.Cell, spot.Group)] == 1);
+            int above = 0;
+            for (int cell = spot.Cell; Beside(cell, 0, -1, out cell) && spotted.ContainsKey((cell, kind, spot.Group));) above++;
+            return new Joined(all, LinksOf(true), AtOf(spot.Cell), part, patch.Count, patch.First == spot.Cell ? patch.Center - PositionOf(spot.Cell) : (Vector3?)null, spot.Group != 0 && stacks[(spot.Cell, spot.Group)] == 1, above, patch.Crown - PositionOf(spot.Cell));
         }
 
         /// <summary>挨着的都算连着；传送的，要一格送到另一格才算。</summary>
@@ -178,8 +192,8 @@ namespace Match3.Client
             return inside;
         }
 
-        /// <summary>从这一格走一遍它所在的那一片：第一格是哪一格，一共几格，正中在哪里。</summary>
-        (int First, int Count, Vector3 Center) Survey(in Spot spot, int kind)
+        /// <summary>从这一格走一遍它所在的那一片：第一格是哪一格，一共几格，正中在哪里，最上面一排的正中在哪里。</summary>
+        (int First, int Count, Vector3 Center, Vector3 Crown) Survey(in Spot spot, int kind)
         {
             var found = new List<int> { spot.Cell };
             for (int i = 0; i < found.Count; i++)
@@ -188,7 +202,8 @@ namespace Match3.Client
             var low = PositionOf(found[0]);
             var high = low;
             foreach (int cell in found) (low, high) = (Vector3.Min(low, PositionOf(cell)), Vector3.Max(high, PositionOf(cell)));
-            var patch = (found.Min(), found.Count, (low + high) / 2f);
+            int first = found.Min(), last = found.Where(cell => state.Board.Y(cell) == state.Board.Y(first)).Max();
+            var patch = (first, found.Count, (low + high) / 2f, (PositionOf(first) + PositionOf(last)) / 2f);
             foreach (int cell in found) patches[(cell, kind, spot.Group)] = patch;
             return patch;
         }
@@ -196,31 +211,51 @@ namespace Match3.Client
         /// <summary>从 <paramref name="from"/> 看，<paramref name="to"/> 在哪一边。</summary>
         Directions Toward(Entity from, Entity to)
         {
-            var way = PositionOf(spots[to.Id].Cell) - PositionOf(spots[from.Id].Cell);
-            return Mathf.Abs(way.x) > Mathf.Abs(way.y) ? way.x > 0f ? Directions.Right : Directions.Left : way.y > 0f ? Directions.Up : Directions.Down;
+            return SideOf(PositionOf(spots[to.Id].Cell) - PositionOf(spots[from.Id].Cell));
         }
+
+        /// <param name="way">y 向上。</param>
+        static Directions SideOf(Vector3 way) => Mathf.Abs(way.x) > Mathf.Abs(way.y) ? way.x > 0f ? Directions.Right : Directions.Left : way.y > 0f ? Directions.Up : Directions.Down;
 
         /// <summary>从尾巴往回收的链条，最末一节往前一节缩回去，要多久；不是这样没的就是 0。</summary>
         float FoldOf(Entity entity)
             => lines.TryGetValue(entity.Id, out var line) && line.Kind == ChainKind.TailRetracts && line.Members[0] != entity && LookOf(entity).TryGetComponent(out ChainView chain) ? chain.Seconds : 0f;
 
+        /// <summary>从尾巴往回收的链条，东西都从头那里出来；别的就是 <paramref name="cell"/>。</summary>
+        int HeadOf(Entity entity, int cell)
+            => lines.TryGetValue(entity.Id, out var line) && line.Kind == ChainKind.TailRetracts && spots.TryGetValue(line.Members[0].Id, out var head) ? head.Cell : cell;
+
+        /// <summary>链条只剩这一节了，挨打就没了，没有哪一节可以缩。</summary>
+        bool IsLastLink(Entity entity) => lines.TryGetValue(entity.Id, out var line) && line.Kind == ChainKind.TailRetracts && line.Members.Count == 1;
+
         /// <summary>最末一节往前一节缩回去，头跟着动。</summary>
         void Fold(Entity entity, PieceView piece, float start, float seconds)
         {
             var line = lines[entity.Id];
-            var ahead = line.Members[line.Members.IndexOf(entity) - 1];
+            int place = line.Members.IndexOf(entity);
+            var ahead = line.Members[place - 1];
             var way = PositionOf(spots[ahead.Id].Cell) - PositionOf(spots[entity.Id].Cell);
             var size = piece.transform.localScale;
             var at = piece.transform.localPosition;
             if (pieces.TryGetValue(line.Members[0].Id, out var head)) head.PlayShortened(Fx);
             var chain = piece.GetComponent<ChainView>();
-            tweens.Move(piece.transform, at + way / 2f, start, seconds);
-            tweens.Resize(piece.transform, new Vector3(way.x == 0f ? size.x : 0f, way.y == 0f ? size.y : 0f, size.z), start, seconds, _ =>
+            foreach (var member in line.Members) if (member != line.Members[0]) (member == entity ? piece : pieces.TryGetValue(member.Id, out var one) ? one : null)?.GetComponent<ChainView>().PlayAlong();
+            void Done(Transform _)
             {
                 Unsettle(entity);
                 chain.PlayFolded(Fx, at + way / 2f);
                 Retire(piece);
-            });
+            }
+            // 前一节是弯头，直直地滑过去接不上，还是压扁
+            bool straight = place > 1 && Toward(ahead, line.Members[place - 2]) == Toward(entity, ahead);
+            if (chain.Slides && straight)
+            {
+                piece.Lift();
+                tweens.Move(piece.transform, at + way, start, seconds, Done);
+                return;
+            }
+            tweens.Move(piece.transform, at + way / 2f, start, seconds);
+            tweens.Resize(piece.transform, new Vector3(way.x == 0f ? size.x : 0f, way.y == 0f ? size.y : 0f, size.z), start, seconds, Done);
         }
 
         /// <summary>整片卷起来的，卷掉一排要多久；不是就是 0。</summary>
@@ -230,6 +265,8 @@ namespace Match3.Client
         void Roll(Entity entity, PieceView piece, float start)
         {
             var spot = spots[entity.Id];
+            var patch = spots.Where(one => one.Value.Group == spot.Group && pieces.TryGetValue(one.Key, out var other) && kinds[other] == kinds[piece]).Select(one => one.Key).ToList();
+            frozen.UnionWith(patch);   // 卷完才重新拼
             for (int cell = spot.Cell; Beside(cell, 0, -1, out cell);)
             {
                 var above = Entity.None;
@@ -240,6 +277,7 @@ namespace Match3.Client
             piece.GetComponent<RollView>().Roll(tweens, start, () =>
             {
                 Unsettle(entity);
+                frozen.ExceptWith(patch);
                 piece.PlayRemove(Fx);
                 Retire(piece);
             });

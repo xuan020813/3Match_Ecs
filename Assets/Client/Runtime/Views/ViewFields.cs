@@ -52,6 +52,19 @@ namespace Match3.Client
         }
     }
 
+    /// <summary>朝着上下左右。</summary>
+    static class Facing
+    {
+        /// <summary>画的是朝 <paramref name="drawn"/>，要转成朝 <paramref name="now"/>；有一个不知道就不转。</summary>
+        public static Quaternion Turn(Directions drawn, Directions now)
+            => drawn == Directions.None || now == Directions.None ? Quaternion.identity : Quaternion.Euler(0f, 0f, AngleOf(now) - AngleOf(drawn));
+
+        /// <summary>往那边一格，y 向上。</summary>
+        public static Vector3 StepOf(Directions side) => side == Directions.Up ? Vector3.up : side == Directions.Down ? Vector3.down : side == Directions.Left ? Vector3.left : side == Directions.Right ? Vector3.right : Vector3.zero;
+
+        static float AngleOf(Directions side) => side == Directions.Up ? 90f : side == Directions.Left ? 180f : side == Directions.Down ? 270f : 0f;
+    }
+
     /// <summary>上下左右各一份。没有配的是空的。</summary>
     [Serializable]
     public struct BySide<T> where T : UnityEngine.Object

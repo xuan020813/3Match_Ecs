@@ -14,6 +14,13 @@ namespace Match3.Client
         [Label("空的")] Empty = 2,
     }
 
+    /// <summary>搬动过没有。</summary>
+    public enum Walked
+    {
+        [Label("走过了")] Yes = 1,
+        [Label("还没走")] No = 2,
+    }
+
     /// <summary>
     /// 这种棋子长什么样：一张表，左边是什么时候，右边用哪个外观预制体。每个棋子都有。
     /// <para>几行都合适时用条件最多的那一行；一行都不合适就用「默认」；连「默认」也空着，就显示边框和名字。</para>
@@ -25,6 +32,7 @@ namespace Match3.Client
         [Serializable]
         sealed class Row
         {
+            [Tooltip("自己没有颜色、要收集东西的，看它要收集什么颜色")]
             [SerializeField] Colors color;
             [SerializeField] Axes axis;
             [SerializeField] Directions direction;
@@ -32,16 +40,17 @@ namespace Match3.Client
             [SerializeField] int health;
             [SerializeField] Filled filled;
             [SerializeField] ChainPart part;
+            [SerializeField] Walked walked;
             [SerializeField] PieceLook look;
 
             public PieceLook Look => look;
             public bool ByPart => part != 0;
-            int Conditions => (color != Colors.None ? 1 : 0) + (axis != Axes.None ? 1 : 0) + (direction != Directions.None ? 1 : 0) + (health != 0 ? 1 : 0) + (filled != 0 ? 1 : 0) + (part != 0 ? 1 : 0);
+            int Conditions => (color != Colors.None ? 1 : 0) + (axis != Axes.None ? 1 : 0) + (direction != Directions.None ? 1 : 0) + (health != 0 ? 1 : 0) + (filled != 0 ? 1 : 0) + (part != 0 ? 1 : 0) + (walked != 0 ? 1 : 0);
 
-            public bool Suits(Traits traits, int left, bool full, in Joined joined)
+            public bool Suits(Traits traits, int left, bool full, bool hasWalked, in Joined joined)
                 => (color == Colors.None || color == traits.Color) && (axis == Axes.None || axis == traits.Axis)
                     && (direction == Directions.None || direction == (traits.Direction != Directions.None ? traits.Direction : joined.All.Sides)) && (part == 0 || part == joined.Part)
-                    && (health == 0 || left <= Mathf.Max(0, health)) && (filled == 0 || (filled == Filled.Full) == full);
+                    && (health == 0 || left <= Mathf.Max(0, health)) && (filled == 0 || (filled == Filled.Full) == full) && (walked == 0 || (walked == Walked.Yes) == hasWalked);
 
             /// <summary>两行都合适时，它比 <paramref name="other"/> 说得更具体。</summary>
             public bool Beats(Row other)
@@ -58,11 +67,18 @@ namespace Match3.Client
         readonly Dictionary<PieceLook, PieceLook> made = new Dictionary<PieceLook, PieceLook>();   // 预制体 → 用到时才创建的那一个，以后留着
         PieceLook now;
         Traits traits;
+        Colors wanted;   // 自己没有颜色，要收集的有颜色，就照着它选
         int health;
-        bool full;
+        bool full, walked;
         Joined joined;
         List<Colors> colors;   // 本体里每一格是什么颜色，用掉了就没有颜色；null 是不知道
 
+        /// <summary>现在是什么颜色、什么方向。</summary>
+        internal Traits Traits => traits;
+        /// <summary>现在还有几点血，没有血量的是 0；里面有没有东西。</summary>
+        public (int Health, bool Full) State => (health == int.MaxValue ? 0 : health, full);
+        /// <summary>现在朝着哪边。自己没有朝向的，看接着谁。</summary>
+        public Directions Facing => traits.Direction != Directions.None ? traits.Direction : joined.All.Sides;
         /// <summary>现在用的是哪个外观预制体，没有就是 null。</summary>
         public PieceLook Shown { get; private set; }
 
@@ -70,7 +86,10 @@ namespace Match3.Client
         {
             (traits, health, full) = (newTraits, piece.Components.TryGet(out Health _) ? newHealth : int.MaxValue, false);   // 没有血量的，不算「剩 0 点」
             colors = null;
+            wanted = Colors.None;
+            walked = false;
             joined = default;
+            foreach (var one in made.Values) if (one.Leaving) one.Hide();
             Use(Pick());
             if (now != null) now.Rest();
         }
@@ -82,9 +101,21 @@ namespace Match3.Client
             if (now != null) now.Hurt();
         }
 
+        public override void OnMove(Vector3 direction, float skipped, FxPool fx)
+        {
+            walked = true;
+            Change(traits, health, full, quietly: true);
+        }
+
         public override void OnHealed(int newHealth) => Change(traits, newHealth, full);
-        public override void OnRecolored(Traits newTraits) => Change(newTraits, health, full);
+        public override void OnRecolored(Traits newTraits) => Change(newTraits, health, full, leaves: true);
         public override void OnFilled(bool newFull, bool opening) => Change(traits, health, newFull, quietly: opening);
+
+        public override void OnGoal(IReadOnlyList<Collect> collects, IReadOnlyList<int> left, GoalPlace? place)
+        {
+            wanted = collects.Count > 0 ? collects[0].Color : Colors.None;
+            Change(traits, health, full, quietly: true);
+        }
 
         /// <summary>自己没有朝向的，例如链条的头，接着谁就算朝着谁。</summary>
         public override void OnJoined(Joined newJoined)
@@ -113,12 +144,13 @@ namespace Match3.Client
 
         /// <summary>要用的还是同一个，就不打断它正在播的。</summary>
         /// <param name="quietly">直接就是新的样子，不演怎么变过去。</param>
-        void Change(Traits newTraits, int newHealth, bool newFull, bool quietly = false)
+        /// <param name="leaves">旧的先退场，不是立刻不见。</param>
+        void Change(Traits newTraits, int newHealth, bool newFull, bool quietly = false, bool leaves = false)
         {
             (traits, health, full) = (newTraits, newHealth, newFull);
             var next = Pick();
             if (next == Shown) return;
-            Use(next);
+            Use(next, leaves);
             if (now != null && (quietly || !now.Turned())) now.Rest();
         }
 
@@ -126,7 +158,7 @@ namespace Match3.Client
         public override void OnLand() { if (now != null) now.Land(); }
 
         internal void Perform(AnimationClip clip) { if (now != null) now.Perform(clip); }
-        internal void Act(AnimationClip clip) { if (now != null) now.Act(clip); }
+        internal void Act(AnimationClip clip, float from = 0f) { if (now != null) now.Act(clip, from); }
         /// <summary>有哪个样子要看旁边几格来画，或者按链条里的哪一节来选。在预制体上问。</summary>
         internal bool Joins
         {
@@ -141,19 +173,24 @@ namespace Match3.Client
         PieceLook Pick()
         {
             Row best = null;
+            var seen = traits.Color == Colors.None ? new Traits(wanted, traits.Axis, traits.Direction) : traits;
             foreach (var row in rows)
-                if (row.Look != null && row.Suits(traits, health, full, joined) && (best == null || row.Beats(best))) best = row;
+                if (row.Look != null && row.Suits(seen, health, full, walked, joined) && (best == null || row.Beats(best))) best = row;
             return best != null ? best.Look : common;
         }
 
-        void Use(PieceLook look)
+        void Use(PieceLook look, bool leaves = false)
         {
-            if (now != null && look != Shown) now.gameObject.SetActive(false);
+            if (now != null && look != Shown)
+            {
+                if (leaves) now.Leave();
+                else now.Hide();
+            }
             Shown = look;
             now = null;
             if (look == null) return;
             if (!made.TryGetValue(look, out now)) made.Add(look, now = Instantiate(look, View.Gem, false));
-            now.gameObject.SetActive(true);
+            now.Show();
             now.Paint(colors);
             now.Join(joined);
         }
