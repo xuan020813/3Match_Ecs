@@ -156,20 +156,31 @@ namespace Match3.Ecs
         internal ComponentType(ComponentAttribute attribute, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<OpeningField> openings, IReadOnlyList<ComponentType> requires)
             : base(typeof(T), attribute, index, fields, openings, requires)
         {
-            // 每次只填一个 int，看哪个可省略的参数变了，就知道它属于谁。
+            // 每次只填一个 int，看哪个字段变了，就知道它属于谁。
             var one = new T[1];
             var ints = MemoryMarshal.Cast<T, int>(one);
             Optional = new bool[ints.Length];
             for (int i = 0; i < ints.Length; i++)
             {
                 ints[i] = 1;
-                object boxed = one[0];
-                Optional[i] = fields.Any(field => field.Optional && !field.IsOmitted(boxed));
+                Optional[i] = IsOptional(one[0], default(T));
                 ints[i] = 0;
             }
         }
 
-        /// <summary>组件里的第几个 int 属于可省略的参数。</summary>
+        static bool IsOptional(object one, object blank)
+        {
+            if (one is int || one is Enum) return false;
+            foreach (var info in ComponentSet.InstanceFields(one.GetType()))
+            {
+                object value = info.GetValue(one), none = info.GetValue(blank);
+                if (value.Equals(none)) continue;
+                return info.GetCustomAttribute<FieldAttribute>()?.Optional == true || info.IsDefined(typeof(AddedLaterAttribute)) || IsOptional(value, none);
+            }
+            return false;
+        }
+
+        /// <summary>组件里的第几个 int 属于可省略的参数，或者标了 <see cref="AddedLaterAttribute"/>。</summary>
         internal readonly bool[] Optional;
 
         public override object NewBoxed() => default(T);
@@ -279,7 +290,7 @@ namespace Match3.Ecs
             return count;
         }
 
-        static FieldInfo[] InstanceFields(Type type)
+        internal static FieldInfo[] InstanceFields(Type type)
             => type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
     }
 }

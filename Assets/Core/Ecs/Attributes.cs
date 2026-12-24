@@ -47,6 +47,12 @@ namespace Match3.Ecs
     }
 
     /// <summary>
+    /// 参数的类型是自己的结构时，标在后来才给它加的字段上：是 0 就不算进校验码，所以没有用到它的，旧的录像不变。
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class AddedLaterAttribute : Attribute { }
+
+    /// <summary>
     /// 标在运行时状态上：同一种的每一个，开始时可以单独设这一项。没有单独设的，照平常由系统填。
     /// 可以是 int，不小于 1；枚举，从标了名字的里面选一个；或者实现了 <see cref="IOpeningValue"/> 的结构。
     /// </summary>

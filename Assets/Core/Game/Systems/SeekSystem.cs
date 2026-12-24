@@ -78,8 +78,16 @@ namespace Match3.Game
             Span<int> cells = stackalloc int[state.Board.CellCount];
             int count = shot.Seek.Area.Cells(state.Board, end, 1, 1, shot.Traits.Axis, cells), fits = 0;
             for (int i = 0; i < count; i++)
-                if (CanChoose(state, shot.Seek, cells[i]) && Fits(state, rule, state.Board.Top(cells[i]))) fits++;
+                if ((CanChoose(state, shot.Seek, cells[i]) && Fits(state, rule, state.Board.Top(cells[i])))
+                    || (rule == SeekRule.Goal && GroundAdvances(state, shot.Seek.Kind, cells[i]))) fits++;
             return fits;
+        }
+
+        /// <summary>这一格的地面打得到，打了又能推进目标。</summary>
+        static bool GroundAdvances(GameState state, DamageKinds kind, int cell)
+        {
+            var ground = state.Board.At(Layer.Ground, cell);
+            return !ground.IsNone && AttackSystem.ReachesGround(state, cell) && AttackSystem.Accepts(state, ground, kind, Colors.None) && GoalSystem.Advances(state, ground);
         }
 
         static bool Fits(GameState state, SeekRule rule, Entity entity)
@@ -89,6 +97,7 @@ namespace Match3.Game
                 case SeekRule.Cover: return state.World.Get<Unit>(entity).Layer == Layer.Cover;
                 case SeekRule.Obstacle: return !state.World.TryGet(entity, out PieceColor color) || color.Matchable == YesNo.No;
                 case SeekRule.ExplosionOnly: return state.World.Get<Health>(entity).Takes == DamageKinds.Explosion;
+                case SeekRule.Goal: return GoalSystem.Advances(state, entity);
                 default: throw new ArgumentOutOfRangeException(nameof(rule));
             }
         }

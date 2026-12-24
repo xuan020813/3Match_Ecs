@@ -31,7 +31,7 @@ namespace Match3.Tools
             return 0;
         }
 
-        /// <summary>随机走到步数用完，或没有能走的为止。</summary>
+        /// <summary>随机走到这一局结束，或没有能走的为止。</summary>
         static Replay Play(GameConfig config, ulong seed, string[] keys = null)
         {
             var runner = new BoardRunner();

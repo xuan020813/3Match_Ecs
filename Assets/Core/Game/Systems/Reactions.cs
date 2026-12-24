@@ -55,6 +55,21 @@ namespace Match3.Game
     /// <summary>回合结束：玩家这次操作引起的全都停下来了。做完又有东西要打、要落，就接着算到停。每次操作只有一次，开局没有。</summary>
     public interface IOnTurnEnd : IReaction { void OnTurnEnd(GameState state); }
 
+    /// <summary>
+    /// 目标完成时：一条关卡目标刚满足。这一轮都打完了，听「一轮打完」的也都做完了，还没有下落；落下来以后才满足的，等棋盘停下来就通知，在「回合结束」前面。
+    /// <para>这时能放出、变成、搬动，能让谁死亡或离场，也能发起攻击，都会接着算到停。这一步还没有算完，所以不等于赢了。</para>
+    /// <para>几条同时满足，照关卡里写的先后，每条通知一次。写了数量的，整局只有一次；「清除全部」的又多出来就不算完成，再清完会再通知一次。
+    /// 开局就满足的，玩家第一次操作时通知。通知以后才上场的，自己看 <see cref="GameState.Goals"/>。</para>
+    /// </summary>
+    public interface IOnGoalDone : IReaction { void OnGoalDone(GameState state, in Goal goal); }
+
+    /// <summary>
+    /// 还会放出几颗：这一颗以后会放出几颗 <c>piece</c>，只算 <c>colors</c> 里的颜色，None 是都算。放出来的还会再放出别的，要一直算到底。没有系统答就是 0。只能看，不能改局面。
+    /// <para>「清除全部」的目标把它们先算进去，放出来时总数就不变；开局算不准的不要算，放出来以后总数自己会变多。寻路也靠它知道，打这一颗能推进目标。</para>
+    /// <para>里面装着的那一颗，如果本来就是一个活着的实体，已经数过了，不要再算。</para>
+    /// </summary>
+    public interface IYields : IReaction { int YieldOf(GameState state, Entity entity, int piece, Colors colors); }
+
     /// <summary>把每个时刻分给关心它的系统，先后就是登记的先后。</summary>
     sealed class Reactions
     {
@@ -69,6 +84,8 @@ namespace Match3.Game
         readonly IOnAttacksDone[] attacksDone;
         readonly IOnFirstFall[] firstFall;
         readonly IOnTurnEnd[] turnEnd;
+        readonly IOnGoalDone[] goalDone;
+        readonly IYields[] yields;
 
         public Reactions(IReadOnlyList<IReaction> systems)
         {
@@ -83,6 +100,8 @@ namespace Match3.Game
             attacksDone = systems.OfType<IOnAttacksDone>().ToArray();
             firstFall = systems.OfType<IOnFirstFall>().ToArray();
             turnEnd = systems.OfType<IOnTurnEnd>().ToArray();
+            goalDone = systems.OfType<IOnGoalDone>().ToArray();
+            yields = systems.OfType<IYields>().ToArray();
         }
 
         public void Spawned(GameState state, Entity entity) { foreach (var system in spawned) system.OnSpawned(state, entity); }
@@ -119,6 +138,21 @@ namespace Match3.Game
         {
             foreach (var system in turnEnd) system.OnTurnEnd(state);
             return turnEnd.Length > 0;
+        }
+
+        /// <summary>没有系统关心就返回 false，局面一定没有变。</summary>
+        public bool GoalDone(GameState state, in Goal goal)
+        {
+            foreach (var system in goalDone) system.OnGoalDone(state, goal);
+            return goalDone.Length > 0;
+        }
+
+        /// <summary>几个系统都会放的，加在一起。</summary>
+        public int YieldOf(GameState state, Entity entity, int piece, Colors colors)
+        {
+            int count = 0;
+            foreach (var system in yields) count += system.YieldOf(state, entity, piece, colors);
+            return count;
         }
     }
 }

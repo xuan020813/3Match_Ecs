@@ -10,13 +10,13 @@ namespace Match3.Game
     static class BoardActions
     {
         /// <summary>
-        /// 能不能放出一颗来顶替这一格的：在棋子层、占一格、没有被盖住、可交换，而且是普通棋子，也就是有颜色、可匹配的。
+        /// 能不能放出一颗来顶替这一格的：在棋子层、占一格、没有被盖住、可交换，而且是普通棋子，也就是有颜色、可匹配，又没有勾「不会被换掉」的。
         /// 空格不用顶替，返回 false。
         /// </summary>
         public static bool CanBeReplaced(GameState state, int cell)
         {
             var top = state.Board.Top(cell);
-            return ActionSystem.CanSwap(state, top) && state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes;
+            return ActionSystem.CanSwap(state, top) && state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes && color.Irreplaceable == YesNo.No;
         }
 
         /// <summary>开始新的一批，返回它的批号。批号相同的动作同时发生，画面一起播。</summary>

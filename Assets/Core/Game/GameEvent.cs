@@ -39,6 +39,11 @@ namespace Match3.Game
         Healed,
         /// <summary>To 格的 Entity 换了颜色，Traits 是换完以后的颜色和方向。</summary>
         Recolored,
+        /// <summary>
+        /// 第 To 条目标（从 0 数）还差 Value 个了。是哪一颗推进的，Entity 就是它，From 是它在哪一格，紧跟在它挨打、死亡这些事的后面；
+        /// 重新清点出来的没有 Entity，From 是 −1，数可能变多，见 <see cref="GoalSystem"/>。
+        /// </summary>
+        GoalChanged,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -84,6 +89,7 @@ namespace Match3.Game
         internal static GameEvent Moved(Entity entity, int from, int to, int batch) => new GameEvent(EventKind.Moved, entity, to, from, value: batch);
         internal static GameEvent Healed(Entity entity, int cell, int health) => new GameEvent(EventKind.Healed, entity, cell, value: health);
         internal static GameEvent Recolored(Entity entity, int cell, Traits traits) => new GameEvent(EventKind.Recolored, entity, cell, traits: traits);
+        internal static GameEvent GoalChanged(int goal, int left, Entity entity, int cell) => new GameEvent(EventKind.GoalChanged, entity, goal, cell, value: left);
 
         public override string ToString()
         {
@@ -100,6 +106,7 @@ namespace Match3.Game
                 case EventKind.Moved: return "搬动 " + Entity + " " + From + "→" + To + " 第 " + Value + " 批";
                 case EventKind.Healed: return "回血 " + Entity + " @" + To + " 到 " + Value;
                 case EventKind.Recolored: return "换色 " + Entity + " @" + To + " " + Traits;
+                case EventKind.GoalChanged: return "目标 第 " + To + " 条还差 " + Value + "，因为 " + Entity + " @" + From;
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

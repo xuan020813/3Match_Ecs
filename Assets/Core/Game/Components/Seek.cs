@@ -15,18 +15,20 @@ namespace Match3.Game
         [Label("障碍", "伤害范围里，不可匹配也不能触发的格子越多越好，覆盖物也算")] Obstacle = 2,
         [Label("只吃爆炸", "伤害范围里，只能靠爆炸打掉的格子越多越好")] ExplosionOnly = 3,
         [Label("血量最少", "落点那格的棋子，血量越少越好")] LowestHealth = 4,
+        [Label("关卡目标", "伤害范围里，打中了能推进关卡目标的格子越多越好。已经完成的目标不看；棋子下面的地面是目标，又打得到，也算")] Goal = 5,
     }
 
     /// <summary>几项 <see cref="SeekRule"/> 的先后：前一项分不出才比下一项。每项最多出现一次，空位都在最后。</summary>
     [Serializable]
     public struct SeekOrder
     {
-        public const int Length = 4;
+        public const int Length = 5;
         public SeekRule First, Second, Third, Fourth;
+        [AddedLater] public SeekRule Fifth;
 
         public SeekOrder(IReadOnlyList<SeekRule> rules)
         {
-            First = Second = Third = Fourth = SeekRule.None;
+            First = Second = Third = Fourth = Fifth = SeekRule.None;
             for (int i = 0; i < rules.Count; i++) this[i] = rules[i];
         }
 
@@ -41,6 +43,7 @@ namespace Match3.Game
                     case 1: return Second;
                     case 2: return Third;
                     case 3: return Fourth;
+                    case 4: return Fifth;
                     default: throw new ArgumentOutOfRangeException(nameof(index));
                 }
             }
@@ -52,6 +55,7 @@ namespace Match3.Game
                     case 1: Second = value; break;
                     case 2: Third = value; break;
                     case 3: Fourth = value; break;
+                    case 4: Fifth = value; break;
                     default: throw new ArgumentOutOfRangeException(nameof(index));
                 }
             }
