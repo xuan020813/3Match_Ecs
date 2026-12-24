@@ -87,10 +87,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b29d8a75b1e4710a49ea79f9b663dbf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.DeathView
-  fx: {fileID: 7333597431828807283, guid: 599c0a47eaa76ae49b76772f979402a2, type: 3}
+  fx: {fileID: 1622352067226538724, guid: 4a0cc61152207fb4f9cdd45ef9dcad92, type: 3}
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more: []
+  before: 0
+  clip: {fileID: 0}
+  early: 0
 --- !u!114 &4508549666857681978
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -103,19 +108,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1fceb188891ebf142be546cd53411a59, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.SeekView
-  flyer: {fileID: 0}
+  flyer: {fileID: 3002889724270064979, guid: 45f973b07628f4a4b9b04ce899724593, type: 3}
   flyerByAxis:
     horizontal: {fileID: 0}
     vertical: {fileID: 0}
-  hit: {fileID: 0}
+  hit: {fileID: 7333597431828807283, guid: 599c0a47eaa76ae49b76772f979402a2, type: 3}
   hitByAxis:
     horizontal: {fileID: 0}
     vertical: {fileID: 0}
   hitSpeed: 1
-  delay: 0.05
+  delay: 0.515
   interval: 0.1
-  slowest: 4
-  fastest: 13
+  slowest: 15
+  fastest: 15
   farthest: 13
   ease:
     serializedVersion: 2
@@ -123,8 +128,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 0
       value: 0
-      inSlope: 0.38
-      outSlope: 0.38
+      inSlope: 2
+      outSlope: 2
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -132,8 +137,8 @@ MonoBehaviour:
     - serializedVersion: 3
       time: 1
       value: 1
-      inSlope: 1.38
-      outSlope: 1.38
+      inSlope: 0
+      outSlope: 0
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -141,9 +146,9 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  bend: 0.3
-  leastBend: 1
-  mostBend: 3
+  bend: 0
+  leastBend: 0
+  mostBend: 0
   zoom:
     serializedVersion: 2
     m_Curve:
@@ -157,28 +162,10 @@ MonoBehaviour:
       inWeight: 0
       outWeight: 0
     - serializedVersion: 3
-      time: 0.21
-      value: 1.47
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 0.85
-      value: 1.47
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
       time: 1
       value: 1
-      inSlope: -3.5
-      outSlope: -3.5
+      inSlope: 0
+      outSlope: 0
       tangentMode: 0
       weightedMode: 0
       inWeight: 0
@@ -186,8 +173,8 @@ MonoBehaviour:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
-  tilt: 2
-  leastTilt: 10
+  tilt: 0
+  leastTilt: 0
 --- !u!114 &-3662107766771228381
 MonoBehaviour:
   m_ObjectHideFlags: 0

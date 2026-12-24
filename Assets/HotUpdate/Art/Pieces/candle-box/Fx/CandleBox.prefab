@@ -10198,6 +10198,8 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 6007556188680131073}
+  - component: {fileID: 3916899700928561871}
+  - component: {fileID: 2999248627531474417}
   m_Layer: 0
   m_Name: CandleBox
   m_TagString: Untagged
@@ -10227,6 +10229,41 @@ Transform:
   - {fileID: 7354781761632358275}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!95 &3916899700928561871
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2026054076520866554}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
+--- !u!114 &2999248627531474417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2026054076520866554}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+  clip: {fileID: 7400000, guid: 97a8c604c4fdfb54ca1b7e55bf9e36bb, type: 2}
 --- !u!1 &2136645329103238474
 GameObject:
   m_ObjectHideFlags: 0

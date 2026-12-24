@@ -1,0 +1,295 @@
+fileFormatVersion: 2
+guid: 735ebf87a6fd44ffb75563796657a0d8
+TextureImporter:
+  internalIDToNameTable:
+  - first:
+      213: 21300178
+    second: growing_window_bridge_01
+  - first:
+      213: -1520078380550113620
+    second: growing_window_bridge_01_0
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 47
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 1
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 1
+  spriteExtrude: 1
+  spriteMeshType: 0
+  alignment: 9
+  spritePivot: {x: 0.5, y: 0.325}
+  spritePixelsToUnits: 310
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: 0
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 1
+  swizzle: 50462976
+  cookieLightType: 1
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: 47
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 1
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Server
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 1
+  - serializedVersion: 4
+    buildTarget: iOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: VisionOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: tvOS
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WindowsStoreApps
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: growing_window_bridge_01_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 300
+        height: 174
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: ca63f8044c897eae0800000000000000
+      internalID: -1520078380550113620
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline:
+    - - {x: -59.99249, y: -33.52468}
+      - {x: -59.99249, y: 26.47532}
+      - {x: -55.99249, y: -39.52468}
+    - - {x: -57.99249, y: 39.47531}
+      - {x: -55.99249, y: -39.52468}
+      - {x: -59.99249, y: 26.47532}
+    - - {x: 54.00752, y: 39.47531}
+      - {x: -55.99249, y: -39.52468}
+      - {x: -57.99249, y: 39.47531}
+    - - {x: 55.00751, y: -39.52468}
+      - {x: -55.99249, y: -39.52468}
+      - {x: 54.00752, y: 39.47531}
+    - - {x: 58.00751, y: 37.47531}
+      - {x: 55.00751, y: -39.52468}
+      - {x: 54.00752, y: 39.47531}
+    - - {x: 58.00751, y: -34.52468}
+      - {x: 55.00751, y: -39.52468}
+      - {x: 58.00751, y: 37.47531}
+    - - {x: 60.00751, y: -28.52468}
+      - {x: 58.00751, y: -34.52468}
+      - {x: 58.00751, y: 37.47531}
+    - - {x: 60.00751, y: 16.47532}
+      - {x: 60.00751, y: -28.52468}
+      - {x: 58.00751, y: 37.47531}
+    customData: 
+    physicsShape:
+    - - {x: 56.00751, y: -38.52469}
+      - {x: 60.00751, y: -19.52469}
+      - {x: 60.00751, y: -1.524688}
+      - {x: 56.00751, y: 4.475311}
+      - {x: 56.00751, y: 36.47531}
+      - {x: 55.00751, y: 38.47531}
+      - {x: 52.00751, y: 38.47531}
+      - {x: 49.00751, y: 37.47531}
+      - {x: 46.00751, y: 38.47531}
+      - {x: 42.00751, y: 38.47531}
+      - {x: 40.00751, y: 37.47531}
+      - {x: 39.00751, y: 34.47531}
+      - {x: 28.00751, y: 36.47531}
+      - {x: 20.00751, y: 38.47531}
+      - {x: 10.00751, y: 38.47531}
+      - {x: 6.007511, y: 37.47531}
+      - {x: -2.992488, y: 38.47531}
+      - {x: -53.99249, y: 38.47531}
+      - {x: -54.99249, y: 34.47531}
+      - {x: -55.99249, y: 10.47531}
+      - {x: -58.99249, y: 1.475312}
+      - {x: -58.99249, y: -13.52469}
+      - {x: -57.99249, y: -21.52469}
+      - {x: -54.99249, y: -38.52469}
+      - {x: -51.99249, y: -38.52469}
+      - {x: -45.99249, y: -35.52469}
+      - {x: -33.99249, y: -36.52468}
+      - {x: -24.99249, y: -36.52468}
+      - {x: -9.992487, y: -38.52469}
+      - {x: 14.00751, y: -35.52469}
+      - {x: 20.00751, y: -38.52469}
+      - {x: 24.00751, y: -38.52469}
+      - {x: 26.00751, y: -36.52468}
+      - {x: 26.00751, y: -37.52468}
+      - {x: 30.00751, y: -38.52469}
+    bones: []
+    spriteID: 5e97eb03825dee720800000000000000
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries: []
+    nameFileIdTable: {}
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: allscenes
+  assetBundleVariant: 

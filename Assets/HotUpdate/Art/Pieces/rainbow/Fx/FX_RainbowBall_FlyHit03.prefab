@@ -24511,6 +24511,7 @@ GameObject:
   m_Component:
   - component: {fileID: 6932970397955861218}
   - component: {fileID: 430091048226723775}
+  - component: {fileID: 8896613258226676528}
   m_Layer: 0
   m_Name: FX_RainbowBall_FlyHit03
   m_TagString: Untagged
@@ -24547,3 +24548,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   duration: 1
+--- !u!114 &8896613258226676528
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5941269706709993814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5dbe8eb489b62a4a88ca739e8b65198, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxShake
+  range: 0.01
+  seconds: 0.15
+  delay: 0

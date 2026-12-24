@@ -48,6 +48,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: rest
+      value: 
+      objectReference: {fileID: 7400000, guid: cbba2eb226df5bb42a4ec3d0a5eca96d, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 1573580547395720790}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: turned
+      value: 
+      objectReference: {fileID: 7400000, guid: 9990dcc71f6e24341870080de5f7ca62, type: 2}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: shrub-look
@@ -122,6 +134,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ca0ba20ad2510ab4fbe97602da5d2e31, type: 3}
+--- !u!114 &1573580547395720790 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7311868708752346036, guid: ca0ba20ad2510ab4fbe97602da5d2e31, type: 3}
+  m_PrefabInstance: {fileID: 8119571156061052386}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
 --- !u!4 &4737119850365612904 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3536209258074386058, guid: ca0ba20ad2510ab4fbe97602da5d2e31, type: 3}

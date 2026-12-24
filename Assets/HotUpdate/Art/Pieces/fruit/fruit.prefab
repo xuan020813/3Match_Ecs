@@ -122,6 +122,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       insertIndex: -1
       addedObject: {fileID: -26499798234349278}
+    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2596243318472302431}
   m_SourcePrefab: {fileID: 100100000, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
 --- !u!1 &4258079982419174798 stripped
 GameObject:
@@ -150,6 +153,11 @@ MonoBehaviour:
     - {fileID: 1716192249233173138, guid: 63742361a2f555344ae20c4632dbc779, type: 3}
     - {fileID: 3966320236554713207, guid: e3e3876f85f74c44a8a37fbcbb64dac3, type: 3}
   speed: 1
+  drawn: 0
+  more: []
+  before: 0
+  clip: {fileID: 0}
+  early: 0
 --- !u!114 &-26499798234349278
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -164,3 +172,34 @@ MonoBehaviour:
   m_EditorClassIdentifier: Match3.Client::Match3.Client.HurtView
   rows: []
   speed: 1
+--- !u!114 &2596243318472302431
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4258079982419174798}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9e47fac47da421f4798a356327b32f6e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.ReleaseView
+  trail: {fileID: 0}
+  trailByColor:
+    items:
+    - {fileID: 8291588350365986004, guid: 09fa4525f8d5d8d4892cc0a6e718c470, type: 3}
+    - {fileID: 4260461378334295616, guid: 63a681c4c979d3743b6091ead20f4ac4, type: 3}
+    - {fileID: 2083399015086373625, guid: fb417b05cf1f7c8419f04da2b9fdaaa8, type: 3}
+    - {fileID: 1868695413991404628, guid: c1514a6d4a583b746a0f4ae610ca5490, type: 3}
+    - {fileID: 8901353191464701210, guid: f624e2637303c24468a8060c2e02be52, type: 3}
+    - {fileID: 9005767493669330144, guid: c130b71384264e242ba06d1d17f2c42a, type: 3}
+  landing: {fileID: 0}
+  landingByColor:
+    items:
+    - {fileID: 1928478207754824362, guid: f6f48dbee78bf464885d3aa25b847c19, type: 3}
+    - {fileID: 4053514096266381335, guid: c46059e9983f6494bbdc49bba1625d8f, type: 3}
+    - {fileID: 460656792915223376, guid: 144c05e5fc830b6489aede15f8bba969, type: 3}
+    - {fileID: 5297977937437348852, guid: 4e597ba761dc040419e0ce9d297ff626, type: 3}
+    - {fileID: 334263546115768301, guid: cc0c4ac1d0608af4785b7ae055300a90, type: 3}
+    - {fileID: 1209602397269112939, guid: 0e40ca9c242ecaf4faec30a0a4f2662f, type: 3}
+  grown: {fileID: 0}

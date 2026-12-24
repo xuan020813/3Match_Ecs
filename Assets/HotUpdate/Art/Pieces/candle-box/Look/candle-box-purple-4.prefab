@@ -16,14 +16,26 @@ PrefabInstance:
       propertyPath: m_Name
       value: Body
       objectReference: {fileID: 0}
+    - target: {fileID: 2202992761229653490, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: d360c27075e613647b5243a5b74d320c, type: 3}
+    - target: {fileID: 4487201720454044941, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5548300056305458385, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
       propertyPath: m_Sprite
       value: 
       objectReference: {fileID: 21300000, guid: 136daeb28b0e56b4b95df806b1f04aac, type: 3}
     - target: {fileID: 5629841324589736436, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: 5834186870990820073, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 0aea4b446d6410b449fbf3a274499ed3, type: 3}
     - target: {fileID: 6007556188680131073, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
@@ -81,6 +93,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
+--- !u!114 &3554366237281204258 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2999248627531474417, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
+  m_PrefabInstance: {fileID: 1787047237899967955}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
 --- !u!4 &5445975068702429138 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6007556188680131073, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
@@ -134,6 +157,26 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: hurt
+      value: 
+      objectReference: {fileID: 7400000, guid: 877581a9dd8b110459c8388999a53cb4, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: rest
+      value: 
+      objectReference: {fileID: 7400000, guid: 97a8c604c4fdfb54ca1b7e55bf9e36bb, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: leave
+      value: 
+      objectReference: {fileID: 7400000, guid: f2fc47cf8d82d55439b42e21ed5a3f4e, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 3554366237281204258}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: turned
+      value: 
+      objectReference: {fileID: 7400000, guid: b66e1e42fdee3974590b07517972cf37, type: 2}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: candle-box-purple-4

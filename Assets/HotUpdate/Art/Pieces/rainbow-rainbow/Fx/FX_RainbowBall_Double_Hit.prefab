@@ -39124,6 +39124,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2274878774968839561}
   - component: {fileID: 8813782441207779540}
+  - component: {fileID: -8381121263717956477}
   m_Layer: 0
   m_Name: FX_RainbowBall_Double_Hit
   m_TagString: Untagged
@@ -39160,6 +39161,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   duration: 1.2
+--- !u!114 &-8381121263717956477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3302410355637997117}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5dbe8eb489b62a4a88ca739e8b65198, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxShake
+  range: 0.1
+  seconds: 1.2
+  delay: 0.05
 --- !u!1 &3412249289784906347
 GameObject:
   m_ObjectHideFlags: 0

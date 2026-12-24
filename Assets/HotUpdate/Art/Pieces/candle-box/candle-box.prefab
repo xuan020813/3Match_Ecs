@@ -500,6 +500,47 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more:
+  - direction: 0
+    color: 1
+    open: 0
+    whole: 0
+    fx: {fileID: 3582216873119568962, guid: 0a6efe840152f284ebd8737d3fa6b2dd, type: 3}
+    offset: {x: 0.12, y: -0.08}
+  - direction: 0
+    color: 2
+    open: 0
+    whole: 0
+    fx: {fileID: 4836183260131169310, guid: 3ee6267880902064d88448c1410f6b0b, type: 3}
+    offset: {x: 0.12, y: -0.08}
+  - direction: 0
+    color: 4
+    open: 0
+    whole: 0
+    fx: {fileID: 8080334853295428995, guid: 9bf040232270a984eb2365be1297337c, type: 3}
+    offset: {x: 0.12, y: -0.08}
+  - direction: 0
+    color: 8
+    open: 0
+    whole: 0
+    fx: {fileID: 4369609335169542361, guid: 0c77fd439b2626c4a8e7cb830c71ab0c, type: 3}
+    offset: {x: 0.12, y: -0.08}
+  - direction: 0
+    color: 16
+    open: 0
+    whole: 0
+    fx: {fileID: 6644585118407711205, guid: 615ec9b4513c1f14bbec88ccca220547, type: 3}
+    offset: {x: 0.12, y: -0.08}
+  - direction: 0
+    color: 32
+    open: 0
+    whole: 0
+    fx: {fileID: 2986487047430545728, guid: e77ab9269f0577f45afe66b5d77c023a, type: 3}
+    offset: {x: 0.12, y: -0.08}
+  before: 0
+  clip: {fileID: 0}
+  early: 0
 --- !u!114 &5258201710208512490
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -514,18 +555,153 @@ MonoBehaviour:
   m_EditorClassIdentifier: Match3.Client::Match3.Client.HurtView
   rows:
   - left: 5
-    fx: {fileID: 2938520414578105759, guid: 04d47e7cdf553d64abc72829aba87f13, type: 3}
+    fx: {fileID: 5727147218450126933, guid: ebc5c79bba527e746b536fbcc0d2dddf, type: 3}
     offset: {x: 0.75, y: 0.67}
+    color: 1
+    follows: 0
+  - left: 5
+    fx: {fileID: 3351537748680967359, guid: 725d75f476f2459459ed0b93d8e7cd03, type: 3}
+    offset: {x: 0.75, y: 0.67}
+    color: 2
+    follows: 0
+  - left: 5
+    fx: {fileID: 237558859414299449, guid: e63be0e97b5761b4da9b42776e96a93c, type: 3}
+    offset: {x: 0.75, y: 0.67}
+    color: 4
+    follows: 0
+  - left: 5
+    fx: {fileID: 4521211261876431767, guid: 2f7d6a7c26704e54d93e915d4b109f2e, type: 3}
+    offset: {x: 0.75, y: 0.67}
+    color: 8
+    follows: 0
+  - left: 5
+    fx: {fileID: 8322013684725969392, guid: 0b68fd940c953bd4695acbc10620a135, type: 3}
+    offset: {x: 0.75, y: 0.67}
+    color: 16
+    follows: 0
+  - left: 5
+    fx: {fileID: 4337680686961022526, guid: bc84abade77324445bda7302a30b3906, type: 3}
+    offset: {x: 0.75, y: 0.67}
+    color: 32
+    follows: 0
   - left: 4
-    fx: {fileID: 2938520414578105759, guid: 04d47e7cdf553d64abc72829aba87f13, type: 3}
+    fx: {fileID: 566133741497210655, guid: 97db3504c86df4b49913bc0fcb7720b5, type: 3}
     offset: {x: -0.87, y: -0.42}
+    color: 1
+    follows: 0
+  - left: 4
+    fx: {fileID: 5949991884111682541, guid: 44742a611e0e66048aae7c9d3289eb45, type: 3}
+    offset: {x: -0.87, y: -0.42}
+    color: 2
+    follows: 0
+  - left: 4
+    fx: {fileID: 5720514624663430618, guid: ba038c4024cdc1f408fc74cb80a114ce, type: 3}
+    offset: {x: -0.87, y: -0.42}
+    color: 4
+    follows: 0
+  - left: 4
+    fx: {fileID: 3722487502168842413, guid: 2f560dc932f67104c8c226b50ef2cd66, type: 3}
+    offset: {x: -0.87, y: -0.42}
+    color: 8
+    follows: 0
+  - left: 4
+    fx: {fileID: 2588680543668768297, guid: a5e02f5abab0ab5479d7a2a4bd6a6f1a, type: 3}
+    offset: {x: -0.87, y: -0.42}
+    color: 16
+    follows: 0
+  - left: 4
+    fx: {fileID: 3330157781049454129, guid: 36e3a4d72f254774a983e4861766f0ba, type: 3}
+    offset: {x: -0.87, y: -0.42}
+    color: 32
+    follows: 0
   - left: 3
-    fx: {fileID: 2938520414578105759, guid: 04d47e7cdf553d64abc72829aba87f13, type: 3}
+    fx: {fileID: 2019550113421518832, guid: 1efe35d004354164f9f44bcd84f594bb, type: 3}
     offset: {x: 0.87, y: -0.74}
+    color: 1
+    follows: 0
+  - left: 3
+    fx: {fileID: 5959634315153046533, guid: 3295bd66363d9994e8b945a545acfbfe, type: 3}
+    offset: {x: 0.87, y: -0.74}
+    color: 2
+    follows: 0
+  - left: 3
+    fx: {fileID: 6143696828288671842, guid: 1e325086a01a5fe44b0afd22e8b71a47, type: 3}
+    offset: {x: 0.87, y: -0.74}
+    color: 4
+    follows: 0
+  - left: 3
+    fx: {fileID: 4580885539618194394, guid: cbc15e1c8aec7754cbd497166802cd54, type: 3}
+    offset: {x: 0.87, y: -0.74}
+    color: 8
+    follows: 0
+  - left: 3
+    fx: {fileID: 5840877040750628518, guid: 6ae63ead328fea0419a5528bfeb26096, type: 3}
+    offset: {x: 0.87, y: -0.74}
+    color: 16
+    follows: 0
+  - left: 3
+    fx: {fileID: 6388956724118539554, guid: f54166b45996c734d9a33f913ec983a7, type: 3}
+    offset: {x: 0.87, y: -0.74}
+    color: 32
+    follows: 0
   - left: 2
-    fx: {fileID: 2938520414578105759, guid: 04d47e7cdf553d64abc72829aba87f13, type: 3}
+    fx: {fileID: 4403951777353050020, guid: bedeeaec9d9bf6c4f9a6198d5bd92153, type: 3}
     offset: {x: -0.55, y: 0.54}
+    color: 1
+    follows: 0
+  - left: 2
+    fx: {fileID: 5259717179681230905, guid: a53813cee2c1d724ab7df84771e40641, type: 3}
+    offset: {x: -0.55, y: 0.54}
+    color: 2
+    follows: 0
+  - left: 2
+    fx: {fileID: 8006604768740020166, guid: 2c7e3ed6ebd1c1748931710b4867303f, type: 3}
+    offset: {x: -0.55, y: 0.54}
+    color: 4
+    follows: 0
+  - left: 2
+    fx: {fileID: 7146434557384767140, guid: d9f17a6d37ea40c4ebd1b4dd5cc286d5, type: 3}
+    offset: {x: -0.55, y: 0.54}
+    color: 8
+    follows: 0
+  - left: 2
+    fx: {fileID: 2389588795866194484, guid: 00f35cd0ae199af40a01b68f9c8b754e, type: 3}
+    offset: {x: -0.55, y: 0.54}
+    color: 16
+    follows: 0
+  - left: 2
+    fx: {fileID: 1320373848034748584, guid: 7c1486e1a6a97b244a4cdfd9cd30a84c, type: 3}
+    offset: {x: -0.55, y: 0.54}
+    color: 32
+    follows: 0
   - left: 1
-    fx: {fileID: 2938520414578105759, guid: 04d47e7cdf553d64abc72829aba87f13, type: 3}
+    fx: {fileID: 8340603214786138539, guid: 75068251a70e7a34bab6391136a842ba, type: 3}
     offset: {x: -0.28, y: -1.08}
+    color: 1
+    follows: 0
+  - left: 1
+    fx: {fileID: 8058813785266401114, guid: 2c3a4bec2a76c2141a37e863213ac32b, type: 3}
+    offset: {x: -0.28, y: -1.08}
+    color: 2
+    follows: 0
+  - left: 1
+    fx: {fileID: 8332578424525074338, guid: 50e03588caba7834f80c46d5be220b5e, type: 3}
+    offset: {x: -0.28, y: -1.08}
+    color: 4
+    follows: 0
+  - left: 1
+    fx: {fileID: 4330740417069520758, guid: ac6c54bc3ce06f74fa0800a243ba959f, type: 3}
+    offset: {x: -0.28, y: -1.08}
+    color: 8
+    follows: 0
+  - left: 1
+    fx: {fileID: 6317538251157094354, guid: 76f6cb56af3a0c84ca51cc9dc615017a, type: 3}
+    offset: {x: -0.28, y: -1.08}
+    color: 16
+    follows: 0
+  - left: 1
+    fx: {fileID: 4072140551174742470, guid: e74bc8cf9c81ff546802487b2c551e28, type: 3}
+    offset: {x: -0.28, y: -1.08}
+    color: 32
+    follows: 0
   speed: 1

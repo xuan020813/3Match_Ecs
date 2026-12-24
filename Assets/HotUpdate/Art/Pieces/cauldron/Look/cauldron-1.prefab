@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!1001 &1248428954421595090
+--- !u!1001 &2031344106549035554
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
@@ -8,60 +8,71 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 4127649762587206714}
     m_Modifications:
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1498182247639297155, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
+      propertyPath: m_Name
+      value: Body
+      objectReference: {fileID: 0}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalPosition.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalPosition.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalRotation.w
       value: 1
       objectReference: {fileID: 0}
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalRotation.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalRotation.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalRotation.z
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalEulerAnglesHint.y
       value: 0
       objectReference: {fileID: 0}
-    - target: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
+    - target: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 5963710212690792589, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
-      propertyPath: m_Name
-      value: Body
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents: []
-  m_SourcePrefab: {fileID: 100100000, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
---- !u!4 &4840696595089923400 stripped
+  m_SourcePrefab: {fileID: 100100000, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
+--- !u!4 &800555765946266171 stripped
 Transform:
-  m_CorrespondingSourceObject: {fileID: 5944422079647159962, guid: 7c0ed8d0ca4c9bc46afa1032da1f508e, type: 3}
-  m_PrefabInstance: {fileID: 1248428954421595090}
+  m_CorrespondingSourceObject: {fileID: 1669970736853184537, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
+  m_PrefabInstance: {fileID: 2031344106549035554}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &6215829809115511561 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 5364870125825390891, guid: ee1770530ac9c27459a1547e3d46b35a, type: 3}
+  m_PrefabInstance: {fileID: 2031344106549035554}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
 --- !u!1001 &4362491098223498720
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -110,6 +121,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: hurt
+      value: 
+      objectReference: {fileID: 7400000, guid: d651a0f0a8456bb489a3f739402c1fe2, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: rest
+      value: 
+      objectReference: {fileID: 7400000, guid: 5375bfda42f9c964eb8ee16d0c6da1f7, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 6215829809115511561}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: cauldron-1
@@ -118,8 +141,8 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects:
     - targetCorrespondingSourceObject: {fileID: 415163622006075866, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 4840696595089923400}
+      insertIndex: 0
+      addedObject: {fileID: 800555765946266171}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
 --- !u!4 &4127649762587206714 stripped

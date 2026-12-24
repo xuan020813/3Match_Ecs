@@ -170,6 +170,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0fc919216fdd5dc44a7c2c9077d6bf7e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.TurnView
-  seconds: 0
+  seconds: 0.82
   clip: {fileID: 0}
-  cues: []
+  cues:
+  - fx: {fileID: 466925824191667357, guid: 6deced631b6cb084d99ec11839c025f3, type: 3}
+    at: 0.5
+  - fx: {fileID: 3233723134864215150, guid: 8ffaf872eba2d7640b5e925fdd8ae6e6, type: 3}
+    at: 0.75

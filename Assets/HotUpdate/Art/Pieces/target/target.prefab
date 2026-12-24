@@ -88,6 +88,11 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more: []
+  before: 0.166
+  clip: {fileID: 0}
+  early: 1
 --- !u!114 &-6607201662689534203
 MonoBehaviour:
   m_ObjectHideFlags: 0

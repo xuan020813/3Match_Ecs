@@ -105,8 +105,8 @@ MonoBehaviour:
   speed: 1
   drawn: 0
   more: []
-  before: 0
-  clip: {fileID: 0}
+  before: 0.1
+  clip: {fileID: 7400000, guid: 6c5ba932fe7cbae439966ee0b4ef910b, type: 2}
   early: 0
 --- !u!114 &440918565734240594
 MonoBehaviour:

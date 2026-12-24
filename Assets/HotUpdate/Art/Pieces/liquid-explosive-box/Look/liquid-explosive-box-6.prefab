@@ -51,15 +51,15 @@ PrefabInstance:
     - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: hurt
       value: 
-      objectReference: {fileID: 7400000, guid: 98e902067e7b3324ea6606081e00342c, type: 2}
+      objectReference: {fileID: 7400000, guid: 405f0ea82d5a83d4d8036c4ce618f571, type: 2}
     - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: rest
       value: 
-      objectReference: {fileID: 7400000, guid: 7edbc786b040ddc4097ec20959d2c86f, type: 2}
+      objectReference: {fileID: 7400000, guid: 2031d133da5f6ad4caa8d08574b4b9f9, type: 2}
     - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: player
       value: 
-      objectReference: {fileID: 7305302010187850902}
+      objectReference: {fileID: 3709510829063751722}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: liquid-explosive-box-6
@@ -139,9 +139,9 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 1033467907590587394, guid: 7c95b4f8cef83d044b76cda31c4f9c24, type: 3}
   m_PrefabInstance: {fileID: 2391780346911268099}
   m_PrefabAsset: {fileID: 0}
---- !u!114 &7305302010187850902 stripped
+--- !u!114 &3709510829063751722 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 4922692729501759893, guid: 7c95b4f8cef83d044b76cda31c4f9c24, type: 3}
+  m_CorrespondingSourceObject: {fileID: 1318318824158090537, guid: 7c95b4f8cef83d044b76cda31c4f9c24, type: 3}
   m_PrefabInstance: {fileID: 2391780346911268099}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}

@@ -129,9 +129,10 @@ MonoBehaviour:
   speed: 1
   drawn: 0
   more: []
-  before: 0
-  clip: {fileID: 0}
-  early: 0
+  before: 0.1
+  clip: {fileID: 7400000, guid: 89c8a21de063d85408738b20f548a068, type: 2}
+  hitOnly: 0
+  early: 1
 --- !u!114 &2778286647139697103
 MonoBehaviour:
   m_ObjectHideFlags: 0

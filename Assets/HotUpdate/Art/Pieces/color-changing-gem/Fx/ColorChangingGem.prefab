@@ -394,7 +394,6 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 729655827079934271}
-  - {fileID: 2061545924787108926}
   - {fileID: 1099525613065849856}
   - {fileID: 5869135290088008034}
   m_Father: {fileID: 0}
@@ -613,6 +612,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 4634264169512159683}
+  - {fileID: 2061545924787108926}
   m_Father: {fileID: 4202366087575978432}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!95 &5765370631909439892
@@ -685,7 +685,7 @@ Transform:
   - {fileID: 4162866329480391763}
   - {fileID: 8825652617166332572}
   - {fileID: 570186385629551102}
-  m_Father: {fileID: 4202366087575978432}
+  m_Father: {fileID: 5869135290088008034}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &5470681395776762435
 GameObject:

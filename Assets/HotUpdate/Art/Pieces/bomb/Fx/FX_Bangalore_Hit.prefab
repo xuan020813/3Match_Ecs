@@ -24525,6 +24525,7 @@ GameObject:
   m_Component:
   - component: {fileID: 557616244492844149}
   - component: {fileID: 7096594781516562728}
+  - component: {fileID: 4033863126057244290}
   m_Layer: 0
   m_Name: FX_Bangalore_Hit
   m_TagString: Untagged
@@ -24561,6 +24562,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   duration: 1.5
+--- !u!114 &4033863126057244290
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3888989724680101825}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a5dbe8eb489b62a4a88ca739e8b65198, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxShake
+  range: 0.05
+  seconds: 0.15
+  delay: 0
 --- !u!1 &6271197155292148954
 GameObject:
   m_ObjectHideFlags: 0

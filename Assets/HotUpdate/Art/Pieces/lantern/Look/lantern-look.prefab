@@ -56,6 +56,10 @@ PrefabInstance:
       propertyPath: player
       value: 
       objectReference: {fileID: 6005005197921649622}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: turned
+      value: 
+      objectReference: {fileID: 7400000, guid: 37f137343be92e44aaf1680b2b5e1533, type: 2}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: lantern-look

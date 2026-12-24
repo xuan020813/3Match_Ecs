@@ -74221,8 +74221,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3884150272067932091}
-  - component: {fileID: 8274726949707766767}
-  - component: {fileID: 8274726949707743736}
   m_Layer: 0
   m_Name: FX_Harvester_right
   m_TagString: Untagged
@@ -74246,28 +74244,6 @@ Transform:
   - {fileID: 3646543275837283285}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!95 &8274726949707766767
-Animator:
-  serializedVersion: 7
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8826383216724775494}
-  m_Enabled: 1
-  m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 0}
-  m_CullingMode: 0
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_AnimatePhysics: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &8935156225089138855
 GameObject:
   m_ObjectHideFlags: 0
@@ -74346,16 +74322,3 @@ SortingGroup:
   m_SortingOrder: 207
   m_SortAtRoot: 0
   m_Sort3DAs2D: 0
---- !u!114 &8274726949707743736
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8826383216724775494}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  clip: {fileID: 7400000, guid: 96e82618ab4241f448a88cd7d623f5eb, type: 2}

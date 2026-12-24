@@ -105,6 +105,7 @@ MonoBehaviour:
   - {fileID: 4679719685351709505}
   right:
   - {fileID: 3100523390782030527}
+  blocked: {fileID: 1377410181427399223, guid: baaac29365110e949a3f380eae313c96, type: 3}
 --- !u!1001 &2022005730297357665
 PrefabInstance:
   m_ObjectHideFlags: 0

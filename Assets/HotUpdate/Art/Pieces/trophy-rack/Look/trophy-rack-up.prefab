@@ -48,6 +48,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: rest
+      value: 
+      objectReference: {fileID: 7400000, guid: 9a6ac23830c7b8b468b6b1dfd97cb1c6, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 6804114364294217637}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: trophy-rack-up
@@ -127,3 +135,14 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3486656037088439649, guid: fb1fe8f4b9d74d14fafb8474bb24f306, type: 3}
   m_PrefabInstance: {fileID: 4037361208841830784}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &6804114364294217637 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 7379859742905482789, guid: fb1fe8f4b9d74d14fafb8474bb24f306, type: 3}
+  m_PrefabInstance: {fileID: 4037361208841830784}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer

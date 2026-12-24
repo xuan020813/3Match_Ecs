@@ -95,6 +95,7 @@ MonoBehaviour:
     speed: 3.33
   finish: {fileID: 8647900389404153613, guid: 2731cafd001e008468c02dbff9573391, type: 3}
   interval: 0.13
+  jitter: 0.03
   fly: 0.2
   wait: 0.7
 --- !u!114 &6951251640769132730
@@ -113,6 +114,11 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more: []
+  before: 0
+  clip: {fileID: 0}
+  early: 0
 --- !u!114 &1506884224902947518
 MonoBehaviour:
   m_ObjectHideFlags: 0

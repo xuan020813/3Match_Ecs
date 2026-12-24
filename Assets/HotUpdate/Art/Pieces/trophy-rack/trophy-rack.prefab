@@ -91,6 +91,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       insertIndex: -1
       addedObject: {fileID: 7407595809998886907}
+    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: -7048364860233098669}
   m_SourcePrefab: {fileID: 100100000, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
 --- !u!1 &4720284009830071362 stripped
 GameObject:
@@ -113,3 +116,27 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more: []
+  before: 0
+  clip: {fileID: 0}
+  hitOnly: 0
+  early: 0
+  frees: 0
+--- !u!114 &-7048364860233098669
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4720284009830071362}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 012831f9cf273fb4da4b5019c6ee9f94, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.CarryView
+  clips:
+    up: {fileID: 7400000, guid: 5a0d9bc744cb5e543b37ead2c702b890, type: 2}
+    down: {fileID: 7400000, guid: 861dd2976e30fe84f98954ef4d8c58d8, type: 2}
+    left: {fileID: 7400000, guid: 1d7ff1146dc1e454780cc8a784ab64e5, type: 2}
+    right: {fileID: 7400000, guid: c3dc38c17eadb8741a71aa7a74b85ec7, type: 2}

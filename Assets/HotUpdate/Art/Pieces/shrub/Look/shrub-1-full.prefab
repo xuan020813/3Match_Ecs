@@ -51,11 +51,23 @@ PrefabInstance:
     - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: rest
       value: 
-      objectReference: {fileID: 7400000, guid: 7514b4f9a2240fb49b8d1eb4d3471d43, type: 2}
+      objectReference: {fileID: 7400000, guid: a5fe85fda0e839f46a77bb9076160e40, type: 2}
     - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: player
       value: 
-      objectReference: {fileID: 5885132049372473272}
+      objectReference: {fileID: 4008837465425703410}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: turned
+      value: 
+      objectReference: {fileID: 7400000, guid: d92ff7520aa3dfb4983c898c00e934d2, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: idle.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: 'idle.Array.data[0]'
+      value: 
+      objectReference: {fileID: 7400000, guid: 0356ee98a6d1dea488d707a753856019, type: 2}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: shrub-1-full
@@ -130,14 +142,9 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 6546abebe5728b94b84f042487ff56d3, type: 3}
---- !u!4 &4128595037098329410 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1279215345855955688, guid: 6546abebe5728b94b84f042487ff56d3, type: 3}
-  m_PrefabInstance: {fileID: 2921456114427414442}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &5885132049372473272 stripped
+--- !u!114 &4008837465425703410 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 8729991141414019090, guid: 6546abebe5728b94b84f042487ff56d3, type: 3}
+  m_CorrespondingSourceObject: {fileID: 2245423423225280088, guid: 6546abebe5728b94b84f042487ff56d3, type: 3}
   m_PrefabInstance: {fileID: 2921456114427414442}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
@@ -145,4 +152,9 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+--- !u!4 &4128595037098329410 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1279215345855955688, guid: 6546abebe5728b94b84f042487ff56d3, type: 3}
+  m_PrefabInstance: {fileID: 2921456114427414442}
+  m_PrefabAsset: {fileID: 0}

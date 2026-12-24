@@ -11,19 +11,23 @@ PrefabInstance:
     - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: common
       value: 
-      objectReference: {fileID: 2175241512955187815, guid: ce735c47180e82c46a5a55fadcd33b18, type: 3}
+      objectReference: {fileID: 3681763551580892461, guid: ce735c47180e82c46a5a55fadcd33b18, type: 3}
     - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: rows.Array.size
-      value: 2
+      value: 3
       objectReference: {fileID: 0}
     - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: rows.Array.data[0].look
       value: 
-      objectReference: {fileID: 3513491945766574997, guid: 70c4b6ea38d0eb04b92a6f1a1fa1e843, type: 3}
+      objectReference: {fileID: 2155584436719707359, guid: 70c4b6ea38d0eb04b92a6f1a1fa1e843, type: 3}
     - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: rows.Array.data[1].look
       value: 
-      objectReference: {fileID: 3513491945766574997, guid: 70c4b6ea38d0eb04b92a6f1a1fa1e843, type: 3}
+      objectReference: {fileID: 9136003810212492808, guid: d434eaf5fb45e474d8512d959000bfa3, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[2].look
+      value: 
+      objectReference: {fileID: 8504512961705125539, guid: 9b4af4e16ffd3c54ba9a097c0825eed4, type: 3}
     - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: rows.Array.data[0].direction
       value: 1
@@ -31,6 +35,10 @@ PrefabInstance:
     - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: rows.Array.data[1].direction
       value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[2].direction
+      value: 4
       objectReference: {fileID: 0}
     - target: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Name
@@ -110,10 +118,47 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4b29d8a75b1e4710a49ea79f9b663dbf, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.DeathView
-  fx: {fileID: 4138189150207372135, guid: 5e94db8fc730fdc4c81cc2db0597af38, type: 3}
+  fx: {fileID: 0}
   fxByColor:
     items: []
   speed: 1
+  drawn: 8
+  more:
+  - direction: 0
+    color: 0
+    open: 0
+    whole: 2
+    fx: {fileID: 4138189150207372135, guid: 5e94db8fc730fdc4c81cc2db0597af38, type: 3}
+    offset: {x: 0, y: 0}
+  - direction: 0
+    color: 0
+    open: 0
+    whole: 3
+    fx: {fileID: 5243777758865912728, guid: 0131c529a33cb0d40b0a49baed6d4d47, type: 3}
+    offset: {x: 0, y: 0}
+  - direction: 0
+    color: 0
+    open: 0
+    whole: 4
+    fx: {fileID: 8942971799086668265, guid: 5e8387cb1959c244fb9a8f68bb8db171, type: 3}
+    offset: {x: 0, y: 0}
+  - direction: 0
+    color: 0
+    open: 0
+    whole: 5
+    fx: {fileID: 4256777428920309061, guid: 4d3cb96a1eea68d4181e4f09b2c2a386, type: 3}
+    offset: {x: 0, y: 0}
+  - direction: 0
+    color: 0
+    open: 0
+    whole: 6
+    fx: {fileID: 8113860631943820322, guid: db2e658d535efad4fac121e787fbe28b, type: 3}
+    offset: {x: 0, y: 0}
+  before: 0
+  clip: {fileID: 0}
+  hitOnly: 0
+  early: 0
+  frees: 0
 --- !u!114 &8197097878220857605
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -132,6 +177,12 @@ MonoBehaviour:
     vertical: {fileID: 0}
   speed: 1
   windUp: {fileID: 0}
+  windUpSideways:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
+  windUpUpright:
+    horizontal: {fileID: 0}
+    vertical: {fileID: 0}
   windUpSpeed: 1
   interval: 0.5
   between: {fileID: 0}
@@ -147,10 +198,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 9095d1f7f6d250a44abc9c61751794c6, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.GoalView
-  sign: {fileID: 0}
+  sign: {fileID: 6485318104019968483, guid: e91b4975309c6aa499d26a94112ab0d9, type: 3}
   apart: 0.75
-  pullSeconds: 0.4
-  collectFx: {fileID: 0}
+  behind: 0.1
+  pullSeconds: 0.5
+  collectFx: {fileID: 8140112416885171632, guid: 9f4c9f4d3c89cd64484eb70711121451, type: 3}
+  drawn: 8
+  collectClip: {fileID: 7400000, guid: d441530fba393f7428942f1af5b7afa9, type: 2}
 --- !u!114 &-1538282012057828388
 MonoBehaviour:
   m_ObjectHideFlags: 0

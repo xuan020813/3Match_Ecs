@@ -12,6 +12,46 @@ PrefabInstance:
       propertyPath: common
       value: 
       objectReference: {fileID: 4319955838447710914, guid: 0bd2fada357954347bdf2188138e397e, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].look
+      value: 
+      objectReference: {fileID: 4319955838447710914, guid: b815d5adb2b7317428a09f745d20f575, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[1].look
+      value: 
+      objectReference: {fileID: 4319955838447710914, guid: f1091c830b74d7642b147bb34533e6f3, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[2].look
+      value: 
+      objectReference: {fileID: 4319955838447710914, guid: d84371b43300b044288f47200dc11bd1, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[3].look
+      value: 
+      objectReference: {fileID: 4319955838447710914, guid: 1171a75a2c8cf924297c4eb6c9aa8851, type: 3}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[0].direction
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[1].direction
+      value: 2
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[2].direction
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 710801849379743643, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: rows.Array.data[3].direction
+      value: 8
+      objectReference: {fileID: 0}
+    - target: {fileID: 2182063484852288236, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      propertyPath: holdSeconds
+      value: 0.07
+      objectReference: {fileID: 0}
     - target: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       propertyPath: m_Name
       value: harvester
@@ -69,6 +109,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
       insertIndex: -1
       addedObject: {fileID: -6039409334684290968}
+    - targetCorrespondingSourceObject: {fileID: 4397781508377036752, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3744825154483579176}
   m_SourcePrefab: {fileID: 100100000, guid: c3ec942effb8feb4a842930e0cfd605e, type: 3}
 --- !u!1 &9153447229964198160 stripped
 GameObject:
@@ -93,9 +136,11 @@ MonoBehaviour:
   speed: 1
   drawn: 0
   more: []
-  before: 0
-  clip: {fileID: 0}
+  before: 0.65
+  clip: {fileID: 7400000, guid: 5737cb9549cf16946b721a01032e3e18, type: 2}
+  hitOnly: 0
   early: 0
+  frees: 1
 --- !u!114 &-1923731034017365694
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -123,6 +168,39 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.ChainView
   seconds: 0
+  slides: 0
+  body: {fileID: 0}
   head: {fileID: 0}
   headFx: {fileID: 0}
   tailFx: {fileID: 0}
+--- !u!114 &3744825154483579176
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9153447229964198160}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 95643c6bf654e8f44ab2c366d4a1940c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.MoveView
+  wait: 0
+  seconds: 1
+  steady: 0
+  height: 0
+  clips:
+    up: {fileID: 7400000, guid: 7169da4291e27354ba7c199d504cea78, type: 2}
+    down: {fileID: 7400000, guid: 2d85cb42137861c4bb105bf5f40c9e53, type: 2}
+    left: {fileID: 7400000, guid: 9946b57a6a4c9f44b9cc9d6904921930, type: 2}
+    right: {fileID: 7400000, guid: fb98bf883463b8142848f2cfb559634c, type: 2}
+  trail:
+    up: {fileID: 0}
+    down: {fileID: 0}
+    left: {fileID: 0}
+    right: {fileID: 0}
+  arrive: {fileID: 0}
+  arriveFx: {fileID: 0}
+  turnsLate: 0
+  turns: []
+  turnFx: {fileID: 0}

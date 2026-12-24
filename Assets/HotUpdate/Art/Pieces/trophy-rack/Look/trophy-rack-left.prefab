@@ -62,6 +62,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 3520006691162339318, guid: c0b7395a7e4f4d24f9073dfe8de048f1, type: 3}
   m_PrefabInstance: {fileID: 3219853562376198720}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &6780009518001547404 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 8266455511189844684, guid: c0b7395a7e4f4d24f9073dfe8de048f1, type: 3}
+  m_PrefabInstance: {fileID: 3219853562376198720}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
 --- !u!1001 &3466913071694835444
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -110,6 +121,14 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: rest
+      value: 
+      objectReference: {fileID: 7400000, guid: 5d063d382cf5ac646a38395665dc5e5d, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 6780009518001547404}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: trophy-rack-left

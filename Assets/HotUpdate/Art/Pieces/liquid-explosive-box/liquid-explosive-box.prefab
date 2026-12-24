@@ -151,6 +151,11 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more: []
+  before: 1.5
+  clip: {fileID: 7400000, guid: 5a542f18520560b4c85d26a00ff020a0, type: 2}
+  early: 0
 --- !u!114 &1718360084789207970
 MonoBehaviour:
   m_ObjectHideFlags: 0

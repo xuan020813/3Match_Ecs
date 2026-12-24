@@ -93,9 +93,10 @@ MonoBehaviour:
   speed: 1
   drawn: 0
   more: []
-  before: 0
-  clip: {fileID: 0}
-  early: 0
+  before: 0.067
+  clip: {fileID: 7400000, guid: c55f8fc8c4e0a9540a2f788e3eef3e0a, type: 2}
+  hitOnly: 0
+  early: 1
 --- !u!114 &6868325038886778449
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -122,6 +123,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0fc919216fdd5dc44a7c2c9077d6bf7e, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.TurnView
-  seconds: 0
+  seconds: 0.2
   clip: {fileID: 0}
   cues: []

@@ -108,6 +108,17 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more:
+  - direction: 0
+    color: 0
+    open: 0
+    whole: 0
+    fx: {fileID: 3701291960502643800, guid: 495a3b47abb621b41a13cb3244242283, type: 3}
+    offset: {x: 0, y: 0}
+  before: 0
+  clip: {fileID: 0}
+  early: 0
 --- !u!114 &2899058972137424829
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -124,7 +135,11 @@ MonoBehaviour:
   - left: 2
     fx: {fileID: 1047358236672828153, guid: a1e57f3df692bca428a19d900cfa3f3f, type: 3}
     offset: {x: 0, y: 0}
+    color: 0
+    follows: 0
   - left: 1
     fx: {fileID: 5298446456180975266, guid: f87b83fd87ac8ff438455799c1f5ce28, type: 3}
     offset: {x: 0, y: 0}
+    color: 0
+    follows: 0
   speed: 1

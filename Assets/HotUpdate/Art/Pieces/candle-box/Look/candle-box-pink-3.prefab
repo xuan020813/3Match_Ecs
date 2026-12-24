@@ -12,9 +12,13 @@ PrefabInstance:
       propertyPath: m_Name
       value: Body
       objectReference: {fileID: 0}
-    - target: {fileID: 5629841324589736436, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
+    - target: {fileID: 4487201720454044941, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
       propertyPath: m_IsActive
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5629841324589736436, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
+      propertyPath: m_IsActive
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6007556188680131073, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
       propertyPath: m_LocalPosition.x
@@ -69,6 +73,17 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
+--- !u!114 &4383975036756394380 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 2999248627531474417, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
+  m_PrefabInstance: {fileID: 1533610560847668349}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
 --- !u!4 &5050604651295438460 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 6007556188680131073, guid: ba318da9b19a01543b497d9f72adad55, type: 3}
@@ -122,6 +137,26 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: hurt
+      value: 
+      objectReference: {fileID: 7400000, guid: 877581a9dd8b110459c8388999a53cb4, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: rest
+      value: 
+      objectReference: {fileID: 7400000, guid: 97a8c604c4fdfb54ca1b7e55bf9e36bb, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: leave
+      value: 
+      objectReference: {fileID: 7400000, guid: f2fc47cf8d82d55439b42e21ed5a3f4e, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 4383975036756394380}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: turned
+      value: 
+      objectReference: {fileID: 7400000, guid: b66e1e42fdee3974590b07517972cf37, type: 2}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: candle-box-pink-3

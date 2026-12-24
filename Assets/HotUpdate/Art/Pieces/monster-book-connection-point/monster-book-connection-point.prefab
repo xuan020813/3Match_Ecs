@@ -85,3 +85,44 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more:
+  - direction: 0
+    color: 0
+    open: 12
+    whole: 0
+    fx: {fileID: 2151763907070803233, guid: d04608a4b63570149841c7e8057dc37c, type: 3}
+    offset: {x: 0, y: 0}
+  - direction: 0
+    color: 0
+    open: 3
+    whole: 0
+    fx: {fileID: 2732866636644324051, guid: 94bd672ebd60ead4aa1ad1dab0e17038, type: 3}
+    offset: {x: 0, y: 0}
+  - direction: 0
+    color: 0
+    open: 10
+    whole: 0
+    fx: {fileID: 7249288263424206356, guid: 16d40ea1a0e3a94459e31150fbbe9d02, type: 3}
+    offset: {x: 0, y: 0}
+  - direction: 0
+    color: 0
+    open: 6
+    whole: 0
+    fx: {fileID: 5103397992934839903, guid: f9e7f49461bc8ab43958f734c9863372, type: 3}
+    offset: {x: 0, y: 0}
+  - direction: 0
+    color: 0
+    open: 9
+    whole: 0
+    fx: {fileID: 8369735284360184536, guid: b5b82a1384e570a4c8a3b99d6a925a35, type: 3}
+    offset: {x: 0, y: 0}
+  - direction: 0
+    color: 0
+    open: 5
+    whole: 0
+    fx: {fileID: 107974020315296474, guid: 17059445bfc4e614ba77b9b995939c5b, type: 3}
+    offset: {x: 0, y: 0}
+  before: 0
+  clip: {fileID: 0}
+  early: 0

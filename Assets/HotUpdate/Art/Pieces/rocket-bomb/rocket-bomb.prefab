@@ -20,6 +20,22 @@ PrefabInstance:
       propertyPath: windUp
       value: 
       objectReference: {fileID: 8753178238490984147, guid: 6ac83106f44b0fe4c9f89f84b106a903, type: 3}
+    - target: {fileID: 6062757948413227377, guid: ad027de819df270489453032c18564ee, type: 3}
+      propertyPath: windUpUpright.vertical
+      value: 
+      objectReference: {fileID: 4603834618127842349, guid: 5a2e8059c45399d4280fcba76b35e015, type: 3}
+    - target: {fileID: 6062757948413227377, guid: ad027de819df270489453032c18564ee, type: 3}
+      propertyPath: windUpSideways.vertical
+      value: 
+      objectReference: {fileID: 772304315576266687, guid: d367f4977ce719449a2db38c50608900, type: 3}
+    - target: {fileID: 6062757948413227377, guid: ad027de819df270489453032c18564ee, type: 3}
+      propertyPath: windUpUpright.horizontal
+      value: 
+      objectReference: {fileID: 2539273981785714248, guid: 50bc349df86e51646b64493731a09b81, type: 3}
+    - target: {fileID: 6062757948413227377, guid: ad027de819df270489453032c18564ee, type: 3}
+      propertyPath: windUpSideways.horizontal
+      value: 
+      objectReference: {fileID: 8753178238490984147, guid: 6ac83106f44b0fe4c9f89f84b106a903, type: 3}
     - target: {fileID: 8120763365658090079, guid: ad027de819df270489453032c18564ee, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

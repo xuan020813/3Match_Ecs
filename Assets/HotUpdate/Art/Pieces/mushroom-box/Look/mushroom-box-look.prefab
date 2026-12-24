@@ -62,6 +62,17 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 8548617937139442520, guid: e87d29b6035d0e545a173a52fe9eb632, type: 3}
   m_PrefabInstance: {fileID: 3200380926911907861}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &8542687656967039059 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6550398068899405894, guid: e87d29b6035d0e545a173a52fe9eb632, type: 3}
+  m_PrefabInstance: {fileID: 3200380926911907861}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
 --- !u!1001 &7614430797025268932
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -110,6 +121,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: hurt
+      value: 
+      objectReference: {fileID: 7400000, guid: 2a2c2ee2a4dd66040a22aa6e11235b0a, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: rest
+      value: 
+      objectReference: {fileID: 7400000, guid: 3fad3473304dbb3458962e250a6b6620, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: player
+      value: 
+      objectReference: {fileID: 8542687656967039059}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: mushroom-box-look

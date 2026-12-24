@@ -130,9 +130,17 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 7400000, guid: 6dd7ae41a490cc64ea0c092e9dd3c761, type: 2}
     - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: leave
+      value: 
+      objectReference: {fileID: 7400000, guid: d80c657e1ba6d7b40be7e38ef44f9989, type: 2}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: player
       value: 
       objectReference: {fileID: 8343058044539610734}
+    - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
+      propertyPath: turned
+      value: 
+      objectReference: {fileID: 7400000, guid: 262837f40997baf46982957de9795b5b, type: 2}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: color-changing-gem-pink

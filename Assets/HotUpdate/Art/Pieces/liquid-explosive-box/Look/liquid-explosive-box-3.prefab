@@ -57,14 +57,9 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 7c95b4f8cef83d044b76cda31c4f9c24, type: 3}
---- !u!4 &3640028632588782408 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: 1033467907590587394, guid: 7c95b4f8cef83d044b76cda31c4f9c24, type: 3}
-  m_PrefabInstance: {fileID: 4383241962560458570}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &8684221716309292767 stripped
+--- !u!114 &3359681659244370531 stripped
 MonoBehaviour:
-  m_CorrespondingSourceObject: {fileID: 4922692729501759893, guid: 7c95b4f8cef83d044b76cda31c4f9c24, type: 3}
+  m_CorrespondingSourceObject: {fileID: 1318318824158090537, guid: 7c95b4f8cef83d044b76cda31c4f9c24, type: 3}
   m_PrefabInstance: {fileID: 4383241962560458570}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 0}
@@ -73,6 +68,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f836c82fa3d34b27bddae3f5d7d0ff28, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Match3.Client::Match3.Client.FxClipPlayer
+--- !u!4 &3640028632588782408 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1033467907590587394, guid: 7c95b4f8cef83d044b76cda31c4f9c24, type: 3}
+  m_PrefabInstance: {fileID: 4383241962560458570}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &7539242601654860484
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -124,15 +124,15 @@ PrefabInstance:
     - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: hurt
       value: 
-      objectReference: {fileID: 7400000, guid: 3cb04fc414cf373478e86f234c095f64, type: 2}
+      objectReference: {fileID: 7400000, guid: 249dc9c284464e049ab3ceae168718cc, type: 2}
     - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: rest
       value: 
-      objectReference: {fileID: 7400000, guid: 1d500bf643cf0c04a86260d28f116320, type: 2}
+      objectReference: {fileID: 7400000, guid: a33735cd0c2230341a2b8e92ef34be4d, type: 2}
     - target: {fileID: 3594197608361699608, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: player
       value: 
-      objectReference: {fileID: 8684221716309292767}
+      objectReference: {fileID: 3359681659244370531}
     - target: {fileID: 4533795591759468341, guid: a66e46d12edb09f47b4adc53576241a0, type: 3}
       propertyPath: m_Name
       value: liquid-explosive-box-3

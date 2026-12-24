@@ -113,9 +113,9 @@ MonoBehaviour:
   speed: 1
   drawn: 0
   more: []
-  before: 0
-  clip: {fileID: 0}
-  early: 0
+  before: 0.1
+  clip: {fileID: 7400000, guid: 2c63caef3de408a488ac2cb68d5ae71a, type: 2}
+  early: 1
 --- !u!114 &578995251859175773
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -154,4 +154,4 @@ MonoBehaviour:
   m_EditorClassIdentifier: Match3.Client::Match3.Client.EmitView
   wait: 0
   fx: {fileID: 0}
-  spreadSeconds: 0
+  spreadSeconds: 0.2

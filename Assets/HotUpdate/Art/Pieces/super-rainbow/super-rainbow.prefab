@@ -89,12 +89,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Match3.Client::Match3.Client.ColorBallView
   run: {fileID: 7400000, guid: 77ea0301369a7d04fad20aa65926d877, type: 2}
   ray: {fileID: 7624094931657307736, guid: dffd4b0fecbe4434591eac1cbf1edaed, type: 3}
-  hit: {fileID: 0}
+  hit: {fileID: 8084271276819184080, guid: 1f19e8869836509449d02e2d1599c3ce, type: 3}
   charge:
     clip: {fileID: 7400000, guid: 0cf2913f7d24c194eb24603566d53aca, type: 2}
     speed: 5
   finish: {fileID: 8084271276819184080, guid: 1f19e8869836509449d02e2d1599c3ce, type: 3}
   interval: 0.13
+  jitter: 0.03
   fly: 0.2
   wait: 0.7
 --- !u!114 &621449982602046410
@@ -113,6 +114,11 @@ MonoBehaviour:
   fxByColor:
     items: []
   speed: 1
+  drawn: 0
+  more: []
+  before: 0
+  clip: {fileID: 0}
+  early: 0
 --- !u!114 &208296615814744992
 MonoBehaviour:
   m_ObjectHideFlags: 0

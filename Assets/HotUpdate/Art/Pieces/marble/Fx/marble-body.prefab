@@ -43,6 +43,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8380586659522117603}
   - component: {fileID: 4806577964548416299}
+  - component: {fileID: 1095829091519306025}
   m_Layer: 0
   m_Name: slab
   m_TagString: Untagged
@@ -186,3 +187,16 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6975062096921957436, guid: 78660243e935cc24c9a7cfc078432cef, type: 3}
   m_PrefabInstance: {fileID: 6372238083261795919}
   m_PrefabAsset: {fileID: 0}
+--- !u!210 &1095829091519306025
+SortingGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3493108788523875014}
+  m_Enabled: 1
+  m_SortingLayerID: -304564265
+  m_SortingLayer: 9
+  m_SortingOrder: -18
+  m_SortAtRoot: 1
+  m_Sort3DAs2D: 0
