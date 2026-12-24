@@ -25,7 +25,7 @@ namespace Match3.Game
             for (int i = 0; i < seek.Count; i++) state.Seeks.Enqueue(shot, default);
         }
 
-        /// <summary>放出排在最前面的一次：选好终点，对它排上一次攻击。没有能选的终点就跳过。全放完了返回 false。</summary>
+        /// <summary>放出排在最前面的一次：选好终点，对它排上一次攻击。没有能选的终点就跳过，也不抽随机数。全放完了返回 false。</summary>
         public static bool LaunchNext(GameState state)
         {
             while (state.Seeks.TryDequeue(out var shot, out _))
@@ -35,7 +35,8 @@ namespace Match3.Game
                 state.Events.Add(GameEvent.Flew(shot.Source, shot.Piece, shot.Traits, shot.From, to));
                 Span<int> cells = stackalloc int[state.Board.CellCount];
                 int count = shot.Seek.Area.Cells(state.Board, to, 1, 1, shot.Traits.Axis, cells);
-                state.Attacks.Enqueue(new Attack(shot.Source, shot.Seek.Kind, shot.Seek.Damage, to, axis: shot.Traits.Axis, area: shot.Seek.Area), cells.Slice(0, count));
+                state.Attacks.Enqueue(new Attack(shot.Source, shot.Seek.Kind, shot.Seek.Damage, to, axis: shot.Traits.Axis, area: shot.Seek.Area,
+                    victim: shot.Seek.Destroys == YesNo.Yes ? TargetAt(state, shot.Seek, to) : Entity.None), cells.Slice(0, count));
                 return true;
             }
             return false;
@@ -54,7 +55,7 @@ namespace Match3.Game
             bool stops = BlastLines.AnyStop(state, seek.Area.Shape);
             for (int cell = 0; cell < state.Board.CellCount; cell++)
             {
-                if (!CanChoose(state, seek, cell)) continue;
+                if (TargetAt(state, seek, cell).IsNone) continue;
                 for (int i = 0; i < score.Length; i++) score[i] = Score(state, shot, seek.Order[i], cell, stops);
                 int order = count == 0 ? 1 : score.SequenceCompareTo(best);
                 if (order < 0) continue;
@@ -64,11 +65,23 @@ namespace Match3.Game
             return count == 0 ? -1 : ends[state.Rng.Range(count)];
         }
 
+        /// <summary>飞到这一格是冲着谁去的，不能选这一格就是 None。</summary>
+        static Entity TargetAt(GameState state, in Seek seek, int cell)
+        {
+            if (seek.Pieces.IsEmpty) return CanHit(state, seek.Kind, cell) ? state.Board.Top(cell) : Entity.None;
+            for (var layer = Layer.Cover; layer >= Layer.Ground; layer--)
+            {
+                var entity = state.Board.At(layer, cell);
+                if (!entity.IsNone && seek.Pieces.Has(state.World.Get<Unit>(entity).Piece)) return entity;
+            }
+            return Entity.None;
+        }
+
         /// <summary>最上层的打得动，又不是自己能触发的棋子（特殊棋子留给玩家用）。</summary>
-        static bool CanChoose(GameState state, in Seek seek, int cell)
+        static bool CanHit(GameState state, DamageKinds kind, int cell)
         {
             var entity = state.Board.Top(cell);
-            return !entity.IsNone && !state.World.Has<Trigger>(entity) && AttackSystem.Accepts(state, entity, seek.Kind, Colors.None);
+            return !entity.IsNone && !state.World.Has<Trigger>(entity) && AttackSystem.Accepts(state, entity, kind, Colors.None);
         }
 
         /// <summary>落在这一格，这一项是多少，越大越好。</summary>
@@ -76,12 +89,12 @@ namespace Match3.Game
         static int Score(GameState state, in SeekShot shot, SeekRule rule, int end, bool stops)
         {
             if (rule == SeekRule.None) return 0;
-            if (rule == SeekRule.LowestHealth) return -state.World.Get<Health>(state.Board.Top(end)).Current;
+            if (rule == SeekRule.LowestHealth) return state.World.TryGet(TargetAt(state, shot.Seek, end), out Health health) ? -health.Current : 0;   // 指定的可以没有血量
             Span<int> cells = stackalloc int[state.Board.CellCount];
             int count = shot.Seek.Area.Cells(state.Board, end, 1, 1, shot.Traits.Axis, cells), fits = 0;
             if (stops) count = BlastLines.Trim(state, shot.Seek.Area, end, 1, 1, shot.Traits.Axis, cells.Slice(0, count));
             for (int i = 0; i < count; i++)
-                if ((CanChoose(state, shot.Seek, cells[i]) && Fits(state, rule, state.Board.Top(cells[i])))
+                if ((CanHit(state, shot.Seek.Kind, cells[i]) && Fits(state, rule, state.Board.Top(cells[i])))
                     || (rule == SeekRule.Goal && GroundAdvances(state, shot.Seek.Kind, cells[i]))) fits++;
             return fits;
         }

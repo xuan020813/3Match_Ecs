@@ -33,6 +33,16 @@ namespace Match3.Game
         /// <param name="piece">在棋子列表里排第几个。</param>
         public bool Has(int piece) => piece >= 0 && piece < Most && (Words[piece / 32] & 1 << piece % 32) != 0;
 
+        /// <summary>一种也没有选。</summary>
+        public bool IsEmpty
+        {
+            get
+            {
+                foreach (int word in Words) if (word != 0) return false;
+                return true;
+            }
+        }
+
         /// <summary>有哪几种，从小到大。</summary>
         public List<int> ToList()
         {

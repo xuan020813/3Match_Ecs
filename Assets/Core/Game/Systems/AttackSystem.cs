@@ -57,8 +57,9 @@ namespace Match3.Game
                     if (!target.Takes || (target.Chain != 0 && StruckBefore(i, chain: target.Chain))) continue;
                     target.Struck = true;
                     targets[i] = target;
+                    if (entity == attack.Victim) Lifecycle.Die(state, entity);
                     // 颜色和方向不沿用，每一颗都重新随机。
-                    if (!attack.Into.IsNone && target.Kind == attack.Kind && CanConvert(state, entity)) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
+                    else if (!attack.Into.IsNone && target.Kind == attack.Kind && CanConvert(state, entity)) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
                     else Hit(state, attack, entity, target.Cell, target.Kind);
                 }
                 if (!attack.Into.IsNone) SetOffMade(state, attack);
@@ -139,6 +140,7 @@ namespace Match3.Game
         void FindTargets(GameState state, in Attack attack, ReadOnlySpan<int> cells)
         {
             targets.Clear();
+            if (!attack.Victim.IsNone) targets.Add(new Target { Entity = attack.Victim, Cell = attack.Origin, Kind = attack.Kind, Takes = true });
             for (int i = 0; i < cells.Length; i++) Find(state, attack, state.Board.Top(cells[i]), cells[i], KindAt(attack, cells.Length, i));
             for (int i = 0; i < cells.Length; i++)
             {
@@ -163,7 +165,7 @@ namespace Match3.Game
 
         void Find(GameState state, in Attack attack, Entity entity, int cell, DamageKinds kind)
         {
-            if (entity.IsNone) return;
+            if (entity.IsNone || entity == attack.Victim) return;
             bool takes = kind == DamageKinds.None || Accepts(state, entity, kind, attack.Color);   // None 是自己触发的，不问吃哪类
             // 占多格的棋子会被找到好几次：默认只算一次，带「按格受伤」的才每格都算。
             if (!state.World.Get<Unit>(entity).IsSingleCell && Found(entity) && !state.World.Has<HitPerCell>(entity)) takes = false;

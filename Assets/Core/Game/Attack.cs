@@ -8,7 +8,7 @@ namespace Match3.Game
     public readonly struct Attack
     {
         public Attack(Entity source, DamageKinds kind, int damage, int origin, Colors color = Colors.None, int splash = 0, PieceRef into = default, Axes axis = Axes.None,
-            Directions direction = Directions.None, bool untilEmpty = false, Area area = default, int width = 1, int height = 1)
+            Directions direction = Directions.None, bool untilEmpty = false, Area area = default, int width = 1, int height = 1, Entity victim = default)
         {
             Source = source;
             Kind = kind;
@@ -23,6 +23,7 @@ namespace Match3.Game
             Area = area;
             Width = width;
             Height = height;
+            Victim = victim;
         }
 
         /// <summary>谁发起的。匹配是棋盘发起的，没有来源。</summary>
@@ -49,6 +50,8 @@ namespace Match3.Game
         /// </summary>
         public readonly Area Area;
         public readonly int Width, Height;
+        /// <summary>这一颗不管吃不吃、还剩几点血，直接死亡，也不算挨打。盖住的格子里别的照常。</summary>
+        public readonly Entity Victim;
     }
 
     /// <summary>等着结算的攻击，先来先结算。</summary>

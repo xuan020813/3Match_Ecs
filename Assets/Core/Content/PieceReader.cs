@@ -53,7 +53,7 @@ namespace Match3.Content
         }
 
         /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
-        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer };
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether, CheckContainer, CheckSeek };
 
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
@@ -92,6 +92,14 @@ namespace Match3.Content
             if (!piece.Components.TryGet(out Container container)) return;
             foreach (int inside in container.Allowed.ToList())
                 if (!BoardRules.CanMake(pieces[inside])) error("「内含物」的「能装哪几种」只能选棋子层上占 1x1 的棋子，" + pieces[inside].Name + "不行，它没法在原地出现");
+        }
+
+        static void CheckSeek(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            if (!piece.Components.TryGet(out Seek seek) || seek.Destroys == YesNo.Yes) return;
+            foreach (int chosen in seek.Pieces.ToList())
+                if (!pieces[chosen].Components.TryGet(out Health health) || (health.Takes & seek.Kind) == 0)
+                    error("「寻路」的「指定棋子」选了" + pieces[chosen].Name + "，它不吃这类伤害，飞到了也打不动。要让它消失，就勾「直接消除」");
         }
 
         static void Check(Reader file, PieceDef piece)

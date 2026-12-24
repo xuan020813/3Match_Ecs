@@ -83,5 +83,9 @@ namespace Match3.Game
         /// <summary>以终点那一格为中心。</summary>
         [Field("伤害范围")] public Area Area;
         [Field("伤害", Min = 1)] public int Damage;
+        /// <summary>只飞向这几种，打不打得动、被盖住没有都不问；场上没有就不飞。空着就是凡是打得动的都能选。</summary>
+        [Field("指定棋子", Optional = true)] public PieceSet Pieces;
+        /// <summary>落点那一颗不看血量，直接消除。伤害范围里别的照常挨打。</summary>
+        [Field("直接消除", Optional = true)] public YesNo Destroys;
     }
 }
