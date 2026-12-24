@@ -142,6 +142,9 @@ namespace Match3.Tests.EditMode
         static T Load<T>(string path) where T : Object => AssetDatabase.LoadAssetAtPath<T>(path);
         static Transform BodyOf(PieceLook look) => look.transform.Find("Body");
 
+        /// <summary>旧工程里找不到图的，先显示边框和名字。配了图就从这里去掉。</summary>
+        static readonly string[] NoPicture = { "stone" };
+
         /// <summary>全部外观都是同一种结构，只用一张图的也是。棋子自己的预制体上不放图。</summary>
         [Test]
         public void Every_look_is_built_the_same_way()
@@ -149,7 +152,8 @@ namespace Match3.Tests.EditMode
             var bases = new[] { Load(LookPrefab.Base), Load(LookPrefab.PictureBase) };
             foreach (var piece in PieceLibrary.All())
             {
-                Assert.IsTrue(piece.Prefab.TryGetComponent(out LookView view) && view.All.Any(), piece.name + " 没有外观");
+                Assert.IsTrue(piece.Prefab.TryGetComponent(out LookView view), piece.name);
+                Assert.AreEqual(!NoPicture.Contains(piece.name), view.All.Any(), piece.name + " 有没有外观");
                 CollectionAssert.IsEmpty(piece.Prefab.GetComponent<PieceView>().Gem.GetComponents<Renderer>(), piece.name);
                 Assert.IsNull(piece.Prefab.GetComponentInChildren<FxClipPlayer>(true), piece.name);
                 foreach (var look in view.All)
