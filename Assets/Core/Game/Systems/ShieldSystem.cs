@@ -1,3 +1,4 @@
+using System;
 using Match3.Ecs;
 
 namespace Match3.Game
@@ -8,6 +9,14 @@ namespace Match3.Game
         /// <summary>护盾还在。没有「护盾」的就是不在。</summary>
         public static bool IsUp(World world, Entity entity)
             => world.TryGet(entity, out Shield shield) && Lost(world, entity) < shield.Count;
+
+        /// <summary>剩下的血里，不是护盾的有几点。「扣血」的目标只算这些；没有「护盾」的，就是剩下的全部。</summary>
+        public static int Behind(World world, Entity entity)
+        {
+            if (!world.TryGet(entity, out Health health)) return 0;
+            world.TryGet(entity, out Shield shield);
+            return Math.Min(health.Current, health.Max - shield.Count);
+        }
 
         static int Lost(World world, Entity entity)
         {

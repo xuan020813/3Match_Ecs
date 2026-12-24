@@ -96,8 +96,10 @@ namespace Match3.Game
         static int Later(GameState state, Entity entity, in Goal goal)
         {
             if (goal.Kind == CountKind.Found) return 0;
-            state.Config.Pieces[goal.Piece].Components.TryGet(out Health health);
-            return (goal.Kind == CountKind.HealthLost ? health.Max : 1) * state.Reactions.YieldOf(state, entity, goal.Piece, goal.Colors);
+            var components = state.Config.Pieces[goal.Piece].Components;
+            components.TryGet(out Health health);
+            components.TryGet(out Shield shield);
+            return (goal.Kind == CountKind.HealthLost ? health.Max - shield.Count : 1) * state.Reactions.YieldOf(state, entity, goal.Piece, goal.Colors);
         }
 
         /// <summary>这一颗自己现在值几个。</summary>
@@ -105,8 +107,7 @@ namespace Match3.Game
         {
             if (!goal.Covers(state.World.Get<Unit>(entity).Piece, Traits.Of(state.World, entity).Color)) return 0;
             if (goal.Kind == CountKind.Found) return state.World.TryGet(entity, out Hides hides) && hides.Has == YesNo.Yes ? 1 : 0;
-            state.World.TryGet(entity, out Health health);
-            return goal.Kind == CountKind.HealthLost ? health.Current : 1;
+            return goal.Kind == CountKind.HealthLost ? ShieldSystem.Behind(state.World, entity) : 1;
         }
     }
 }

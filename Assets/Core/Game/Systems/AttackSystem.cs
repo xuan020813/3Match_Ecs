@@ -151,11 +151,11 @@ namespace Match3.Game
         void Hit(GameState state, in Attack attack, Entity entity, int cell, DamageKinds kind)
         {
             ref var health = ref state.World.Get<Health>(entity);
-            int before = health.Current;
+            int before = ShieldSystem.Behind(state.World, entity);
             if (health.Current == 0 || state.HitEnough.Contains(entity)) return;   // 打空了还留着的；这次攻击里挨够了的
             if (health.KeepsHealth == YesNo.No) health.Current = Math.Max(0, health.Current - attack.Damage);
             state.Events.Add(GameEvent.Damaged(entity, cell, health.Current, kind));
-            int lost = before - health.Current;
+            int lost = before - ShieldSystem.Behind(state.World, entity);
             Counts.Report(state, CountKind.Struck, entity, cell: cell);
             if (lost > 0) Counts.Report(state, CountKind.HealthLost, entity, lost, cell);
             state.Reactions.Hurt(state, entity, attack, kind, cell);
