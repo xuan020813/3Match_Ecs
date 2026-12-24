@@ -1,7 +1,10 @@
 fileFormatVersion: 2
 guid: e1bad922fc3a70d439996f9ab8b4ae63
 TextureImporter:
-  internalIDToNameTable: []
+  internalIDToNameTable:
+  - first:
+      213: -2990279807023128820
+    second: liquidExplosiveBoxPipe_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -173,7 +176,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: liquidExplosiveBoxPipe_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 616
+        height: 101
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: c0fdc53db546086d0800000000000000
+      internalID: -2990279807023128820
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline: []
     customData: 
     physicsShape: []

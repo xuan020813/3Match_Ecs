@@ -126,14 +126,14 @@ namespace Match3.LevelEditor
 
         // ---- 新建 ----
 
-        /// <summary>补充照搬正在编辑的这一关，没有的话就是能连线的那些。</summary>
+        /// <summary>补充照搬正在编辑的这一关，没有的话就是普通的、能连线的那种（羽毛、叠层宝石这样不会被换掉的不算）。</summary>
         LevelDraft NewDraft(int width, int height, int colors, bool random = true)
         {
             var draft = new LevelDraft(files.Pieces);
             draft.Resize(width, height, random ? Ground.Random : Ground.Empty);
             draft.Colors = LevelDraft.AllColors.Take(colors).Aggregate(Colors.None, (sum, color) => sum | (Colors)color.Value);
             draft.Spawns = session != null ? Draft.Spawns.ToList()
-                : files.Pieces.Where(piece => piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes).Take(1).Select(piece => new Spawn { Piece = piece, Weight = 1 }).ToList();
+                : files.Pieces.Where(piece => piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes && color.Irreplaceable != YesNo.Yes).Take(1).Select(piece => new Spawn { Piece = piece, Weight = 1 }).ToList();
             return draft;
         }
 

@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: color-changing-gem
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u53D8\u8272\u5B9D\u77F3"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 7332100907048574469, guid: e9070ff97be0e314688188475bd4be29, type: 3}
+  cards:
+  - rid: 2936638880533185422
+  - rid: 2936638880533185423
+  - rid: 2936638880533185424
+  - rid: 2936638880533185425
+  - rid: 2936638880533185426
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185422
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 6
+          KeepsHealth: 0
+    - rid: 2936638880533185423
+      type: {class: PieceColorCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Options: 63
+          Matchable: 0
+          Irreplaceable: 0
+    - rid: 2936638880533185424
+      type: {class: PieceGroupCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185425
+      type: {class: ClearTogetherCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          When: 1
+        kind: {fileID: 0}
+    - rid: 2936638880533185426
+      type: {class: ColorHitCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Kind: 1

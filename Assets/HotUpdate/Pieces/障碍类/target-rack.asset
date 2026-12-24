@@ -1,0 +1,35 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: target-rack
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u7BAD\u9776\u67B6"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 3514713833159142759, guid: 455adec586892704b9369c6341158c79, type: 3}
+  cards:
+  - rid: 2936638887480000521
+  - rid: 2936638887480000522
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638887480000521
+      type: {class: PieceGroupCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638887480000522
+      type: {class: ClearTogetherCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          When: 2
+        kind: {fileID: 11400000, guid: 445cd2deb1196074492550bb5aece17a, type: 2}

@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: chess
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u56FD\u9645\u8C61\u68CB"
+  width: 2
+  height: 2
+  layer: 0
+  brush: 1
+  prefab: {fileID: 488784455663129735, guid: 8d199921c5183f446badd67bb4fe318a, type: 3}
+  cards:
+  - rid: 2936638880533185415
+  - rid: 2936638880533185416
+  - rid: 2936638880533185417
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185415
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 11
+          Takes: 6
+          KeepsHealth: 0
+    - rid: 2936638880533185416
+      type: {class: HitPerCellCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185417
+      type: {class: ShieldCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Count: 1
+          Takes: 6

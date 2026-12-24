@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: bridge-arch
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u6865\u6D1E"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 3721329273861996794, guid: beea844e4ecc28348a0f47e7294755cc, type: 3}
+  cards:
+  - rid: 2936638880533185406
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185406
+      type: {class: PassageCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}

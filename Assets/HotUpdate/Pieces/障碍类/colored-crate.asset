@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: colored-crate
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u5F69\u8272\u6728\u7BB1"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 6189033650111311504, guid: 1ead52bf898972543adf795ea9471870, type: 3}
+  cards:
+  - rid: 2936638880533185427
+  - rid: 2936638880533185428
+  - rid: 2936638880533185429
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185427
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 3
+          Takes: 6
+          KeepsHealth: 0
+    - rid: 2936638880533185428
+      type: {class: PieceColorCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Options: 63
+          Matchable: 0
+          Irreplaceable: 0
+    - rid: 2936638880533185429
+      type: {class: ContainerCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Matches: 0
+          Random: 0
+        allowed:
+        - {fileID: 11400000, guid: 9ff7110c842124d42836855a15885a57, type: 2}
+        - {fileID: 11400000, guid: 33ad1ccfa522a24438f7e5593bdb91db, type: 2}
+        - {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
+        - {fileID: 11400000, guid: 36fe4ef2b0cc4b868910be296c15f873, type: 2}
+        - {fileID: 11400000, guid: 4cdebc1ac8de18e4a89c9b6ca9fa4096, type: 2}
+        - {fileID: 11400000, guid: 300df655c78e6cf469eadef284d89ef3, type: 2}

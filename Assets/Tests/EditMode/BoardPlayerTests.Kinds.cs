@@ -24,7 +24,7 @@ namespace Match3.Tests.EditMode
             var made = new List<PieceDef>();
             ComponentValue Health(int most, DamageKinds takes = Struck, bool keeps = false) => set.Value(new Health { Max = most, Takes = takes, KeepsHealth = keeps ? YesNo.Yes : YesNo.No });
             ComponentValue Group() => set.Value(new PieceGroup());
-            PieceRef Ref(string id) => PieceRef.To(before.Concat(made).ToList().FindIndex(piece => piece.Id == id));
+            PieceRef Ref(string id) => PieceRef.To(before.Concat(made).ToList().FindLastIndex(piece => piece.Id == id));
             PieceSet Refs(params string[] ids) => PieceSet.Of(ids.Select(Ref));
             void Add(string id, Layer layer, params ComponentValue[] components) => made.Add(new PieceDef(id, id, new Blueprint(components), layer));
 

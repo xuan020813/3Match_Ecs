@@ -79,7 +79,8 @@ namespace Match3.Tests.EditMode
             EditorSceneManager.ClosePreviewScene(scene);
         }
 
-        int KindOf(string id) => pieces.FindIndex(piece => piece.Id == id);
+        /// <summary>这里现造的和工程里的同名时，用现造的。</summary>
+        int KindOf(string id) => pieces.FindLastIndex(piece => piece.Id == id);
 
         /// <summary>棋盘上的，装在别的里面的不算。</summary>
         static IEnumerable<Entity> OnBoard(GameState state) => Enumerable.Range(0, state.World.Count).Select(state.World.At).Where(one => state.World.Get<Unit>(one).OnBoard);

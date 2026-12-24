@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: anchor-launcher
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u951A\u5934\u53D1\u5C04\u5668"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 2620859792489463170, guid: cc792095ec3cdde4480cdc1808e402cc, type: 3}
+  cards:
+  - rid: 2936638880533185381
+  - rid: 2936638880533185382
+  - rid: 2936638880533185383
+  - rid: 2936638880533185384
+  - rid: 2936638880533185385
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185381
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 6
+          KeepsHealth: 1
+    - rid: 2936638880533185382
+      type: {class: ExplosionCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Area:
+            Shape: 6
+            Size: 1
+          Damage: 1
+          Count: 1
+          UntilEmpty: 1
+    - rid: 2936638880533185383
+      type: {class: PieceGroupCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185384
+      type: {class: PieceDirectionCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185385
+      type: {class: PieceGoalCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        allowed:
+        - {fileID: 11400000, guid: 36fe4ef2b0cc4b868910be296c15f873, type: 2}

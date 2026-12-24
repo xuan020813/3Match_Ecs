@@ -5,6 +5,9 @@ TextureImporter:
   - first:
       213: 21300180
     second: crate_1hp
+  - first:
+      213: -4367231312723891681
+    second: crate_1hp_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -189,7 +192,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: crate_1hp_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 300
+        height: 300
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: f1a2129724a7463c0800000000000000
+      internalID: -4367231312723891681
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline:
     - - {x: -74.49999, y: -67}
       - {x: -74.49999, y: 72}

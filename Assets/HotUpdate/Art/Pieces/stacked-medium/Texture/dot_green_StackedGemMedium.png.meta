@@ -5,6 +5,9 @@ TextureImporter:
   - first:
       213: 21300054
     second: dot_green_StackedGemMedium
+  - first:
+      213: 3673454897386783616
+    second: dot_green_StackedGemMedium_0
   externalObjects: {}
   serializedVersion: 13
   mipmaps:
@@ -189,7 +192,29 @@ TextureImporter:
     forceMaximumCompressionQuality_BC6H_BC7: 0
   spriteSheet:
     serializedVersion: 2
-    sprites: []
+    sprites:
+    - serializedVersion: 2
+      name: dot_green_StackedGemMedium_0
+      rect:
+        serializedVersion: 2
+        x: 0
+        y: 0
+        width: 300
+        height: 300
+      alignment: 0
+      pivot: {x: 0, y: 0}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: -1
+      bones: []
+      spriteID: 083882134cbbaf230800000000000000
+      internalID: 3673454897386783616
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
     outline:
     - - {x: -60.47532, y: -13}
       - {x: -60.47532, y: 9.999998}

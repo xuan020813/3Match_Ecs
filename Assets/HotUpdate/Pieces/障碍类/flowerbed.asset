@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: flowerbed
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u82B1\u4E1B"
+  width: 2
+  height: 2
+  layer: 0
+  brush: 1
+  prefab: {fileID: 7731907172758891109, guid: 3037465aea7f67d42a1ac7b384aac211, type: 3}
+  cards:
+  - rid: 2936638880533185447
+  - rid: 2936638880533185448
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185447
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 3
+          Takes: 6
+          KeepsHealth: 0
+    - rid: 2936638880533185448
+      type: {class: ProducerCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          When: 0
+          Waters: 1
+          SameColor: 0
+          Count: 0
+          Where: 0
+          Area:
+            Shape: 1
+            Size: 4
+        pieces: []

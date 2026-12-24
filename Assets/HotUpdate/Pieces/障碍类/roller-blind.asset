@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: roller-blind
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u5377\u5E18"
+  width: 1
+  height: 1
+  layer: 1
+  brush: 1
+  prefab: {fileID: 5474957748090093847, guid: 8184ccec92c9be34cb2cc4de269ed341, type: 3}
+  cards:
+  - rid: 2936638880533185509
+  - rid: 2936638880533185510
+  - rid: 2936638880533185511
+  - rid: 2936638880533185512
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185509
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 6
+          KeepsHealth: 1
+    - rid: 2936638880533185510
+      type: {class: PieceGroupCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185511
+      type: {class: LooseCoverCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Itself: 0
+    - rid: 2936638880533185512
+      type: {class: RollUpCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}

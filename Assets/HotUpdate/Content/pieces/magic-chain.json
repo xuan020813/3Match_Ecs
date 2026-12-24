@@ -1,0 +1,8 @@
+{
+  "名字": "魔法锁链",
+  "占格": "1x1",
+  "层": "棋子层",
+  "组件": {
+    "内含物": { "能装哪几种": ["armored-crab", "bomb", "drone", "fruit", "rainbow", "rocket", "turtle"], "里面的参与匹配": true }
+  }
+}
