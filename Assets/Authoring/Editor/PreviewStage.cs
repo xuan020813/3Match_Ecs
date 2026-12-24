@@ -167,14 +167,15 @@ namespace Match3.Authoring.Editor
             return cell;
         }
 
-        /// <summary>这个棋子可以是哪些样子：每种颜色配上每种方向。</summary>
+        /// <summary>这个棋子可以是哪些样子：每种颜色配上每种方向、每个朝向。</summary>
         public List<Traits> LooksOf(PieceAsset piece) => LooksOf(config.Pieces[pieces.IndexOf(piece)]);
 
         static List<Traits> LooksOf(PieceDef def)
         {
-            var colors = def.Components.TryGet(out PieceColor color) ? Each<Colors>((int)color.Options) : new List<Colors> { Colors.None };
-            var axes = def.Components.TryGet(out PieceAxis axis) ? Each<Axes>((int)axis.Options) : new List<Axes> { Axes.None };
-            return colors.SelectMany(one => axes, (one, way) => new Traits(one, way)).ToList();
+            var colors = def.Components.TryGet(out PieceColor own) ? Each<Colors>((int)own.Options) : new List<Colors> { Colors.None };
+            var axes = def.Components.TryGet(out PieceAxis ways) ? Each<Axes>((int)ways.Options) : new List<Axes> { Axes.None };
+            var directions = def.Components.TryGet(out PieceDirection _) ? Each<Directions>(~0) : new List<Directions> { Directions.None };
+            return (from color in colors from axis in axes from direction in directions select new Traits(color, axis, direction)).ToList();
 
             static List<T> Each<T>(int options) => Labels.Of(typeof(T)).Where(label => (options & label.Value) != 0).Select(label => (T)Enum.ToObject(typeof(T), label.Value)).ToList();
         }

@@ -132,7 +132,7 @@ namespace Match3.Tests.PlayMode
             Click(Middle(editor.Frame, At(4, 2)));
             yield return null;
             Click(Ui.Q("brush-box").Query<Button>(className: "choice").ToList().Single(button => button.text == "竖").worldBound.center);
-            Assert.AreEqual((int)Axes.Vertical, editor.Session.Draft.At(At(4, 2)).Single().Settings.Single().Value);
+            Assert.AreEqual(Axes.Vertical, editor.Session.Draft.At(At(4, 2)).Single().Settings.Single().Value);
 
             Press(KeyCode.X);
             Drag(editor.Frame, At(0, 0), At(1, 0));
@@ -160,6 +160,36 @@ namespace Match3.Tests.PlayMode
             yield return null;
             Click(Ui.Q(className: "modal-box").Query<Button>().ToList().Single(button => button.text == "恢复").worldBound.center);
             Assert.IsFalse(editor.Session.Dirty);
+        }
+
+        /// <summary>组号没有上限，填一个数；朝向没有单独设就是朝上，不写问号。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator A_group_and_a_direction_are_set_for_one_piece()
+        {
+            string bomb = root + "/pieces/bomb.json", text = File.ReadAllText(bomb);   // 现有的棋子还没有带它们的
+            File.WriteAllText(bomb, text.Replace("\"组件\": {", "\"组件\": { \"编号\": {}, \"方向-四向\": {},"));
+            Assert.AreNotEqual(text, File.ReadAllText(bomb));
+            yield return Load();
+            Press(KeyCode.Alpha2);
+            yield return null;
+            Click(Tile("bomb").worldBound.center);
+            Drag(editor.Frame, At(4, 4), At(4, 4));
+            Assert.AreEqual("", Badge());
+            Press(KeyCode.Escape);
+            Press(KeyCode.Escape);
+            yield return null;
+            Click(Middle(editor.Frame, At(4, 4)));
+            yield return null;
+            Ui.Q("brush-box").Q<IntegerField>().value = 12;
+            yield return null;
+            Click(Ui.Q("brush-box").Query<Button>(className: "choice").ToList().Single(button => button.text == "左").worldBound.center);
+            Assert.AreEqual("12 左", Badge());
+            StringAssert.Contains("\"组号\": 12", editor.Session.Text);
+            StringAssert.Contains("\"开局朝向\": \"左\"", editor.Session.Text);
+            Ui.Q("brush-box").Q<IntegerField>().value = -3;
+            Assert.AreEqual("1 左", Badge());
+
+            string Badge() => editor.Stage.BadgeOf(editor.Session.Draft.Pieces.Single());
         }
 
         /// <summary>颜色留着随机的画那张专门的图，不写问号；设了颜色就画那种颜色。试玩时每一颗都有颜色了，不能再画它。</summary>
