@@ -57,6 +57,7 @@ namespace Match3.Game
             {
                 var entity = state.World.At(i);
                 if (chosen.Contains(entity) || state.World.Get<Unit>(entity).Layer != Layer.Main || !state.World.TryGet(entity, out PieceColor color)) continue;
+                if (state.World.Has<ColorHit>(entity)) continue;   // 它的颜色要和次数对得上，已经定好了
                 if ((ColorSystem.Allowed(state, color) & ~color.Value) != Colors.None) loose.Add(entity);
             }
         }

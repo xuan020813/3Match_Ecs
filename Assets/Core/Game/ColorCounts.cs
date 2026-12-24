@@ -51,6 +51,9 @@ namespace Match3.Game
             }
         }
 
+        /// <summary>一共几次。</summary>
+        public readonly long Total => (long)Red + Yellow + Green + Blue + Purple + Pink;
+
         readonly Type IOpeningValue.LimitType => typeof(Colors);
         readonly bool IOpeningValue.Fits(object limit) => Left != Colors.None && (limit == null || (Left & ~(Colors)limit) == 0);
     }

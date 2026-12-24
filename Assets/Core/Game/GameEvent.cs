@@ -39,6 +39,8 @@ namespace Match3.Game
         Healed,
         /// <summary>To 格的 Entity 换了颜色，Traits 是换完以后的颜色和方向。</summary>
         Recolored,
+        /// <summary>To 格的 Entity 挨了这一下，用掉了一次颜色：Traits 是哪种颜色，Value 是这种颜色还剩几次。紧跟在那一条 <see cref="Damaged"/> 后面。</summary>
+        ColorSpent,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -84,6 +86,7 @@ namespace Match3.Game
         internal static GameEvent Moved(Entity entity, int from, int to, int batch) => new GameEvent(EventKind.Moved, entity, to, from, value: batch);
         internal static GameEvent Healed(Entity entity, int cell, int health) => new GameEvent(EventKind.Healed, entity, cell, value: health);
         internal static GameEvent Recolored(Entity entity, int cell, Traits traits) => new GameEvent(EventKind.Recolored, entity, cell, traits: traits);
+        internal static GameEvent ColorSpent(Entity entity, int cell, Colors color, int left) => new GameEvent(EventKind.ColorSpent, entity, cell, value: left, traits: color);
 
         public override string ToString()
         {
@@ -100,6 +103,7 @@ namespace Match3.Game
                 case EventKind.Moved: return "搬动 " + Entity + " " + From + "→" + To + " 第 " + Value + " 批";
                 case EventKind.Healed: return "回血 " + Entity + " @" + To + " 到 " + Value;
                 case EventKind.Recolored: return "换色 " + Entity + " @" + To + " " + Traits;
+                case EventKind.ColorSpent: return "用掉颜色 " + Entity + " @" + To + " " + Traits + " 剩 " + Value;
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

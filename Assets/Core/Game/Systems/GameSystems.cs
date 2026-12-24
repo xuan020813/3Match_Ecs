@@ -20,6 +20,7 @@ namespace Match3.Game
             new DirectionSystem(),
             new ShieldSystem(),
             new RegenSystem(),
+            new ColorHitSystem(),
         };
     }
 }

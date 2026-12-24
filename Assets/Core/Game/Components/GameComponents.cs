@@ -20,6 +20,7 @@ namespace Match3.Game
             .Add<PieceGroup>()
             .Add<PieceDirection>()
             .Add<Shield>()
-            .Add<Regen>();
+            .Add<Regen>()
+            .Add<ColorHit>();
     }
 }

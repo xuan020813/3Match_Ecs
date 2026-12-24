@@ -93,6 +93,14 @@ namespace Match3.Content
                 if (health.KeepsHealth == YesNo.Yes) file.Error("加了「护盾」，「血量」就不能勾「不扣血」，不然护盾永远打不掉");
             }
 
+            if (piece.Components.TryGet(out ColorHit hit) && piece.Components.TryGet(out health))
+            {
+                bool colored = piece.Components.Has(GameComponents.All.Get<PieceColor>());
+                if (hit.Kind == ColorHitKind.Fixed && colored) file.Error("「颜色受击」选了「固定颜色」，就不要再加「颜色」：它的颜色在关卡里每颗单独写");
+                if (hit.Kind == ColorHitKind.Changing && !colored) file.Error("「颜色受击」选了「回合结束时变换」，就需要「颜色」，现在是哪一种存在那里");
+                if ((health.Takes & (DamageKinds.Match | DamageKinds.Splash)) == 0) file.Error("「颜色受击」只管匹配和溅射，「血量」的「吃哪类伤害」至少要选其中一个");
+            }
+
             if (piece.Layer == Layer.Ground)
             {
                 if (color.Matchable == YesNo.Yes) file.Error("地面层的棋子不参与匹配，「颜色」不能勾「可匹配」");

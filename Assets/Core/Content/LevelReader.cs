@@ -215,6 +215,12 @@ namespace Match3.Content
             if (piece < 0) return false;
             foreach (var opening in openings)
                 if (!pieces[piece].Components.Allows(opening)) where.Error(WhyNot(pieces[piece], opening.Field, pieces));
+            var components = pieces[piece].Components.With(openings);
+            if (components.TryGet(out ColorHit hit) && components.TryGet(out Health health))
+            {
+                int blood = health.Current == 0 ? health.Max : health.Current;
+                if (hit.Counts.Total > blood) where.Error(pieces[piece].Name + "的「颜色次数」加起来是 " + hit.Counts.Total + "，开局只有 " + blood + " 点血，多出来的永远用不到");
+            }
             return true;
         }
 
