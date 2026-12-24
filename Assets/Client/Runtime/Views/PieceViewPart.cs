@@ -59,6 +59,11 @@ namespace Match3.Client
         /// <summary>挨了一下，没有死。</summary>
         /// <param name="left">还剩几点血。</param>
         public virtual void OnHurt(int left) { }
+        /// <param name="health">回完以后有几点血。</param>
+        public virtual void OnHealed(int health) { }
+        /// <summary>还是这种棋子，换了一种颜色。</summary>
+        /// <param name="traits">换完以后的颜色和方向。</param>
+        public virtual void OnRecolored(Traits traits) { }
         /// <summary>死亡之前要先演一段的，演多久，演完才算死亡；没有就是 0。在预制体上也会问，这时 <see cref="View"/> 是空的。</summary>
         public virtual float SecondsBeforeDying(FxPool fx) => 0f;
         /// <summary>开始演死亡之前的那一段。</summary>

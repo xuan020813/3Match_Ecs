@@ -34,6 +34,12 @@ namespace Match3.Client
         [Label("射中")] Struck,
         /// <summary>挨了一下，没有死。</summary>
         [Label("挨打")] Hurt,
+        /// <summary>被别的放出来，飞过去，或者在原地长出来。</summary>
+        [Label("放出")] Release,
+        /// <summary>搬到别的格，不是玩家换的，也不是下落。</summary>
+        [Label("搬动")] Move,
+        [Label("回血")] Heal,
+        [Label("换色")] Recolor,
     }
 
     /// <summary>
@@ -193,6 +199,21 @@ namespace Match3.Client
             Acted?.Invoke(piece, PieceAct.Hurt, 0f);
         }
 
+        /// <summary>回了血，现在有 <paramref name="health"/> 点。</summary>
+        void Heal(Entity entity, int health)
+        {
+            if (!pieces.TryGetValue(entity.Id, out var piece)) return;
+            piece.PlayHealed(health);
+            Acted?.Invoke(piece, PieceAct.Heal, 0f);
+        }
+
+        void Recolor(Entity entity, Traits traits)
+        {
+            if (!pieces.TryGetValue(entity.Id, out var piece)) return;
+            piece.PlayRecolored(traits);
+            Acted?.Invoke(piece, PieceAct.Recolor, 0f);
+        }
+
         void WindUp(Entity entity)
         {
             var piece = pieces[entity.Id];
@@ -271,6 +292,33 @@ namespace Match3.Client
             Acted?.Invoke(b, PieceAct.Swap, timing.Swap);
         }
 
+        /// <summary>放出来的：从放它的那一格沿抛物线飞过去，盖在别的上面，落地才放下；就在原地的，从小变大。</summary>
+        void Emerge(in GameEvent e, float start, float seconds)
+        {
+            var to = CenterOf(e.Piece, e.To);
+            bool inPlace = e.From == e.To;
+            Appear(e, inPlace ? to : PositionOf(e.From), made: inPlace);
+            var piece = pieces[e.Entity.Id];
+            if (inPlace) tweens.Grow(piece.transform, start, seconds);
+            else
+            {
+                piece.Raise();
+                tweens.Move(piece.transform, to, start, seconds, height: timing.ReleaseHeight, done: _ =>
+                {
+                    piece.Lower();
+                    Land(piece.transform);
+                });
+            }
+            Acted?.Invoke(piece, PieceAct.Release, seconds);
+        }
+
+        void Move(in GameEvent e, float start)
+        {
+            var piece = pieces[e.Entity.Id];
+            tweens.Move(piece.transform, CenterOf(kinds[piece], e.To), start, timing.Move);
+            Acted?.Invoke(piece, PieceAct.Move, timing.Move);
+        }
+
         void Fall(in GameEvent e, float start, float seconds)
         {
             var to = CenterOf(KindOf(e.Entity), e.To);
@@ -312,7 +360,7 @@ namespace Match3.Client
 
         /// <summary>
         /// 要合成的滑过去再不见；玩家互换的两个组合时，拖的那个像交换一样移到对方身上，对方不动。
-        /// 其余的，死亡时放特效，棋子立刻不见；没有配特效的，或只是离场的，缩小消失。
+        /// 其余的，死亡时放特效，棋子立刻不见；没有配特效的，或只是离场的，缩小消失。被顶替的总是立刻不见，新的已经落在它身上。
         /// </summary>
         void Vanish(in GameEvent e, float start)
         {
@@ -331,7 +379,7 @@ namespace Match3.Client
                 Acted?.Invoke(piece, PieceAct.Merge, timing.Merge);
                 return;
             }
-            bool hidden = died && piece.PlayRemove(Fx);
+            bool hidden = died && (piece.PlayRemove(Fx) || e.Value != 0);
             if (hidden) Retire(piece);
             else tweens.Shrink(piece.transform, start, timing.Shrink, _ => Retire(piece));
             Acted?.Invoke(piece, died ? PieceAct.Die : PieceAct.Leave, hidden ? 0f : timing.Shrink);

@@ -326,6 +326,8 @@ namespace Match3.Authoring.Editor
                 case PieceAct.Drop: return "落下";
                 case PieceAct.Merge: return "滑去合成";
                 case PieceAct.Struck: return "亮着等";
+                case PieceAct.Release: return "放出来";
+                case PieceAct.Move: return "搬动";
                 default: return "缩小";
             }
         }

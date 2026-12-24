@@ -223,6 +223,29 @@ namespace Match3.Tests.PlayMode
             static IEnumerable<LookView> Fruits() => Object.FindAnyObjectByType<BoardView>().GetComponentsInChildren<LookView>();
         }
 
+        /// <summary>写了目标的，赢了和输了写的不一样。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator The_end_says_whether_it_was_won([Values(1, 500)] int count)
+        {
+            var level = editor.Session.Draft.ToDef();
+            level.Moves = 1;
+            level.Goals = new[] { new Goal(new LevelFiles(root).Pieces.ToList().FindIndex(piece => piece.Id == "fruit"), CountKind.Cleared, count) };
+            editor.Session.Edit("目标", draft => draft.Load(level));
+            Ui.Q<TextField>("seed-field").value = Seed.ToString();
+            Press(KeyCode.F5);
+            yield return null;
+            var play = editor.Trial.Play;
+            var scout = new BoardRunner();
+            var picker = new Rng(Seed);
+            Assert.IsTrue(RandomPlayer.TryStep(scout, scout.NewGame(play.State.Config, Seed), ref picker, out var input, out _));
+            play.Submit(input);
+            Assert.AreEqual(count == 1 ? Outcome.Won : Outcome.OutOfMoves, play.State.Outcome);
+            var end = Ui.Q("end-panel");
+            for (float limit = Time.realtimeSinceStartup + 20f; end.style.display != DisplayStyle.Flex && Time.realtimeSinceStartup < limit;) yield return null;
+            Assert.AreEqual(DisplayStyle.Flex, end.style.display.value);
+            Assert.AreEqual(count == 1 ? "目标完成了" : "步数用完了", end.Q<Label>(className: "end-title").text);
+        }
+
         [UnityTest, Timeout(120000)]
         public IEnumerator The_draft_can_be_played_without_saving()
         {
