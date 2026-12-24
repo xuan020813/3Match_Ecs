@@ -20,6 +20,7 @@ namespace Match3.Game
             .Add<PieceGroup>()
             .Add<PieceDirection>()
             .Add<LooseCover>()
-            .Add<Passage>();
+            .Add<Passage>()
+            .Add<ExitCollect>();
     }
 }

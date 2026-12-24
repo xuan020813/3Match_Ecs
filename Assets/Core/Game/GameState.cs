@@ -39,6 +39,8 @@ namespace Match3.Game
         internal EventQueue<SeekShot> Seeks { get; } = new EventQueue<SeekShot>();
         /// <summary>这一轮刚合成出来的：下落之前什么伤害都不受，免得刚生成就被引爆。自己触发不算受伤。一步走完时总是空的。</summary>
         internal List<Entity> JustMade { get; } = new List<Entity>();
+        /// <summary>收走以后该补一只、还没有补成的，每一项是哪种棋子，先欠的在前面。见 <see cref="ExitSystem"/>。</summary>
+        internal List<int> Owed { get; } = new List<int>();
         /// <summary>开局已经算完。在那以前发生的不报数，见 <see cref="Counts"/>。不算局面。</summary>
         internal bool Opened { get; set; }
         /// <summary>已经开始过几批动作，见 <see cref="BoardActions.NewBatch"/>。只给画面认哪些是同时的，不算局面。</summary>
@@ -63,6 +65,7 @@ namespace Match3.Game
                 checksum.Add(progress.Left);
                 checksum.Add(progress.Told ? 1 : 0);
             }
+            foreach (int piece in Owed) checksum.Add(piece);
             return checksum.Value;
         }
     }

@@ -37,7 +37,7 @@ namespace Match3.Game
         /// </summary>
         Spawned,
         /// <summary>
-        /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了。
+        /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了；在出生格补一只的，没有 Other。
         /// Piece 是它的种类，Traits 是它的颜色和方向，Value 是批号：批号相同的同时放出。
         /// </summary>
         Released,
@@ -52,6 +52,8 @@ namespace Match3.Game
         /// 重新清点出来的没有 Entity，From 是 −1，数可能变多，见 <see cref="GoalSystem"/>。
         /// </summary>
         GoalChanged,
+        /// <summary>To 格的 Entity 到了出口，被收走。后面紧跟着它推进的 <see cref="GoalChanged"/> 和它的 <see cref="Left"/>。</summary>
+        Exited,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -98,6 +100,7 @@ namespace Match3.Game
         internal static GameEvent Healed(Entity entity, int cell, int health) => new GameEvent(EventKind.Healed, entity, cell, value: health);
         internal static GameEvent Recolored(Entity entity, int cell, Traits traits) => new GameEvent(EventKind.Recolored, entity, cell, traits: traits);
         internal static GameEvent GoalChanged(int goal, int left, Entity entity, int cell) => new GameEvent(EventKind.GoalChanged, entity, goal, cell, value: left);
+        internal static GameEvent Exited(Entity entity, int cell) => new GameEvent(EventKind.Exited, entity, cell);
 
         /// <summary>同一件事，只是接着落到了更下面。</summary>
         internal GameEvent Onto(int to) => new GameEvent(Kind, Entity, to, From, Other, Value, Damage, Piece, Traits);
