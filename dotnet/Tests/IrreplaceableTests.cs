@@ -50,11 +50,11 @@ namespace Match3.Tests
             Assert.Equal(8, TestBoard.HealthAt(state, 3, 1));
         }
 
-        /// <summary>照常挨打，地面也就照常跟着挨打；换掉了的那几格还是碰不到。</summary>
+        /// <summary>照常挨打，地面也就照常跟着挨打；换掉了的那几格还是碰不到。换出来的都飞去打箱子。</summary>
         [Fact]
         public void The_ground_below_it_is_reached()
         {
-            var state = Open(new[] { "@dSS", "?SSR" }, ground: new[] { "ssss", "ssss" }, feather: Feather(DamageKinds.Match));
+            var state = Open(new[] { "@dSx", "?SSR" }, ground: new[] { "ssss", "ssss" }, feather: Feather(DamageKinds.Match));
             runner.Step(state, PlayerInput.Swap(0, 1));
             Assert.Equal(new[] { 2, 2, 2, 2, 1, 2, 2, 2 }, Enumerable.Range(0, 8).Select(cell => TestBoard.GroundAt(state, cell)));
         }

@@ -71,18 +71,19 @@ namespace Match3.Game
 
         /// <summary>
         /// 能不能飞到这一格。指定了棋子的只看有没有，别的什么也不问。没有指定的，要最上层的打得动，又不是自己能触发的棋子（特殊棋子留给玩家用）。
-        /// 空格只有一种能选：终点规则里有「关卡目标」，草地还没有铺满，那里又有水。
+        /// 空格有两种能选：地面打得动；或者终点规则里有「关卡目标」，草地还没有铺满，那里又有水。
         /// </summary>
         static bool CanChoose(GameState state, in Seek seek, int cell)
         {
             if (!seek.Pieces.IsEmpty) return !TargetAt(state, seek, cell).IsNone;
-            return CanHit(state, seek.Kind, cell) || (state.Board.Top(cell).IsNone && WaterAdvances(state, cell) && Asks(seek.Order, SeekRule.Goal));
+            if (!state.Board.Top(cell).IsNone) return CanHit(state, seek.Kind, cell);
+            return CanHitGround(state, seek.Kind, cell) || (WaterAdvances(state, cell) && Asks(seek.Order, SeekRule.Goal));
         }
 
-        /// <summary>飞到这一格是冲着谁去的：指定的那一颗，盖着的也算；没有指定就是最上层的。都没有就是 None。</summary>
+        /// <summary>飞到这一格是冲着谁去的：指定的那一颗，盖着的也算；没有指定就是最上层的，空格就是地面。都没有就是 None。</summary>
         static Entity TargetAt(GameState state, in Seek seek, int cell)
         {
-            if (seek.Pieces.IsEmpty) return state.Board.Top(cell);
+            if (seek.Pieces.IsEmpty) return state.Board.TopOrGround(cell);
             for (var layer = Layer.Cover; layer >= Layer.Ground; layer--)
             {
                 var entity = state.Board.At(layer, cell);
@@ -103,7 +104,7 @@ namespace Match3.Game
             return false;
         }
 
-        /// <summary>落在这一格，这一项是多少，越大越好。空格、没有血量的当成只剩 1 点血。</summary>
+        /// <summary>落在这一格，这一项是多少，越大越好。什么都没有的、没有血量的当成只剩 1 点血。</summary>
         /// <param name="stops">场上有挡得住这种伤害范围的，被它挡在后面的格不算。</param>
         static int Score(GameState state, in SeekShot shot, SeekRule rule, int end, bool stops)
         {
@@ -114,15 +115,15 @@ namespace Match3.Game
             if (stops) count = BlastLines.Trim(state, end, new AttackStart(shot.Seek.Area, shot.Traits.Axis), cells.Slice(0, count));
             for (int i = 0; i < count; i++)
                 if ((CanHit(state, shot.Seek.Kind, cells[i]) && Fits(state, rule, state.Board.Top(cells[i])))
-                    || (rule == SeekRule.Goal && (GroundAdvances(state, shot.Seek.Kind, cells[i]) || WaterAdvances(state, cells[i])))) fits++;
+                    || (rule == SeekRule.Goal && ((CanHitGround(state, shot.Seek.Kind, cells[i]) && GoalSystem.Advances(state, state.Board.At(Layer.Ground, cells[i]))) || WaterAdvances(state, cells[i])))) fits++;
             return fits;
         }
 
-        /// <summary>这一格的地面打得到，打了又能推进目标。</summary>
-        static bool GroundAdvances(GameState state, DamageKinds kind, int cell)
+        /// <summary>这一格的地面打得到，也打得动。</summary>
+        static bool CanHitGround(GameState state, DamageKinds kind, int cell)
         {
             var ground = state.Board.At(Layer.Ground, cell);
-            return !ground.IsNone && AttackSystem.ReachesGround(state, cell) && AttackSystem.Accepts(state, ground, kind, Colors.None) && GoalSystem.Advances(state, ground);
+            return !ground.IsNone && AttackSystem.ReachesGround(state, cell) && AttackSystem.Accepts(state, ground, kind, Colors.None);
         }
 
         /// <summary>草地还没有铺满，这一格有水又打得到底：从这里能把水带到旁边去。</summary>
