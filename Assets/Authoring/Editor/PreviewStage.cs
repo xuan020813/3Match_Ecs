@@ -6,6 +6,7 @@ using Match3.Ecs;
 using Match3.Game;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using Object = UnityEngine.Object;
 
 namespace Match3.Authoring.Editor
@@ -128,6 +129,7 @@ namespace Match3.Authoring.Editor
 
         public void Draw(Rect rect)
         {
+            SortingGroup.UpdateAllSortingGroups();   // 刚跳到这一刻，不等 Unity 下一帧自己更新
             view.BeginPreview(rect, GUIStyle.none);
             view.Render(allowScriptableRenderPipeline: true, updatefov: false);
             view.EndAndDrawPreview(rect);

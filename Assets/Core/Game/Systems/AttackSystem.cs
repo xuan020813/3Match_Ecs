@@ -33,10 +33,10 @@ namespace Match3.Game
             }
         }
 
-        /// <summary>它吃不吃这一下：要吃这类伤害；攻击和它都有颜色时，它的颜色还要在里面。</summary>
+        /// <summary>它吃不吃这一下：不是这一轮刚合成的；要吃这类伤害；攻击和它都有颜色时，它的颜色还要在里面。</summary>
         public static bool Accepts(GameState state, Entity entity, DamageKinds kind, Colors color)
         {
-            if (!state.World.TryGet(entity, out Health health) || (health.Takes & kind) == 0) return false;
+            if (!state.World.TryGet(entity, out Health health) || (health.Takes & kind) == 0 || state.JustMade.Contains(entity)) return false;
             return color == Colors.None || !state.World.TryGet(entity, out PieceColor own) || (own.Value & color) != 0;
         }
 

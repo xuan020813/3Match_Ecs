@@ -34,9 +34,15 @@ namespace Match3.Client
                 files.Add(name, (await assets.LoadAsync<TextAsset>(path)).text);
             }
             var config = new ContentPack(files).Level(level);
+            return new LevelAssets(config, await LoadViewsAsync(assets, config.Pieces));
+        }
+
+        /// <summary>每种棋子的预制体，和 <paramref name="pieces"/> 一一对应。</summary>
+        public static async Task<IReadOnlyList<PieceView>> LoadViewsAsync(GameAssets assets, IReadOnlyList<PieceDef> pieces)
+        {
             var places = new Dictionary<string, string>();   // 棋子资产按目录放，只有文件名是编号
             foreach (var path in assets.Tagged(PieceTag)) places[Path.GetFileNameWithoutExtension(path)] = path;
-            return new LevelAssets(config, await Task.WhenAll(config.Pieces.Select(piece => LoadView(assets, piece.Id, places))));
+            return await Task.WhenAll(pieces.Select(piece => LoadView(assets, piece.Id, places)));
         }
 
         static async Task<PieceView> LoadView(GameAssets assets, string id, IReadOnlyDictionary<string, string> places)

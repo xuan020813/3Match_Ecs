@@ -194,6 +194,15 @@ namespace Match3.Tests.EditMode
             }
         }
 
+        /// <summary>「随机颜色」的图只给关卡编辑器看。打包会跳过名叫 Editor 的文件夹，放在别处就带进去了。</summary>
+        [Test]
+        public void Random_color_pictures_stay_out_of_the_bundles()
+        {
+            foreach (var piece in PieceLibrary.All())
+                if (piece.Prefab != null && piece.Prefab.TryGetComponent(out ColorView look) && look.Random != null)
+                    StringAssert.Contains("/Editor/", AssetDatabase.GetAssetPath(look.Random), piece.name);
+        }
+
         /// <summary>没有图就显示边框和名字；有图，或者有本体动画，就不显示。数据里没有的画面组件不响应。</summary>
         [Test]
         public void A_piece_without_a_look_shows_its_name()

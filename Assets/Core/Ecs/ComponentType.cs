@@ -35,10 +35,56 @@ namespace Match3.Ecs
         public object Get(object component) => Info.GetValue(component);
     }
 
+    /// <summary>组件上可以逐个单独设的一项开局状态，见 <see cref="OpeningAttribute"/>。</summary>
+    public sealed class OpeningField
+    {
+        readonly FieldInfo info, limit;
+
+        internal OpeningField(FieldInfo info, OpeningAttribute attribute)
+        {
+            this.info = info;
+            Name = attribute.Name;
+            Otherwise = attribute.Otherwise;
+            limit = info.DeclaringType.GetField(attribute.Limit);
+            if (limit == null || limit.FieldType != info.FieldType || limit.GetCustomAttribute<FieldAttribute>() == null)
+                throw new ArgumentException(info.DeclaringType.Name + "." + info.Name + " 的 [Opening] 要写一个同类型的参数当限制。");
+        }
+
+        public string Name { get; }
+        /// <summary>没有单独设时是什么样。</summary>
+        public string Otherwise { get; }
+        /// <summary>int，或者一个多选枚举。</summary>
+        public Type Type => info.FieldType;
+        /// <summary>它在哪个组件上。</summary>
+        public ComponentType Component { get; internal set; }
+
+        /// <summary>整数是最大能设多少，枚举是能选的那几位。</summary>
+        public int LimitOf(object component) => (int)limit.GetValue(component);
+
+        /// <summary>参数是这样的组件，能不能设成 <paramref name="value"/>。</summary>
+        public bool Allows(object component, int value)
+        {
+            int most = LimitOf(component);
+            return Type == typeof(int) ? value >= 1 && value <= most : value != 0 && (value & (value - 1)) == 0 && (value & ~most) == 0;
+        }
+
+        /// <summary><paramref name="component"/> 是装箱的组件，直接改它。</summary>
+        internal void Set(object component, int value) => info.SetValue(component, Type == typeof(int) ? (object)value : Enum.ToObject(Type, value));
+    }
+
+    /// <summary>单独设的一项开局状态，和它的值。</summary>
+    public readonly struct Opening
+    {
+        public Opening(OpeningField field, int value) { Field = field; Value = value; }
+        public readonly OpeningField Field;
+        /// <summary>枚举也存成数字。</summary>
+        public readonly int Value;
+    }
+
     /// <summary>一种组件的说明：名字、参数、依赖。读内容文件和编辑器画卡片都靠它。</summary>
     public abstract class ComponentType
     {
-        protected ComponentType(Type type, ComponentAttribute attribute, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<ComponentType> requires)
+        protected ComponentType(Type type, ComponentAttribute attribute, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<OpeningField> openings, IReadOnlyList<ComponentType> requires)
         {
             Type = type;
             Name = attribute.Name;
@@ -46,6 +92,8 @@ namespace Match3.Ecs
             Index = index;
             Bit = 1UL << index;
             Fields = fields;
+            Openings = openings;
+            foreach (var opening in openings) opening.Component = this;
             Requires = requires;
         }
 
@@ -57,6 +105,8 @@ namespace Match3.Ecs
         public int Index { get; }
         internal ulong Bit { get; }
         public IReadOnlyList<ComponentField> Fields { get; }
+        /// <summary>可以逐个单独设的开局状态。</summary>
+        public IReadOnlyList<OpeningField> Openings { get; }
         public IReadOnlyList<ComponentType> Requires { get; }
 
         /// <summary>一份全空的组件，装箱后可以用 <see cref="ComponentField.Set"/> 逐个填参数。</summary>
@@ -71,8 +121,8 @@ namespace Match3.Ecs
 
     sealed class ComponentType<T> : ComponentType where T : unmanaged
     {
-        internal ComponentType(ComponentAttribute attribute, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<ComponentType> requires)
-            : base(typeof(T), attribute, index, fields, requires) { }
+        internal ComponentType(ComponentAttribute attribute, int index, IReadOnlyList<ComponentField> fields, IReadOnlyList<OpeningField> openings, IReadOnlyList<ComponentType> requires)
+            : base(typeof(T), attribute, index, fields, openings, requires) { }
 
         public override object NewBoxed() => default(T);
         public override ComponentValue ToValue(object boxed) => new ComponentValue<T>(this, (T)boxed);
@@ -114,10 +164,15 @@ namespace Match3.Ecs
             CheckLayout<T>();
 
             var fields = new List<ComponentField>();
+            var openings = new List<OpeningField>();
             foreach (var info in InstanceFields(type))
             {
                 var field = info.GetCustomAttribute<FieldAttribute>();
                 if (field != null) fields.Add(new ComponentField(info, field));
+                var opening = info.GetCustomAttribute<OpeningAttribute>();
+                if (opening == null) continue;
+                if (FindOpening(opening.Name) != null) throw new ArgumentException("开局状态重名：" + opening.Name);
+                openings.Add(new OpeningField(info, opening));
             }
 
             var requires = new List<ComponentType>();
@@ -126,7 +181,7 @@ namespace Match3.Ecs
                 foreach (var other in needed.Components)
                     requires.Add(Find(other) ?? throw new ArgumentException(attribute.Name + " 依赖的 " + other.Name + " 要先登记。"));
 
-            types.Add(new ComponentType<T>(attribute, types.Count, fields, requires));
+            types.Add(new ComponentType<T>(attribute, types.Count, fields, openings, requires));
             return this;
         }
 
@@ -139,6 +194,14 @@ namespace Match3.Ecs
         public ComponentType Find(Type type)
         {
             foreach (var known in types) if (known.Type == type) return known;
+            return null;
+        }
+
+        /// <summary>按名字找一项开局状态，没有就是 null。</summary>
+        public OpeningField FindOpening(string name)
+        {
+            foreach (var type in types)
+                foreach (var opening in type.Openings) if (opening.Name == name) return opening;
             return null;
         }
 

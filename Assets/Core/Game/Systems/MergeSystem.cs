@@ -41,6 +41,7 @@ namespace Match3.Game
                     for (int i = start; i < plan.End; i++)
                         if (!state.World.IsAlive(members[i].Entity)) state.Events.Add(GameEvent.Merged(members[i].Entity, members[i].Cell, cell));
                     var made = lifecycle.Spawn(state, plan.Rule.Product, cell, plan.Rule.Axis);
+                    state.JustMade.Add(made);
                     if (plan.Rule.Trigger) TriggerSystem.SetOff(state, made);
                 }
                 start = plan.End;
@@ -70,22 +71,26 @@ namespace Match3.Game
         }
 
         /// <summary>
-        /// 玩家互换的两个棋子有没有组合。有的话两个都离场，在 <paramref name="to"/> 生成新的并立刻触发。
+        /// 玩家把 <paramref name="a"/> 拖向 <paramref name="b"/>，有没有组合。有的话 a 过去和 b 合在一起，两个都离场，在 <paramref name="to"/> 生成新的并立刻触发。
         /// 离场不是死亡，它们自己的效果不会发生。
         /// </summary>
         public bool TryCombine(GameState state, Entity a, Entity b, int from, int to)
         {
-            int product = state.Config.Rules.ProductOf(state.World.Get<Unit>(a).Piece, state.World.Get<Unit>(b).Piece);
+            int product = ProductOf(state, a, b);
             if (product < 0) return false;
             // 分横竖的，沿用原料的方向：先看玩家拖的那个，再看另一个。
             var traits = Traits.Of(state.World, a);
             var axis = (traits.Axis != Axes.None ? traits : Traits.Of(state.World, b)).For(state.Config.Pieces[product]).Axis;
-            state.Events.Add(GameEvent.Merged(a, to, to));
-            state.Events.Add(GameEvent.Merged(b, from, to));
+            state.Events.Add(GameEvent.Merged(a, from, to));
+            state.Events.Add(GameEvent.Merged(b, to, to));
             lifecycle.Leave(state, a);
             lifecycle.Leave(state, b);
             TriggerSystem.SetOff(state, lifecycle.Spawn(state, product, to, axis));
             return true;
         }
+
+        /// <summary>这两个互换会组合成哪种棋子，不组合就是负数。</summary>
+        public static int ProductOf(GameState state, Entity a, Entity b)
+            => state.Config.Rules.ProductOf(state.World.Get<Unit>(a).Piece, state.World.Get<Unit>(b).Piece);
     }
 }

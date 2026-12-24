@@ -7,9 +7,14 @@ namespace Match3.Game
     {
         public void OnSpawned(GameState state, Entity entity)
         {
-            if (!state.World.Has<PieceColor>(entity)) return;
+            if (state.World.TryGet(entity, out PieceColor color) && color.Value == Colors.None) Draw(state, entity);
+        }
+
+        /// <summary>重新抽一种。</summary>
+        public static void Draw(GameState state, Entity entity)
+        {
             ref var color = ref state.World.Get<PieceColor>(entity);
-            if (color.Value == Colors.None) color.Value = (Colors)state.Rng.PickBit((int)Allowed(state, color));
+            color.Value = (Colors)state.Rng.PickBit((int)Allowed(state, color));
         }
 
         /// <summary>这个棋子在这一关可以是哪些颜色。</summary>

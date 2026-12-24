@@ -1,0 +1,231 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Match3.Client;
+using Match3.Content;
+using Match3.Game;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Match3.LevelEditor
+{
+    /// <summary>
+    /// 试玩：在同一个场景里玩正在编辑的样子，不用先保存。左边是棋盘，右边是种子、key、快慢、单步和录像。
+    /// 规则、画面、录像都和游戏里的一样，用的是同一个 <see cref="PlaySession"/>。
+    /// </summary>
+    sealed class TrialView
+    {
+        const float Fast = 3f;
+        const int LargestCell = 100;
+
+        readonly VisualElement view, end;
+        readonly LevelFiles files;
+        readonly BoardView board;
+        readonly IReadOnlyList<PieceView> views;
+        readonly Action closed;
+        readonly TextField seedField;
+        readonly Toggle single;
+        readonly DropdownField speed, replays;
+        readonly Button pause;
+        readonly Label moves, status, about, message;
+        readonly Dictionary<string, Toggle> keys = new Dictionary<string, Toggle>();
+        string id, title;
+        GameConfig config;
+        PlaySession play;
+        Replay watched;    // 正在放的录像，自己玩的时候是 null
+        int nextStep;
+        bool paused;       // 录像停着
+        bool stopped;      // 单步停着，等着点「下一步」
+        bool endSeen;
+
+        public TrialView(VisualElement view, LevelFiles files, BoardView board, IReadOnlyList<PieceView> views, Action closed)
+        {
+            this.view = view;
+            this.files = files;
+            this.board = board;
+            this.views = views;
+            this.closed = closed;
+            end = view.Q("end-panel");
+            seedField = view.Q<TextField>("play-seed");
+            single = view.Q<Toggle>("play-single");
+            speed = view.Q<DropdownField>("play-speed");
+            replays = view.Q<DropdownField>("replay-list");
+            pause = view.Q<Button>("replay-pause");
+            moves = view.Q<Label>("play-moves");
+            status = view.Q<Label>("play-status");
+            about = view.Q<Label>("play-draft");
+            message = view.Q<Label>("replay-message");
+
+            foreach (var key in files.Rules.Replaces.Select(rule => rule.Key).Distinct())
+            {
+                keys[key] = new Toggle(key);
+                view.Q("play-keys").Add(keys[key]);
+            }
+            On("play-back", Close);
+            On("play-seed-clear", () => seedField.value = "");
+            On("play-seed-keep", () => { if (play != null) seedField.value = play.Replay.Seed.ToString(); });
+            On("play-restart", Restart);
+            On("play-next", () => stopped = false);
+            On("play-skip", () => { stopped = false; play?.Skip(); });
+            On("replay-save", SaveReplay);
+            On("replay-refresh", ListReplays);
+            On("replay-play", Watch);
+            On("replay-pause", () => paused = !paused);
+            On("end-restart", Restart);
+            On("end-look", () => end.style.display = DisplayStyle.None);
+            On("end-back", Close);
+            single.RegisterValueChangedCallback(_ => stopped = false);
+            board.Acted += act => stopped |= Open && single.value && act != PieceAct.Land;   // 落地跟着下落，不单独算一步
+
+            Frame.style.flexGrow = 1f;
+            view.Q("play-board").Add(Frame);
+            Frame.RegisterCallback<PointerDownEvent>(e => { if (Takes(e.button)) { Frame.CapturePointer(e.pointerId); play.Press(CellAt(e.position)); } });
+            Frame.RegisterCallback<PointerMoveEvent>(e => { if (Takes(0) && Frame.HasPointerCapture(e.pointerId)) Do(() => play.Drag(CellAt(e.position))); });
+            Frame.RegisterCallback<PointerUpEvent>(e =>
+            {
+                Frame.ReleasePointer(e.pointerId);
+                if (Takes(e.button)) Do(() => play.Release(CellAt(e.position)));
+            });
+        }
+
+        void On(string button, Action click) => view.Q<Button>(button).clicked += click;
+
+        public bool Open { get; private set; }
+        public BoardFrame Frame { get; } = new BoardFrame();
+        /// <summary>正在玩的这一局，开不了局就是 null。</summary>
+        public PlaySession Play => play;
+        /// <summary>录像从头到尾放完了。</summary>
+        public bool Watched => watched != null && nextStep == watched.Steps.Count && !board.Busy;
+
+        /// <param name="id">录像照它分关卡。</param>
+        /// <param name="text">关卡现在的内容，和存下来的文件一样写法。</param>
+        /// <param name="where">一句话说它存了没有。</param>
+        /// <param name="seed">0 是随机。</param>
+        public void Start(string id, string name, string text, string where, ulong seed)
+        {
+            this.id = id;
+            title = name + "，" + where;
+            config = files.ConfigOf(id, text);
+            Open = true;
+            view.style.display = DisplayStyle.Flex;
+            view.Q<Label>("play-level").text = name;
+            seedField.value = seed > 0 ? seed.ToString() : "";
+            message.text = "";
+            ListReplays();
+            Restart();
+            view.Focus();
+        }
+
+        public void Close()
+        {
+            Open = false;
+            play = null;
+            watched = null;
+            Time.timeScale = 1f;
+            Frame.Unmark("selected");
+            view.style.display = DisplayStyle.None;
+            closed();
+        }
+
+        /// <summary>每帧叫一次。</summary>
+        public void Tick()
+        {
+            if (play == null) return;
+            Frame.Fit(config.Level.Width, config.Level.Height, Mathf.Clamp(Mathf.Floor(Mathf.Min(Frame.layout.width / config.Level.Width, Frame.layout.height / config.Level.Height)), 1f, LargestCell));
+            if (watched != null && !paused && !board.Busy) StepReplay();
+            Time.timeScale = stopped ? 0f : speed.index == 1 ? Fast : 1f;
+
+            moves.text = "剩余步数 " + play.State.MovesLeft;
+            status.text = watched != null ? "录像 " + nextStep + " / " + watched.Steps.Count + (paused ? "（停着）" : "") : stopped ? "单步：点「下一步」接着演" : "";
+            pause.text = paused ? "继续" : "暂停";
+            int at = play.Selected;
+            if (at >= 0) Frame.Mark("selected", new[] { new RectInt(play.State.Board.X(at), play.State.Board.Y(at), 1, 1) }, Color.white, 0.12f);
+            else Frame.Unmark("selected");
+            if (!play.Over || board.Busy || endSeen || watched != null) return;
+            endSeen = true;
+            end.style.display = DisplayStyle.Flex;
+        }
+
+        // ---- 开局、操作 ----
+
+        void Restart()
+        {
+            if (seedField.value.Length == 0) Begin(BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0), ChosenKeys());
+            else if (ulong.TryParse(seedField.value, out ulong seed)) Begin(seed, ChosenKeys());
+            else { seedField.value = ""; Restart(); }
+            watched = null;
+        }
+
+        string[] ChosenKeys() => keys.Where(one => one.Value.value).Select(one => one.Key).ToArray();
+
+        void Begin(ulong seed, IReadOnlyCollection<string> with)
+        {
+            stopped = endSeen = false;
+            end.style.display = DisplayStyle.None;
+            play = new PlaySession(config, seed, with, board, views);
+            about.text = title + "\n这一局的种子：" + seed;
+        }
+
+        bool Takes(int button) => button == 0 && play != null && watched == null;
+
+        /// <summary>走一步；选了「瞬间」就不演。</summary>
+        void Do(Action step)
+        {
+            int before = play.Replay.Steps.Count;
+            step();
+            if (play.Replay.Steps.Count > before) AfterStep();
+        }
+
+        void AfterStep() { if (speed.index == 2 && !single.value) play.Skip(); }
+
+        int CellAt(Vector2 position)
+        {
+            var at = Frame.At(position);
+            var cells = play.State.Board;
+            return cells.Inside(at.x, at.y) && cells.Exists(cells.Cell(at.x, at.y)) ? cells.Cell(at.x, at.y) : -1;
+        }
+
+        // ---- 录像 ----
+
+        void SaveReplay()
+        {
+            if (play == null) return;
+            string path = play.SaveReplay();
+            ListReplays();
+            replays.value = Path.GetFileNameWithoutExtension(path);
+            message.text = "存在 " + path.Replace('\\', '/');
+        }
+
+        /// <summary>这一关的，新的在前。</summary>
+        void ListReplays()
+        {
+            var found = !Directory.Exists(PlaySession.ReplayFolder) ? new List<string>()
+                : new DirectoryInfo(PlaySession.ReplayFolder).GetFiles(id + "-*.json").OrderByDescending(file => file.LastWriteTimeUtc).Select(file => Path.GetFileNameWithoutExtension(file.Name)).Where(name => ulong.TryParse(name.Substring(id.Length + 1), out _)).ToList();
+            replays.choices = found;
+            replays.SetValueWithoutNotify(found.Contains(replays.value) ? replays.value : found.FirstOrDefault() ?? "");
+        }
+
+        void Watch()
+        {
+            if (string.IsNullOrEmpty(replays.value)) { message.text = "这一关还没有录像"; return; }
+            try { watched = Replay.Parse(File.ReadAllText(Path.Combine(PlaySession.ReplayFolder, replays.value + ".json"))); }
+            catch (Exception e) when (e is FormatException || e is IOException) { message.text = "这个录像放不了：" + e.Message; return; }
+            nextStep = 0;
+            paused = false;
+            Begin(watched.Seed, watched.Keys);
+            message.text = watched.ContentVersion == config.Version && watched.RulesVersion == BoardRunner.RulesVersion ? "" : "录的时候，关卡、棋子或者规则和现在不一样，放到后面可能对不上";
+        }
+
+        void StepReplay()
+        {
+            if (nextStep >= watched.Steps.Count) { paused = true; return; }
+            var step = watched.Steps[nextStep++];
+            var result = play.Submit(step.Input);
+            AfterStep();
+            if (result.Legal && result.Checksum == step.Checksum) return;
+            paused = true;
+            message.text = "第 " + nextStep + " 步开始和录的时候不一样，停在这里";
+        }
+    }
+}

@@ -173,8 +173,8 @@ namespace Match3.Tests
                         var directed = Directed.FirstOrDefault(d => d.Letter == letter);
                         if (directed.Axis != Axes.None) letter = directed.Piece;
                         placements.Add(color >= 0
-                            ? new Placement(0, y * width + x, (Colors)(1 << color))
-                            : new Placement(letter == '?' ? Pieces.Count : 1 + Array.FindIndex(Extra, e => e.Letter == letter), y * width + x, directed.Axis));
+                            ? new Placement(0, y * width + x, Opening<PieceColor>(1 << color))
+                            : new Placement(letter == '?' ? Pieces.Count : 1 + Array.FindIndex(Extra, e => e.Letter == letter), y * width + x, directed.Axis == Axes.None ? new Opening[0] : new[] { Opening<PieceAxis>((int)directed.Axis) }));
                     }
             return new GameConfig(custom == null ? Pieces : Pieces.Append(custom).ToArray(), rules ?? Rules, new LevelDef
             {
@@ -188,6 +188,9 @@ namespace Match3.Tests
                 Spawns = refill ? new[] { new SpawnWeight(0, 1) } : new SpawnWeight[0],
             });
         }
+
+        /// <summary>这个组件上可以单独设的那一项，设成这样。</summary>
+        public static Opening Opening<T>(int value) where T : unmanaged => new Opening(GameComponents.All.Get<T>().Openings.Single(), value);
 
         /// <summary>全是随机水果的盘面；<paramref name="bombs"/> 是百分之几换成炸弹，<paramref name="also"/> 里的各再加几个。</summary>
         public static GameConfig Random(int width, int height, int moves = 1000, Colors colors = AllColors, int bombs = 0, BoardRules rules = null, params string[] also) => new GameConfig(Pieces, rules ?? Rules, new LevelDef

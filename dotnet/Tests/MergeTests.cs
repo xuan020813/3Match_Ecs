@@ -102,13 +102,39 @@ namespace Match3.Tests
             Assert.Contains('d', string.Concat(TestBoard.Draw(state)));
         }
 
-        /// <summary>炸弹换开，红的凑成田字：无人机先生成，炸弹后炸，所以它马上被带着飞。</summary>
-        [Fact]
-        public void A_new_drone_can_be_set_off_by_the_blast_of_the_same_step()
+        /// <summary>炸弹、火箭、无人机换开，红的凑成田字：无人机生成在旁边，这一次的爆炸不会引爆它。</summary>
+        [Theory]
+        [InlineData('*')]
+        [InlineData('-')]
+        [InlineData('d')]
+        public void The_blast_that_made_room_for_it_leaves_a_new_piece_alone(char special)
         {
-            var (_, result) = Swap(new[] { "RRG...x", "R*R...S", "SSSSSSS" }, 9, 8);
-            Assert.Equal((Drone, 8), (Of(result, EventKind.Spawned).Single().Piece, Of(result, EventKind.Spawned).Single().To));
-            Assert.Equal((8, 6), (Of(result, EventKind.Flew).Single().From, Of(result, EventKind.Flew).Single().To));
+            var (state, result) = Swap(new[] { "RRG...x", "R" + special + "R...S", "SSSSSSS" }, 9, 8, TestBoard.RocketRules);
+            var made = Of(result, EventKind.Spawned).Single();
+            Assert.Equal((Drone, 8), (made.Piece, made.To));
+            Assert.Contains(Of(result, EventKind.Attacked), e => e.Damage == DamageKinds.Explosion);
+            Assert.DoesNotContain(result.Events, e => e.Entity == made.Entity && e.Kind != EventKind.Spawned);
+            Assert.Equal('d', TestBoard.Draw(state)[1][1]);
+        }
+
+        /// <summary>连锁引爆的那颗旧炸弹，也不能引爆它。</summary>
+        [Fact]
+        public void Nor_does_a_bomb_set_off_by_that_blast()
+        {
+            var (state, result) = Swap(new[] { "RRG*...", "R*R...S", "SSSSSSS" }, 9, 8);
+            Assert.Equal(2, Of(result, EventKind.Attacked).Count(e => e.Damage == DamageKinds.Explosion));
+            Assert.Equal('d', TestBoard.Draw(state)[1][1]);
+        }
+
+        /// <summary>只护这一轮：下一步别的爆炸照样引爆它。</summary>
+        [Fact]
+        public void The_next_blast_sets_it_off_as_usual()
+        {
+            var (state, _) = Swap(new[] { "RRG....", "R*R...-", "SSSSSSS" }, 9, 8, TestBoard.RocketRules);
+            var made = state.Board.Top(8);
+            var result = runner.Step(state, PlayerInput.Click(13));
+            Assert.Contains(result.Events, e => e.Entity == made && e.Kind == EventKind.Damaged && e.Damage == DamageKinds.Explosion);
+            Assert.False(state.World.IsAlive(made));
         }
 
         [Fact]
@@ -120,13 +146,15 @@ namespace Match3.Tests
             Assert.DoesNotContain('d', string.Concat(TestBoard.Draw(state)));
         }
 
-        /// <summary>两个无人机互换：都离场，不各自触发；终点出现双无人机，炸一个十字，飞三次。</summary>
+        /// <summary>两个无人机互换：拖的那个过去，另一个不动，不算交换；都离场，不各自触发；终点出现双无人机，炸一个十字，飞三次。</summary>
         [Fact]
         public void Two_drones_combine_where_the_swap_ended()
         {
             var (state, result) = Swap(new[] { "RYGBP", "GddKR", "xPKYx" }, 6, 7);
             Assert.Equal(2, Of(result, EventKind.Left).Length);
-            Assert.Equal(new[] { (7, 7), (6, 7) }, Of(result, EventKind.Merged).Select(e => (e.From, e.To)));
+            Assert.Empty(Of(result, EventKind.Swapped));
+            Assert.Equal(new[] { (6, 7), (7, 7) }, Of(result, EventKind.Merged).Select(e => (e.From, e.To)));
+            Assert.Equal(new[] { 6, 7 }, Of(result, EventKind.Left).Select(e => e.To));
             var made = Of(result, EventKind.Spawned).Single();
             Assert.Equal((TestBoard.IndexOf("drones"), 7), (made.Piece, made.To));
             Assert.Equal(1 + 3, Of(result, EventKind.Died).Length);   // 双无人机，和它上、右、下的；左边是空出来的格子

@@ -8,7 +8,8 @@
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "Match3.Client",
-    "Match3.Authoring"
+    "Match3.Authoring",
+    "Match3.LevelEditor"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

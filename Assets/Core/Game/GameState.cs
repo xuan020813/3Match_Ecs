@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Match3.Ecs;
 
 namespace Match3.Game
@@ -29,6 +30,8 @@ namespace Match3.Game
         public AttackQueue Attacks { get; } = new AttackQueue();
         /// <summary>等着出发的寻路，攻击都结算完才轮到它们。一步走完时总是空的。</summary>
         internal EventQueue<SeekShot> Seeks { get; } = new EventQueue<SeekShot>();
+        /// <summary>这一轮刚合成出来的：下落之前什么伤害都不受，免得刚生成就被引爆。自己触发不算受伤。一步走完时总是空的。</summary>
+        internal List<Entity> JustMade { get; } = new List<Entity>();
         /// <summary>这一步里发生的事。</summary>
         public EventLog<GameEvent> Events { get; } = new EventLog<GameEvent>();
 

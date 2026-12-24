@@ -31,9 +31,9 @@ namespace Match3.Game
             var b = board.Top(to);
             if (!CanSwap(state, a) || !CanSwap(state, b)) return Reject.NotSwappable;
 
+            if (merge.TryCombine(state, a, b, from, to)) return Reject.None;   // 组合了就不换位置，也不各自触发
             Exchange(state, a, b);
             state.Events.Add(GameEvent.Swapped(a, b, from, to));
-            if (merge.TryCombine(state, a, b, from, to)) return Reject.None;   // 组合了就不再各自触发
             reactions.Swapped(state, a, b);
             reactions.Swapped(state, b, a);
             if (state.Attacks.Count > 0 || match.Any(state)) return Reject.None;
@@ -53,6 +53,33 @@ namespace Match3.Game
             if (state.Attacks.Count > 0) return Reject.None;
             state.Events.Clear();
             return Reject.NotClickable;
+        }
+
+        /// <summary>玩家有没有能做的操作。只看，不改局面。标准和真的去做一样。</summary>
+        public bool AnyMove(GameState state)
+        {
+            var board = state.Board;
+            for (int cell = 0; cell < board.CellCount; cell++)
+            {
+                if (!board.Exists(cell) || board.Top(cell).IsNone) continue;
+                if (state.World.TryGet(board.Top(cell), out Trigger trigger) && trigger.OnClick == YesNo.Yes) return true;
+                if (board.X(cell) + 1 < board.Width && SwapWorks(state, cell, cell + 1)) return true;
+                if (board.Y(cell) + 1 < board.Height && SwapWorks(state, cell, cell + board.Width)) return true;
+            }
+            return false;
+        }
+
+        static bool SwapWorks(GameState state, int from, int to)
+        {
+            if (!state.Board.Exists(to)) return false;
+            var a = state.Board.Top(from);
+            var b = state.Board.Top(to);
+            if (!CanSwap(state, a) || !CanSwap(state, b)) return false;
+            if (MergeSystem.ProductOf(state, a, b) >= 0 || TriggerSystem.GoesOffOnSwap(state, a) || TriggerSystem.GoesOffOnSwap(state, b)) return true;
+            Exchange(state, a, b);
+            bool works = MatchSystem.MatchesAt(state, from) || MatchSystem.MatchesAt(state, to);
+            Exchange(state, a, b);
+            return works;
         }
 
         static bool CanSwap(GameState state, Entity entity)

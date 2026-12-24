@@ -30,12 +30,13 @@ namespace Match3.Client
             shown = AxisView.Pick(this, traits.Axis, axis => axis.Blasts, fx);
         }
 
-        public override float OnDying(FxPool pool)
+        public override float SecondsBeforeDying(FxPool pool) => windUp == null ? 0f : pool.SecondsOf(windUp, windUpSpeed);
+
+        public override void OnDying(FxPool pool)
         {
-            if (windUp == null) return 0f;
+            if (windUp == null) return;
             View.Main.gameObject.SetActive(false);
             pool.Play(windUp, windUpSpeed, transform.localPosition);
-            return pool.SecondsOf(windUp, windUpSpeed);
         }
 
         public override bool OnDied(FxPool pool)
@@ -44,11 +45,13 @@ namespace Match3.Client
             return shown != null || windUp != null;
         }
 
-        /// <summary>炸完一遍，等着炸下一遍。返回等多久。</summary>
-        internal float PlayBetween(FxPool pool)
+        /// <summary>炸完一遍，过多久炸下一遍。</summary>
+        internal float Interval => interval;
+
+        /// <summary>炸完一遍，等着炸下一遍。</summary>
+        internal void PlayBetween(FxPool pool)
         {
             if (between != null) pool.Play(between, 1f, transform.localPosition, interval);
-            return interval;
         }
 
         /// <summary>再炸一遍。这时棋子早就不见了，只有特效。</summary>

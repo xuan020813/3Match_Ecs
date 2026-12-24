@@ -35,9 +35,9 @@ namespace Match3.Client
             if (run != null && View.TryGetComponent(out BodyView body)) body.Perform(run);
         }
 
-        internal void Shoot(FxPool fx, Tweens tweens, Vector3 to)
+        internal void Shoot(FxPool fx, Tweens tweens, Vector3 to, float start)
         {
-            if (ray != null) tweens.Move(fx.Play(ray, 1f, transform.localPosition).transform, to, fly);
+            if (ray != null) tweens.Move(fx.Play(ray, 1f, transform.localPosition).transform, to, start, fly);
         }
 
         internal void Strike(FxPool fx, PieceView struck)

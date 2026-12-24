@@ -4,7 +4,7 @@ namespace Match3.Game
 {
     public enum EventKind
     {
-        /// <summary>Entity 和 Other 交换了位置，Entity 从 From 到 To。</summary>
+        /// <summary>Entity 和 Other 交换了位置，Entity 从 From 到 To。组合成新棋子的不换位置，只有 <see cref="Merged"/>。</summary>
         Swapped,
         /// <summary>玩家点了 To 格的 Entity。</summary>
         Clicked,

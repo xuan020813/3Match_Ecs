@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
 
@@ -21,6 +23,9 @@ namespace Match3.Client
         public BoardTiming Timing => timing;
         public bool Busy => player != null && player.Busy;
 
+        /// <summary>有棋子开始做一件事。</summary>
+        public event Action<PieceAct> Acted;
+
         void Update() => player?.Advance(Time.deltaTime);
 
         /// <summary>换成新的一局。</summary>
@@ -32,10 +37,12 @@ namespace Match3.Client
                 if (player != null) foreach (Transform child in transform) Destroy(child.gameObject);
                 prefabs = views;
                 player = new BoardPlayer(transform, cellPrefab, cellColor, cellColorAlternate, timing, views, PreparedFx);
+                player.Acted += (piece, act, seconds) => Acted?.Invoke(act);
             }
             player.Show(state);
         }
 
+        public bool TryGetView(Entity entity, out PieceView view) => player.TryGetView(entity, out view);
         public int CellAt(Vector3 world) => player.CellAt(world);
         public void Play(IReadOnlyList<GameEvent> events) => player.Play(events);
         public void PlaySwapBack(int from, int to) => player.PlaySwapBack(from, to);

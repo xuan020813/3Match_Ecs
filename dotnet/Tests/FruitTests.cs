@@ -186,17 +186,6 @@ namespace Match3.Tests
         }
 
         [Fact]
-        public void A_random_opening_has_nothing_to_match()
-        {
-            for (ulong seed = 0; seed < 200; seed++)
-            {
-                var state = runner.NewGame(TestBoard.Random(9, 9, colors: Colors.Red | Colors.Yellow | Colors.Green | Colors.Blue), seed);
-                Assert.Equal(81, state.World.Count);
-                Assert.Equal(81, state.World.At(80).Id);   // 没有消过再补，编号就不会超过 81
-            }
-        }
-
-        [Fact]
         public void Shapes_include_rotations_and_mirroring_is_separate()
         {
             Assert.Equal(2, new MatchShape(new[] { "###" }).Variants.Count);

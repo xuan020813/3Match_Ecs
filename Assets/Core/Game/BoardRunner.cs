@@ -12,7 +12,7 @@ namespace Match3.Game
     public sealed class BoardRunner
     {
         /// <summary>规则代码的版本。改动会让同样的操作算出不同结果时加一，旧录像就不再拿来校验。</summary>
-        public const int RulesVersion = 6;
+        public const int RulesVersion = 8;
 
         /// <summary>一步里最多消几轮。正常玩不会到，只防配置错误造成停不下来。</summary>
         const int MaxRounds = 1000;
@@ -30,12 +30,12 @@ namespace Match3.Game
         {
             var reactions = new Reactions(GameSystems.Reactions);
             lifecycle = new Lifecycle(reactions);
-            opening = new OpeningSystem(lifecycle);
             merge = new MergeSystem(lifecycle);
             match = new MatchSystem(merge);
             action = new ActionSystem(reactions, match, merge);
             attack = new AttackSystem(lifecycle);
             refill = new RefillSystem(lifecycle);
+            opening = new OpeningSystem(lifecycle, fall, refill, action);
         }
 
         /// <summary>开一局。返回时盘面已经稳定。</summary>
@@ -45,6 +45,15 @@ namespace Match3.Game
             var state = new GameState(config.With(keys), seed);
             opening.Run(state);
             Settle(state);
+            state.Events.Clear();
+            return state;
+        }
+
+        /// <summary>只把关卡里指定的棋子摆上，随机的格子空着，也不往下算。编辑关卡时看的就是这个样子，见 <see cref="Sandbox.Lay"/>。</summary>
+        internal GameState Lay(GameConfig config)
+        {
+            var state = new GameState(config, 1);
+            opening.Lay(state);
             state.Events.Clear();
             return state;
         }
@@ -80,6 +89,9 @@ namespace Match3.Game
             Settle(state);
         }
 
+        /// <summary>玩家还有没有能做的操作。</summary>
+        internal bool AnyMove(GameState state) => action.AnyMove(state);
+
         /// <summary>匹配 → 合成 → 爆炸和连锁 → 寻路 → 下落 → 补充，反复到没有新的匹配。顺序就写死在这里。</summary>
         /// <param name="landing">玩家这一步的终点，<paramref name="other"/> 是起点。只有第一轮的匹配是玩家换出来的，合成时优先放在这里。</param>
         void Settle(GameState state, int landing = -1, int other = -1)
@@ -96,6 +108,7 @@ namespace Match3.Game
                     while (SeekSystem.LaunchNext(state)) attack.Run(state);
                 }
                 else if (round > 0) return;   // 第一轮没有攻击也往下走：开局时可能有空格要落、要补
+                state.JustMade.Clear();
                 fall.Run(state);
                 refill.Run(state);
             }

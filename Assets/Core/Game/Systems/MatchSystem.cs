@@ -41,7 +41,7 @@ namespace Match3.Game
             }
         }
 
-        /// <summary>这一格的棋子是不是正好在某个形状里。开局摆棋子时用。</summary>
+        /// <summary>这一格的棋子是不是正好在某个形状里。</summary>
         public static bool MatchesAt(GameState state, int cell)
         {
             var board = state.Board;

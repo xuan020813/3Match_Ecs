@@ -25,6 +25,6 @@ namespace Match3.Game
         [Field("哪几种")] public Colors Options;
         [Field("可匹配")] public YesNo Matchable;
         /// <summary>现在的颜色，只会是其中一种。</summary>
-        [NonSerialized] public Colors Value;
+        [NonSerialized, Opening("开局颜色", nameof(Options), "随机")] public Colors Value;
     }
 }

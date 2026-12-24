@@ -14,6 +14,9 @@ namespace Match3.Game
         /// <param name="keys">开局带着哪些 key。</param>
         public Sandbox(GameConfig config, IEnumerable<string> keys = null) { State = runner.NewGame(config, 1, keys); }
 
+        /// <summary>关卡刚摆好、还没有开始的样子：没有随机的，也不下落。只能看，不能接着玩。</summary>
+        public static GameState Lay(GameConfig config) => new BoardRunner().Lay(config);
+
         public GameState State { get; }
 
         public StepResult Swap(int from, int to) => runner.Step(State, PlayerInput.Swap(from, to));

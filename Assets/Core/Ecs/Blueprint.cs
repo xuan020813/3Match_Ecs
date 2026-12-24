@@ -56,6 +56,29 @@ namespace Match3.Ecs
                     if (!Has(needed)) yield return (item.Type, needed);
         }
 
+        /// <summary>这一项能不能设成这样：要有那个组件，值也在它的限制里。</summary>
+        public bool Allows(Opening opening)
+        {
+            var item = Find(opening.Field.Component);
+            return item != null && opening.Field.Allows(item.Boxed, opening.Value);
+        }
+
+        /// <summary>单独设好几项开局状态的一份。设不了的跳过。</summary>
+        public Blueprint With(IReadOnlyList<Opening> openings)
+        {
+            if (openings.Count == 0) return this;
+            var changed = new List<ComponentValue>(values);
+            foreach (var opening in openings)
+            {
+                int at = changed.FindIndex(item => item.Type == opening.Field.Component);
+                if (at < 0 || !Allows(opening)) continue;
+                object component = changed[at].Boxed;   // 每次都是新装箱的，改它不影响原来那份
+                opening.Field.Set(component, opening.Value);
+                changed[at] = changed[at].Type.ToValue(component);
+            }
+            return new Blueprint(changed);
+        }
+
         ComponentValue Find(ComponentType type)
         {
             foreach (var item in values) if (item.Type == type) return item;

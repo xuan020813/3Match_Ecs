@@ -1,0 +1,22 @@
+{
+  "name": "Match3.LevelEditor",
+  "rootNamespace": "Match3.LevelEditor",
+  "references": [
+    "Match3.Ecs",
+    "Match3.Game",
+    "Match3.Content",
+    "Match3.Authoring",
+    "Match3.Client"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [
+    "UNITY_EDITOR"
+  ],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

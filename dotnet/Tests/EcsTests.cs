@@ -103,6 +103,30 @@ namespace Match3.Tests
             Assert.Equal(changed, Sum());
         }
 
+#pragma warning disable CS0649   // 这几个只由反射来填
+        [Component("甲")]
+        struct Limited { [Field("上限")] public int Most; [Opening("开局", nameof(Most), "满的")] public int Now; }
+        [Component("乙")]
+        struct Unlimited { public int Most; [Opening("开局乙", nameof(Most), "满的")] public int Now; }
+        [Component("丙")]
+        struct SameName { [Field("上限")] public int Most; [Opening("开局", nameof(Most), "满的")] public int Now; }
+#pragma warning restore CS0649
+
+        /// <summary>单独设过的只改那一份，原来的清单不变；超出限制的不设。</summary>
+        [Fact]
+        public void One_of_a_kind_can_start_differently()
+        {
+            var set = new ComponentSet().Add<Limited>();
+            var opening = set.FindOpening("开局");
+            var usual = new Blueprint(set.Value(new Limited { Most = 3 }));
+            int Now(int value) => usual.With(new[] { new Opening(opening, value) }).TryGet(out Limited made) ? made.Now : -1;
+            Assert.Equal(new[] { 0, 1, 3, 0 }, new[] { Now(0), Now(1), Now(3), Now(4) });
+            Assert.True(usual.TryGet(out Limited untouched));
+            Assert.Equal((3, 0), (untouched.Most, untouched.Now));
+            Assert.Throws<System.ArgumentException>(() => new ComponentSet().Add<Unlimited>());
+            Assert.Throws<System.ArgumentException>(() => new ComponentSet().Add<Limited>().Add<SameName>());
+        }
+
         /// <summary>固定的数：换了运行环境或改了算法，这里会先发现。</summary>
         [Fact]
         public void Random_numbers_and_checksums_are_the_same_everywhere()

@@ -22,7 +22,7 @@ namespace Match3.Game
     {
         [Field("最大值", Min = 1)] public int Max;
         [Field("吃哪类伤害")] public DamageKinds Takes;
-        [NonSerialized] public int Current;
+        [NonSerialized, Opening("开局血量", nameof(Max), "满的")] public int Current;
     }
 
     /// <summary>没有这个组件时，同一次攻击只算一下。</summary>

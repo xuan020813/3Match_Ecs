@@ -41,6 +41,22 @@ namespace Match3.Ecs
         public int Except { get; set; } = -1;
     }
 
+    /// <summary>
+    /// 标在运行时状态上：同一种的每一个，开始时可以单独设这一项。没有单独设的，照平常由系统填。
+    /// 只能是 int，从 1 到上限；或者 int 的多选枚举，从允许的里面选一个。
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Field)]
+    public sealed class OpeningAttribute : Attribute
+    {
+        /// <param name="limit">同一个组件里的哪个参数管着它：整数是上限，枚举是可以选哪些。</param>
+        /// <param name="otherwise">没有单独设时是什么样，写给策划看。</param>
+        public OpeningAttribute(string name, string limit, string otherwise) { Name = name; Limit = limit; Otherwise = otherwise; }
+        /// <summary>内容文件和编辑器里都用这个名字，全部组件里不能重复。</summary>
+        public string Name { get; }
+        public string Limit { get; }
+        public string Otherwise { get; }
+    }
+
     /// <summary>枚举选项的名字，用在内容文件和编辑器里；也可以标在画面组件和它的参数上，只给编辑器显示。</summary>
     [AttributeUsage(AttributeTargets.Field | AttributeTargets.Class)]
     public sealed class LabelAttribute : Attribute

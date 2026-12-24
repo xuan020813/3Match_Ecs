@@ -66,8 +66,10 @@ namespace Match3.Client
         public virtual void OnBlocked(Vector3 direction) { }
         public virtual void OnDrop() { }
         public virtual void OnLand() { }
-        /// <summary>死亡之前要先演一段的，返回演多久，演完才算死亡；没有就是 0。</summary>
-        public virtual float OnDying(FxPool fx) => 0f;
+        /// <summary>死亡之前要先演一段的，演多久，演完才算死亡；没有就是 0。在预制体上也会问，这时 <see cref="View"/> 是空的。</summary>
+        public virtual float SecondsBeforeDying(FxPool fx) => 0f;
+        /// <summary>开始演死亡之前的那一段。</summary>
+        public virtual void OnDying(FxPool fx) { }
         /// <summary>死亡。放了特效就返回 true，棋子立刻不见；否则由棋盘缩小它。</summary>
         public virtual bool OnDied(FxPool fx) => false;
 

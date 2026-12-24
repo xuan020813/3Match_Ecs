@@ -1,0 +1,184 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <!--
+        关卡编辑器的界面，布局从 Match3NextCore 的关卡编辑器原样搬来，不要挪动面板的位置。大小、颜色都在 LevelEditor.uss 里，每个角落的面板在那里有自己的 #hud-…。
+        分组按钮、棋子格子、层按钮、检查列表、对话框这些随数据变的内容由代码填，见 LevelEditorController。
+    -->
+    <Style src="LevelEditor.uss" />
+    <ui:VisualElement name="root" class="level-editor">
+        <ui:VisualElement name="editor-view" class="editor-view">
+
+            <!-- 左上：第一行功能按钮和关卡名，下面是步数 -->
+            <ui:VisualElement name="hud-top-left" class="hud" picking-mode="Ignore">
+                <ui:VisualElement class="file-row" picking-mode="Ignore">
+                    <ui:VisualElement class="panel file-bar">
+                        <ui:Button name="open-button" text="打开" class="bar-button" />
+                        <ui:Button name="new-button" text="新建" class="bar-button" />
+                        <ui:Button name="save-button" text="保存" tooltip="Ctrl+S" class="bar-button" />
+                        <ui:Button name="save-as-button" text="另存为" class="bar-button" />
+                        <ui:Button name="revert-button" text="恢复" tooltip="丢掉没保存的改动，重新读文件" class="bar-button" />
+                        <ui:VisualElement class="separator" picking-mode="Ignore" />
+                        <ui:Button name="undo-button" text="撤销" class="bar-button" />
+                        <ui:Button name="redo-button" text="重做" class="bar-button" />
+                        <ui:VisualElement class="separator" picking-mode="Ignore" />
+                        <ui:Button name="play-button" text="试玩 F5" tooltip="在这个场景里直接玩正在编辑的样子，不用先保存" class="bar-button play-button" />
+                        <ui:TextField name="seed-field" label="种子" placeholder-text="随机" is-delayed="true" tooltip="试玩用的随机种子：空着就每次随机，填了就每次都用它" class="seed-field" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="panel file-card">
+                        <ui:Label name="file-name" class="file-name" />
+                        <ui:Button name="path-button" text="显示路径" tooltip="切换显示：编号 / 完整路径" class="path-button" />
+                        <ui:Label name="dirty-label" class="dirty-label" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="panel moves-panel">
+                    <ui:IntegerField name="moves-field" label="步数" is-delayed="true" class="moves-field" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- 右上：层栏（两行）、层详情、检查。层详情、检查列表和全局配置同时只开一个 -->
+            <ui:VisualElement name="hud-top-right" class="hud" picking-mode="Ignore">
+                <ui:VisualElement name="layer-bar" class="panel layer-bar" />
+                <ui:VisualElement name="layer-detail" class="panel layer-detail">
+                    <ui:ScrollView name="layer-rows" class="shrink-scroll" />
+                </ui:VisualElement>
+                <ui:VisualElement name="validation-panel" class="panel validation-panel">
+                    <ui:VisualElement name="validation-head" class="validation-head" tooltip="点开看列表，右键关闭">
+                        <ui:Label text="检查" class="panel-title" picking-mode="Ignore" />
+                        <ui:Label name="validation-summary" class="validation-summary" picking-mode="Ignore" />
+                    </ui:VisualElement>
+                    <ui:ScrollView name="validation-list" class="shrink-scroll" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- 左下：开着的分组的棋子、当前笔刷配置卡；最下面一排是分组和吸管 -->
+            <ui:VisualElement name="hud-bottom-left" class="hud" picking-mode="Ignore">
+                <ui:VisualElement class="brush-upper" picking-mode="Ignore">
+                    <ui:VisualElement name="cat-panel" class="panel cat-panel">
+                        <ui:VisualElement class="cat-head">
+                            <ui:VisualElement name="cat-head-icon" class="cat-head-icon" picking-mode="Ignore" />
+                            <ui:Label name="cat-head-name" class="cat-head-name" />
+                            <ui:TextField name="search-field" placeholder-text="搜全部棋子" tooltip="按名字或编号搜全部棋子" class="search-field" />
+                        </ui:VisualElement>
+                        <ui:ScrollView class="shrink-scroll">
+                            <ui:VisualElement name="tiles" class="tiles" />
+                        </ui:ScrollView>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="detail-panel" class="panel detail-panel">
+                        <ui:VisualElement name="brush-box" class="brush-box" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="brush-lower" picking-mode="Ignore">
+                    <ui:VisualElement name="cat-bar" class="panel cat-bar" />
+                    <ui:VisualElement class="panel eye-panel">
+                        <ui:Button name="eye-button" class="bar-square eye-button" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- 右下：橡皮、销毁 -->
+            <ui:VisualElement name="hud-bottom-right" class="hud" picking-mode="Ignore">
+                <ui:VisualElement class="panel tools-panel">
+                    <ui:Button name="eraser-button" text="橡皮 C" tooltip="拖框擦掉棋子：没有置顶的层就全擦，有就只擦那一层的（再按一次放下）" class="tool-button" />
+                    <ui:Button name="destroy-button" text="销毁 X" tooltip="拖框去掉每格上的所有棋子，不管哪一层置顶，再把格子反过来：格子 ↔ 洞（再按一次放下）" class="tool-button" />
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <!-- 右侧中间：“全局配置”竖条按钮，抽屉是下面单独的一块 -->
+            <ui:VisualElement name="hud-global" class="hud" picking-mode="Ignore">
+                <ui:Button name="global-button" text="全&#10;局&#10;配&#10;置" tooltip="名字、大小、颜色、补充（右键或 Esc 关闭）" class="global-button" />
+            </ui:VisualElement>
+            <ui:VisualElement name="hud-global-drawer" class="hud" picking-mode="Ignore">
+                <ui:VisualElement name="drawer" class="panel drawer">
+                    <ui:VisualElement class="drawer-head">
+                        <ui:Label text="全局配置" class="drawer-title" />
+                        <ui:Button name="drawer-close" text="关闭" tooltip="右键或 Esc" />
+                    </ui:VisualElement>
+                    <ui:ScrollView class="drawer-body">
+                        <ui:TextField name="id-field" label="编号" readonly="true" tooltip="也是文件名。要换编号就用「另存为」" />
+                        <ui:TextField name="name-field" label="名字" is-delayed="true" />
+                        <ui:VisualElement class="size-row" tooltip="几列、几行，左上角不动">
+                            <ui:IntegerField name="width-field" label="大小" is-delayed="true" class="size-field" />
+                            <ui:Label text="×" />
+                            <ui:IntegerField name="height-field" is-delayed="true" class="size-field size-field--second" />
+                        </ui:VisualElement>
+                        <ui:Label text="颜色" tooltip="这一关会出现哪些颜色" class="drawer-subtitle" />
+                        <ui:VisualElement name="color-row" class="choices" />
+                        <ui:Label text="补充" tooltip="从顶上掉什么，随机的格子也从这里抽，份数越多越常见" class="drawer-subtitle" />
+                        <ui:VisualElement name="spawn-rows" />
+                        <ui:DropdownField name="add-spawn" label="加一种" />
+                    </ui:ScrollView>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <!-- 试玩：左边棋盘，右边操作面板 -->
+        <ui:VisualElement name="play-view" class="play-view" focusable="true">
+            <ui:VisualElement class="play-center">
+                <ui:VisualElement class="play-hud">
+                    <ui:Label name="play-level" />
+                    <ui:Label name="play-moves" />
+                    <ui:Label name="play-status" class="play-status" />
+                </ui:VisualElement>
+                <ui:VisualElement name="play-board" class="play-board" />
+            </ui:VisualElement>
+            <ui:ScrollView class="play-side">
+                <ui:Label text="试玩" class="play-title" />
+                <ui:VisualElement class="play-section">
+                    <ui:Label text="关卡" class="play-section-title" />
+                    <ui:Label name="play-draft" class="small" />
+                    <ui:Button name="play-back" text="返回编辑（F5）" class="back-button" />
+                    <ui:TextField name="play-seed" label="种子（空为随机）" />
+                    <ui:VisualElement class="play-row">
+                        <ui:Button name="play-seed-clear" text="随机种子" />
+                        <ui:Button name="play-seed-keep" text="用当前种子" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="play-section">
+                    <ui:Label text="开局" class="play-section-title" />
+                    <ui:VisualElement name="play-keys" tooltip="开局带着哪些 key，不存进关卡：带不带由关卡外面决定" />
+                    <ui:Button name="play-restart" text="开始 / 重开" />
+                </ui:VisualElement>
+                <ui:VisualElement class="play-section">
+                    <ui:Label text="播放" class="play-section-title" />
+                    <ui:DropdownField name="play-speed" label="速度" choices="正常,快速,瞬间" index="0" />
+                    <ui:Toggle name="play-single" label="单步" tooltip="每演到下一件事就停住" />
+                    <ui:VisualElement class="play-row">
+                        <ui:Button name="play-next" text="下一步" />
+                        <ui:Button name="play-skip" text="跳过动画" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+                <ui:VisualElement class="play-section">
+                    <ui:Label text="录像" class="play-section-title" />
+                    <ui:VisualElement class="play-row">
+                        <ui:Button name="replay-save" text="保存录像" />
+                        <ui:Button name="replay-refresh" text="刷新列表" />
+                    </ui:VisualElement>
+                    <ui:DropdownField name="replay-list" label="这一关的录像" />
+                    <ui:VisualElement class="play-row">
+                        <ui:Button name="replay-play" text="播放录像" />
+                        <ui:Button name="replay-pause" text="暂停" />
+                    </ui:VisualElement>
+                    <ui:Label name="replay-message" class="small" />
+                </ui:VisualElement>
+            </ui:ScrollView>
+            <ui:VisualElement name="end-panel" class="end-panel">
+                <ui:VisualElement class="end-box">
+                    <ui:Label text="步数用完了" class="end-title" />
+                    <ui:VisualElement class="play-row">
+                        <ui:Button name="end-restart" text="重开" />
+                        <ui:Button name="end-look" text="看看盘面" />
+                        <ui:Button name="end-back" text="返回编辑" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+        </ui:VisualElement>
+
+        <ui:Label name="load-status" text="正在载入…" class="load-status" />
+
+        <!-- 软件光标：拿着笔刷、橡皮、销毁，指针又在棋盘上时，代替系统的光标 -->
+        <ui:VisualElement name="editor-cursor" class="editor-cursor" picking-mode="Ignore">
+            <ui:VisualElement class="cursor-dot" picking-mode="Ignore" />
+            <ui:VisualElement name="cursor-body" class="cursor-body" picking-mode="Ignore" />
+            <ui:Label name="cursor-label" class="cursor-label" picking-mode="Ignore" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

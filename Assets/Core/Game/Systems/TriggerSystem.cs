@@ -14,8 +14,11 @@ namespace Match3.Game
 
         public void OnSwapped(GameState state, Entity entity, Entity other)
         {
-            if (state.World.TryGet(entity, out Trigger trigger) && trigger.OnSwap == YesNo.Yes) SetOff(state, entity);
+            if (GoesOffOnSwap(state, entity)) SetOff(state, entity);
         }
+
+        public static bool GoesOffOnSwap(GameState state, Entity entity)
+            => state.World.TryGet(entity, out Trigger trigger) && trigger.OnSwap == YesNo.Yes;
 
         /// <summary>让它触发。没有「触发」组件的也可以，例如组合出来的棋子；没有血量的不会有反应。</summary>
         public static void SetOff(GameState state, Entity entity)

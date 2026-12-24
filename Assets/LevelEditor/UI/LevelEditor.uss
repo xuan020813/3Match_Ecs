@@ -1,0 +1,1094 @@
+/*
+ * 关卡编辑器的外观，和 LevelEditor.uxml 配套。布局从 Match3NextCore 的关卡编辑器原样搬来，不要挪动面板的位置。
+ * px 都是“参考分辨率下的像素”：面板按屏幕尺寸等比缩放，参考分辨率在 LevelEditorPanel.asset 里调。
+ *
+ * 每个 HUD 的大小在它自己的 #hud-… 选择器里调：
+ *   scale            整个 HUD 的缩放（1 = 原型尺寸；缺省 0.75，与原来的 HudScale 一样），以 transform-origin（贴着的那个角）为原点缩放；
+ *   left/right/top/bottom  贴边的距离（屏幕上的距离，不受 scale 影响）；
+ *   width 等         HUD 里面按原型尺寸排版，再整体乘 scale。
+ * 棋盘给 HUD 留的边距是根上的自定义属性 --board-margin-side / --board-margin-top / --board-margin-bottom（屏幕上的距离），
+ * 改了 HUD 大小时一起改；代码在 CustomStyleResolvedEvent 里读它们并重排棋盘。
+ */
+
+/* ------------------------------------------------------------------ 根 */
+
+.level-editor {
+    flex-direction: column;
+    flex-grow: 1;
+    color: rgb(230, 235, 242);
+    background-color: rgb(28, 31, 38);
+    /* 棋盘给 HUD 留的位置 */
+    --board-margin-side: 196.5;
+    --board-margin-top: 75;
+    --board-margin-bottom: 63;
+}
+
+/* 载入完以后不铺底色：棋盘由相机画在界面下面 */
+.level-editor.level-editor--ready {
+    background-color: rgba(0, 0, 0, 0);
+}
+
+/* 载入中，或者载入失败的原因 */
+.load-status {
+    position: absolute;
+    left: 40px;
+    right: 40px;
+    top: 40px;
+    font-size: 18px;
+    white-space: normal;
+}
+
+/* 缺省主题的按钮是浅灰底，配上面的浅色字看不清，所以压暗 */
+.level-editor .unity-button,
+.level-editor .unity-base-popup-field__input {
+    background-color: rgb(62, 67, 77);
+    border-color: rgb(82, 88, 100);
+    border-radius: 3px;
+}
+
+.level-editor .unity-button:hover,
+.level-editor .unity-base-popup-field__input:hover {
+    background-color: rgb(78, 84, 97);
+}
+
+.level-editor .unity-button:active {
+    background-color: rgb(50, 54, 62);
+}
+
+.level-editor .unity-base-popup-field__arrow {
+    -unity-background-image-tint-color: rgb(200, 205, 215);
+}
+
+.editor-view {
+    flex-grow: 1;
+    overflow: hidden;
+}
+
+.editor-board {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* ------------------------------------------------------------------ HUD 根：每个一个选择器，大小在这里调 */
+
+/* 浮在棋盘上的绝对定位容器：自己不接指针（UXML 里 picking-mode="Ignore"），只有里面的面板接 */
+.hud {
+    position: absolute;
+}
+
+/* 左上：功能按钮组、关卡名卡片、步数。bottom 让缩放后的底边大约在视图一半处（原来是 bottom 50% 再乘 0.75） */
+#hud-top-left {
+    left: 7.5px;
+    top: 7.5px;
+    bottom: 33.3%;
+    scale: 1;
+    transform-origin: left top;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+/* 右上：分层 HUD 与校验。width 256 = 层栏一行 6 个方按钮；bottom 给右侧中间的“全局配置”竖条留位置 */
+#hud-top-right {
+    right: 7.5px;
+    top: 7.5px;
+    bottom: 37.5%;
+    width: 256px;
+    scale: 1.5;
+    transform-origin: right top;
+    flex-direction: column;
+    align-items: stretch;
+}
+
+/* 左下：棋子面板、笔刷配置卡、分组栏与吸管 */
+#hud-bottom-left {
+    left: 7.5px;
+    bottom: 7.5px;
+    scale: 1;
+    transform-origin: left bottom;
+    flex-direction: column;
+    align-items: flex-start;
+}
+
+/* 右下：橡皮、销毁 */
+#hud-bottom-right {
+    right: 7.5px;
+    bottom: 7.5px;
+    scale: 1.75;
+    transform-origin: right bottom;
+    align-items: flex-end;
+}
+
+/* 右侧中间：“全局配置”竖条与抽屉。上下各伸出 1/6，缩放 0.75 后正好是视图的高度（抽屉上下各留 7.5） */
+#hud-global {
+    right: 7.5px;
+    top: -16.667%;
+    bottom: -16.667%;
+    scale: 1.5;
+    transform-origin: right center;
+    justify-content: center;
+}
+
+/*
+ * 全局配置抽屉：自己一个 HUD，大小与上面的竖条按钮（#hud-global）无关。
+ * scale 改抽屉的大小（以右边中点为原点缩放）；抽屉竖着铺满视图时 top/bottom 要跟着 scale 改：
+ *   top = bottom = (1 - 1/scale) / 2 × 100%  →  scale 1.5: 16.667%；1: 0；0.75: -16.667%；0.5: -50%。
+ * 宽度改 .drawer 的 width（缩放前的宽度）。
+ */
+#hud-global-drawer {
+    right: 7.5px;
+    top: 16.667%;
+    bottom: 16.667%;
+    scale: 1.5;
+    transform-origin: right center;
+}
+
+/* HUD 面板窄：输入框的标签缩到 64（缺省的 150 放不下） */
+.hud .unity-base-field__label {
+    min-width: 64px;
+}
+
+/* ------------------------------------------------------------------ 共用 */
+
+/* HUD 面板：半透明深色底、圆角、细边框 */
+.panel {
+    background-color: rgba(30, 33, 38, 0.94);
+    border-width: 1px;
+    border-color: rgb(59, 64, 73);
+    border-radius: 8px;
+    padding: 5px 8px 6px 8px;
+    flex-shrink: 0;
+}
+
+.panel-title {
+    -unity-font-style: bold;
+    color: rgb(153, 217, 255);
+    padding-bottom: 3px;
+    margin-bottom: 4px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(59, 64, 73);
+    flex-shrink: 0;
+}
+
+.shrink-scroll {
+    flex-shrink: 1;
+}
+
+.bar-button {
+    height: 26px;
+    min-width: 44px;
+}
+
+.separator {
+    width: 1px;
+    align-self: stretch;
+    background-color: rgb(59, 64, 73);
+    margin-left: 4px;
+    margin-right: 4px;
+}
+
+/* 方形按钮左上角的小字（快捷键、足迹） */
+.corner {
+    position: absolute;
+    left: 4px;
+    top: 1px;
+    font-size: 9px;
+    color: rgb(179, 184, 199);
+    margin: 0;
+    padding: 0;
+}
+
+/* 层按钮的快捷键在右上角 */
+.corner.corner--key {
+    left: auto;
+    right: 2px;
+    top: 0;
+    font-size: 8px;
+}
+
+.small-name {
+    font-size: 11px;
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.small-name.small-name--10 {
+    font-size: 10px;
+}
+
+/* ------------------------------------------------------------------ 左上：功能按钮组、关卡名卡片 */
+
+.file-row {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.file-bar {
+    flex-direction: row;
+    align-items: center;
+    padding-top: 4px;
+    padding-bottom: 4px;
+}
+
+.level-editor .unity-button.play-button,
+.level-editor .unity-button.play-button:hover {
+    -unity-font-style: bold;
+    background-color: rgb(51, 115, 77);
+}
+
+.seed-field {
+    width: 130px;
+    margin-left: 6px;
+}
+
+#seed-field > .unity-base-field__label {
+    min-width: 0;
+    padding-right: 4px;
+    color: rgb(179, 184, 199);
+}
+
+.file-card {
+    margin-left: 6px;
+    flex-direction: row;
+    align-items: center;
+    max-width: 640px;
+    padding-top: 3px;
+    padding-bottom: 3px;
+}
+
+.file-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex-shrink: 1;
+    padding-left: 3px;
+    padding-right: 3px;
+    border-radius: 3px;
+    -unity-font-style: bold;
+    font-size: 14px;
+    color: rgb(230, 235, 242);
+}
+
+.file-name:hover {
+    background-color: rgb(54, 59, 66);
+}
+
+/* 显示完整路径时 */
+.file-name.file-name--path {
+    -unity-font-style: normal;
+    font-size: 12px;
+    color: rgb(186, 199, 222);
+}
+
+.path-button {
+    flex-shrink: 0;
+    font-size: 11px;
+}
+
+.dirty-label {
+    color: rgb(255, 166, 26);
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+/* ------------------------------------------------------------------ 左上：步数 */
+
+.moves-panel {
+    margin-top: 8px;
+    flex-direction: row;
+    align-items: center;
+}
+
+.moves-field {
+    width: 130px;
+}
+
+/* ------------------------------------------------------------------ 右上：层栏、层详情、校验 */
+
+.layer-bar {
+    flex-direction: column;
+    align-items: flex-end;
+    padding: 4px 1px 1px 4px;
+}
+
+.layer-bar-row {
+    flex-direction: row;
+    justify-content: flex-end;
+}
+
+/* 层栏的方形按钮（38×38，原型 .lbtn） */
+.layer-button {
+    width: 38px;
+    height: 38px;
+    margin: 0 3px 3px 0;
+    padding: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.layer-glyph {
+    font-size: 15px;
+    height: 17px;
+}
+
+.layer-glyph.layer-glyph--row {
+    font-size: 13px;
+    height: 15px;
+    width: 18px;
+}
+
+.menu-glyph {
+    margin-bottom: 1px;
+}
+
+.layer-detail {
+    margin-top: 6px;
+    flex-shrink: 1;
+    min-height: 0;
+    display: none;
+}
+
+.layer-hint {
+    font-size: 11px;
+    color: rgb(179, 184, 199);
+    white-space: normal;
+    margin-bottom: 4px;
+}
+
+.layer-row {
+    flex-direction: row;
+    align-items: center;
+    padding-top: 1px;
+    padding-bottom: 1px;
+}
+
+.layer-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-left: 4px;
+    padding-left: 3px;
+    padding-right: 3px;
+    border-radius: 3px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.layer-name:hover {
+    background-color: rgb(54, 59, 67);
+}
+
+.layer-name.layer-name--hidden {
+    color: rgb(179, 184, 199);
+}
+
+.layer-name.layer-name--focused {
+    background-color: rgb(61, 107, 191);
+}
+
+/* 层详情一行右边的小图标按钮（22 宽，关着的画淡，原型 .lrow i / i.off） */
+.row-icon {
+    width: 22px;
+    height: 20px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 3px;
+}
+
+.row-icon:hover {
+    background-color: rgb(54, 59, 67);
+}
+
+.row-icon.row-icon--off {
+    opacity: 0.3;
+}
+
+.validation-panel {
+    margin-top: 6px;
+    flex-shrink: 1;
+    min-height: 60px;
+}
+
+/* 校验标题行：平时只显示它（标题 + 摘要），点开展开列表 */
+.validation-head {
+    border-radius: 4px;
+}
+
+.validation-head:hover {
+    background-color: rgba(255, 255, 255, 0.06);
+}
+
+/* 校验列表展开时：面板可以往下伸，盖住右侧中间的全局配置按钮 */
+.validation-panel--open {
+    flex-shrink: 1;
+}
+
+.validation-summary {
+    white-space: normal;
+    flex-shrink: 0;
+    color: rgb(89, 230, 115);
+}
+
+.validation-summary.validation-summary--bad {
+    color: rgb(255, 89, 77);
+}
+
+.level-editor .unity-button.diag-button {
+    white-space: normal;
+    -unity-text-align: middle-left;
+    color: rgb(191, 199, 217);
+}
+
+.diag-button.diag-button--error {
+    color: rgb(255, 89, 77);
+}
+
+.diag-button.diag-button--warning {
+    color: rgb(255, 166, 26);
+}
+
+/* ------------------------------------------------------------------ 左下：棋子面板、笔刷配置卡、分组栏、吸管 */
+
+.brush-upper {
+    flex-direction: row;
+    align-items: flex-end;
+}
+
+.cat-panel {
+    width: 300px;
+    max-height: 420px;
+    margin-right: 8px;
+    padding: 0;
+    display: none;
+}
+
+.cat-head {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    padding: 5px 6px 5px 8px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(59, 64, 73);
+}
+
+.cat-head-icon {
+    flex-shrink: 0;
+}
+
+.cat-head-name {
+    -unity-font-style: bold;
+    margin-left: 4px;
+    flex-shrink: 0;
+}
+
+.search-field {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-left: 6px;
+}
+
+.tiles {
+    flex-direction: row;
+    flex-wrap: wrap;
+    padding: 6px;
+}
+
+.tiles-empty {
+    color: rgb(179, 184, 199);
+    font-size: 12px;
+    width: 100%;
+    padding-left: 4px;
+}
+
+/* 棋子面板的一个格子（原型 .tile） */
+.tile {
+    width: 31.3%;
+    margin-left: 1%;
+    margin-right: 0.7%;
+    margin-bottom: 6px;
+    align-items: center;
+    padding: 6px 2px;
+    background-color: rgb(29, 32, 36);
+    border-radius: 6px;
+    border-width: 1px;
+    border-color: rgba(0, 0, 0, 0);
+}
+
+.tile:hover {
+    border-color: rgb(59, 64, 73);
+}
+
+/* 拿着这个棋子的笔刷 */
+.tile--on {
+    background-color: rgb(34, 49, 77);
+    border-color: rgb(153, 217, 255);
+}
+
+.tile-icon {
+    margin-bottom: 3px;
+}
+
+.small-name.tile-name {
+    white-space: normal;
+}
+
+/* 右上角 ★ 置顶开关：置顶了或悬停时显示 */
+.tile-star {
+    position: absolute;
+    right: 4px;
+    top: 1px;
+    font-size: 11px;
+    padding: 0 2px;
+    margin: 0;
+    color: rgb(84, 84, 84);
+    visibility: hidden;
+}
+
+.tile:hover .tile-star {
+    visibility: visible;
+}
+
+.tile-star.tile-star--pinned {
+    color: rgb(227, 179, 65);
+    visibility: visible;
+}
+
+.detail-panel {
+    width: 280px;
+    display: none;
+}
+
+.brush-box {
+    flex-shrink: 0;
+}
+
+.brush-head {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    padding-bottom: 4px;
+    margin-bottom: 4px;
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(59, 64, 73);
+}
+
+.brush-head-text {
+    flex-grow: 1;
+    flex-shrink: 1;
+    min-width: 0;
+    margin-left: 6px;
+}
+
+.brush-title {
+    -unity-font-style: bold;
+    color: rgb(153, 217, 255);
+}
+
+.brush-meta {
+    font-size: 10px;
+    white-space: normal;
+    color: rgb(179, 184, 199);
+}
+
+.brush-hint {
+    font-size: 11px;
+    color: rgb(179, 184, 199);
+    flex-shrink: 0;
+}
+
+.brush-empty {
+    font-size: 11px;
+    color: rgb(179, 184, 199);
+}
+
+.brush-lower {
+    flex-direction: row;
+    align-items: flex-end;
+    margin-top: 8px;
+}
+
+.cat-bar {
+    flex-direction: row;
+    padding: 5px 1px 5px 5px;
+}
+
+/* 分组栏右侧空出半个按钮 */
+.eye-panel {
+    margin-left: 25px;
+    padding: 5px;
+}
+
+/* 分组栏的方形按钮（50×50，原型 .cbtn） */
+.bar-square {
+    width: 50px;
+    height: 50px;
+    margin: 0 4px 0 0;
+    padding: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.bar-square.eye-button {
+    margin-right: 0;
+}
+
+.group-icon {
+    margin-top: 4px;
+}
+
+.eye-icon {
+    margin-top: 2px;
+}
+
+/* 吸管按钮右下角的小吸管角标 */
+.eye-badge {
+    position: absolute;
+    right: 3px;
+    bottom: 14px;
+    width: 14px;
+    height: 14px;
+    border-radius: 7px;
+    background-color: rgb(61, 107, 191);
+    align-items: center;
+    justify-content: center;
+}
+
+/* ------------------------------------------------------------------ 右下：工具 */
+
+.tools-panel {
+    flex-direction: row;
+    align-items: center;
+    padding: 5px;
+}
+
+.tool-button {
+    height: 40px;
+    min-width: 64px;
+}
+
+/* ------------------------------------------------------------------ 右侧中间：全局配置竖条与抽屉 */
+
+.level-editor .unity-button.global-button,
+.level-editor .unity-button.global-button:hover {
+    width: 30px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    white-space: normal;
+    background-color: rgba(30, 33, 38, 0.94);
+    border-radius: 8px;
+}
+
+.drawer {
+    flex-grow: 1;
+    margin-top: 10px;
+    margin-bottom: 10px;
+    width: 340px;
+    display: none;
+}
+
+.drawer-head {
+    flex-direction: row;
+    align-items: center;
+    flex-shrink: 0;
+    border-bottom-width: 1px;
+    border-bottom-color: rgb(59, 64, 73);
+    padding-bottom: 3px;
+    margin-bottom: 4px;
+}
+
+.drawer-title {
+    -unity-font-style: bold;
+    color: rgb(153, 217, 255);
+    flex-grow: 1;
+}
+
+.drawer-body {
+    flex-grow: 1;
+    flex-shrink: 1;
+}
+
+.drawer-subtitle {
+    margin-top: 6px;
+}
+
+/* 一排大小相同的小按钮，点一个选中：颜色、方向、血量这些只选一个的，和这一关开放哪些颜色 */
+.choices {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.unity-button.choice {
+    margin: 0 2px 2px 0;
+    padding: 1px 5px;
+    min-width: 28px;
+    font-size: 11px;
+}
+
+.choice-label {
+    font-size: 11px;
+    color: rgb(179, 184, 199);
+    margin-top: 4px;
+    margin-bottom: 2px;
+}
+
+.card-link {
+    align-self: flex-start;
+    margin-top: 6px;
+    font-size: 11px;
+}
+
+/* 全局配置里的大小：两个数中间一个乘号 */
+.size-row {
+    flex-direction: row;
+    align-items: center;
+}
+
+.size-field {
+    width: 110px;
+}
+
+.size-field.size-field--second {
+    width: 44px;
+}
+
+.size-field.size-field--second > .unity-base-field__label {
+    display: none;
+}
+
+/* 全局配置里「补充」的一行 */
+.spawn-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 2px;
+}
+
+.spawn-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-left: 4px;
+    overflow: hidden;
+    white-space: nowrap;
+}
+
+.spawn-weight {
+    width: 56px;
+    flex-shrink: 0;
+}
+
+.spawn-share {
+    width: 40px;
+    flex-shrink: 0;
+    font-size: 11px;
+    color: rgb(179, 184, 199);
+    -unity-text-align: middle-right;
+}
+
+.small {
+    font-size: 11px;
+    white-space: normal;
+    color: rgb(179, 184, 199);
+}
+
+/* ------------------------------------------------------------------ 棋盘上的记号 */
+
+/* 字号在代码里按格子的大小定 */
+.mark {
+    position: absolute;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-center;
+}
+
+/* 开局才随机放的格子 */
+.mark.mark--random {
+    color: rgba(158, 184, 230, 0.75);
+    -unity-font-style: bold;
+}
+
+/* 棋子右下角：单独设成了什么 */
+.mark.mark--badge {
+    padding: 0 4px;
+    border-radius: 3px;
+    background-color: rgba(13, 18, 31, 0.82);
+    color: rgb(255, 255, 255);
+    -unity-font-style: bold;
+}
+
+/* ------------------------------------------------------------------ 试玩：左边棋盘，右边操作面板 */
+
+.play-view {
+    flex-grow: 1;
+    flex-direction: row;
+    display: none;
+}
+
+.play-center {
+    flex-grow: 1;
+    padding: 6px 8px;
+}
+
+.play-hud {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.play-hud > .unity-label {
+    margin-right: 18px;
+    font-size: 15px;
+}
+
+.play-status {
+    color: rgb(255, 217, 153);
+}
+
+.play-board {
+    flex-grow: 1;
+    margin: 8px;
+}
+
+.play-side {
+    width: 340px;
+    flex-shrink: 0;
+    padding: 8px 8px 0 8px;
+    background-color: rgb(36, 38, 48);
+}
+
+.play-side .unity-base-field__label {
+    min-width: 110px;
+}
+
+.play-title {
+    font-size: 20px;
+    -unity-font-style: bold;
+    margin-bottom: 6px;
+}
+
+.play-section {
+    margin-bottom: 10px;
+}
+
+.play-section-title {
+    -unity-font-style: bold;
+    color: rgb(153, 217, 255);
+}
+
+.play-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+}
+
+.back-button {
+    -unity-font-style: bold;
+    height: 30px;
+}
+
+/* 步数用完以后盖上来的 */
+.end-panel {
+    position: absolute;
+    left: 0;
+    right: 340px;
+    top: 0;
+    bottom: 0;
+    align-items: center;
+    justify-content: center;
+    background-color: rgba(0, 0, 0, 0.55);
+    display: none;
+}
+
+.end-box {
+    min-width: 380px;
+    padding: 16px 24px;
+    background-color: rgb(43, 46, 59);
+}
+
+.end-title {
+    font-size: 28px;
+    -unity-text-align: middle-center;
+    margin-bottom: 8px;
+}
+
+/* ------------------------------------------------------------------ 提示、软件光标 */
+
+.tip {
+    position: absolute;
+    max-width: 360px;
+    padding: 4px 8px;
+    border-width: 1px;
+    border-color: rgb(82, 88, 100);
+    border-radius: 4px;
+    background-color: rgb(20, 22, 26);
+    font-size: 12px;
+    white-space: normal;
+}
+
+.editor-cursor {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 0;
+    height: 0;
+    overflow: visible;
+    display: none;
+}
+
+.cursor-dot {
+    position: absolute;
+    left: -4px;
+    top: -4px;
+    width: 8px;
+    height: 8px;
+    background-color: rgb(255, 255, 255);
+    border-radius: 4px;
+    border-width: 1.5px;
+    border-color: rgb(0, 0, 0);
+}
+
+.cursor-body {
+    position: absolute;
+    left: 12px;
+    top: 12px;
+    width: 34px;
+    height: 34px;
+    background-color: rgba(20, 22, 26, 0.85);
+    border-radius: 7px;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-width: 1.5px;
+    border-color: rgb(255, 255, 255);
+}
+
+.cursor-body.cursor-body--eraser {
+    border-color: rgb(227, 179, 65);
+}
+
+.cursor-body.cursor-body--destroy {
+    border-color: rgb(248, 81, 73);
+}
+
+.cursor-label {
+    position: absolute;
+    left: 48px;
+    top: 16px;
+    font-size: 11px;
+    color: rgb(222, 222, 222);
+    background-color: rgba(20, 22, 26, 0.85);
+    padding: 1px 5px;
+    border-radius: 3px;
+    white-space: nowrap;
+}
+
+/* ------------------------------------------------------------------ 对话框（ModalLayer）与对话框里的内容 */
+
+.modal {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 0;
+    background-color: rgba(0, 0, 0, 0.55);
+    align-items: center;
+    justify-content: center;
+}
+
+.modal-box {
+    background-color: rgb(43, 46, 59);
+    padding: 12px 16px;
+    min-width: 420px;
+    max-width: 720px;
+    border-radius: 6px;
+}
+
+.modal-title {
+    font-size: 18px;
+    -unity-font-style: bold;
+    margin-bottom: 8px;
+    color: rgb(153, 217, 255);
+}
+
+.modal-buttons {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 10px;
+}
+
+.modal-button {
+    min-width: 80px;
+    height: 28px;
+}
+
+.modal-text {
+    white-space: normal;
+}
+
+.form-error {
+    color: rgb(255, 89, 77);
+    white-space: normal;
+}
+
+.picker-list {
+    height: 420px;
+    min-width: 520px;
+}
+
+.picker-item {
+    -unity-text-align: middle-left;
+}
+
+/* ------------------------------------------------------------------ 棋子图标（PieceIcons） */
+
+.icon-box {
+    flex-shrink: 0;
+    overflow: hidden;
+    align-items: center;
+    justify-content: center;
+    border-radius: 5px;
+}
+
+/* 字形图标：字号是图标边长的 0.7（取整） */
+.icon-glyph {
+    -unity-text-align: middle-center;
+    margin: 0;
+    padding: 0;
+    color: rgb(222, 222, 222);
+}
+
+
+.icon-vector {
+    flex-shrink: 0;
+}
+
+/* ------------------------------------------------------------------ 选中态（放在最后，压过上面按钮自己的底色） */
+
+/* 工具、分组、层、路径、全局配置这些按钮的选中态 */
+.level-editor .unity-button.on,
+.level-editor .unity-button.on:hover,
+.level-editor .unity-button.on:active {
+    background-color: rgb(64, 107, 166);
+}
+
+/* ------------------------------------------------------------------ 输入框文字：白底的输入框一律黑字（放在最后，盖过继承来的浅色字） */
+
+.level-editor .unity-base-text-field__input,
+.level-editor .unity-base-text-field__input > .unity-text-element,
+.level-editor .unity-base-text-field__input TextElement {
+    color: rgb(0, 0, 0);
+}
+
+/* 缺省主题里，正在填的那一项名字是深色的，在深底上看不见 */
+.level-editor .unity-base-field:focus > .unity-base-field__label {
+    color: rgb(153, 217, 255);
+}
+
+.level-editor .unity-base-text-field__input--placeholder > .unity-text-element {
+    color: rgb(130, 134, 142);
+}

@@ -104,6 +104,7 @@ MonoBehaviour:
     - {fileID: 21300000, guid: 594bed813e94417b9ae3e7054029b065, type: 3}
     - {fileID: 21300000, guid: 5d857e6bfdf5422d961b9f74fc7850fc, type: 3}
     - {fileID: 21300000, guid: 7e425d6debf3411fafd5e96866df3d8d, type: 3}
+  random: {fileID: 21300000, guid: 1c23b120f8e740aca8b1a8b8e4cc1edf, type: 3}
   outlines:
     items:
     - {fileID: 21300000, guid: 17087debf7c72af44befa5ded7259655, type: 3}

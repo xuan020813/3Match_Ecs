@@ -3,6 +3,7 @@ using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace Match3.Client
 {
@@ -30,6 +31,7 @@ namespace Match3.Client
         PieceViewPart[] parts, acting;   // 全部的；这种棋子用得上的
         PieceDef shown;
         Sprite common, commonOutline;
+        SortingGroup raised;
         readonly Dictionary<(AnimationClip, float), string> guests = new Dictionary<(AnimationClip, float), string>();   // 别的棋子让它播的，登记以后叫什么
 
         public SpriteRenderer Main => main;
@@ -59,6 +61,7 @@ namespace Match3.Client
                 shown = piece;
                 acting = parts.Where(part => part.Serves(piece)).ToArray();
             }
+            if (raised != null) raised.enabled = false;
             Rest();
             main.sprite = common;
             if (outline != null) outline.sprite = commonOutline;
@@ -72,13 +75,15 @@ namespace Match3.Client
         public void PlayDrop() { foreach (var part in acting) part.OnDrop(); }
         public void PlayLand() { foreach (var part in acting) part.OnLand(); }
 
-        /// <summary>死亡之前先演一段，返回演多久；没有要演的就是 0。</summary>
-        public float PlayDying(FxPool fx)
+        /// <summary>死亡之前要先演多久，没有要演的就是 0。还没有上场的，问它的预制体。</summary>
+        public float SecondsBeforeDying(FxPool fx, PieceDef piece)
         {
             float seconds = 0f;
-            foreach (var part in acting) seconds = Mathf.Max(seconds, part.OnDying(fx));
+            foreach (var part in acting ?? GetComponents<PieceViewPart>().Where(part => part.Serves(piece))) seconds = Mathf.Max(seconds, part.SecondsBeforeDying(fx));
             return seconds;
         }
+
+        public void PlayDying(FxPool fx) { foreach (var part in acting) part.OnDying(fx); }
 
         /// <summary>在自己的位置放死亡特效；没有配特效就返回 false。</summary>
         public bool PlayRemove(FxPool fx)
@@ -111,6 +116,16 @@ namespace Match3.Client
         {
             if (newMain != null) main.sprite = newMain;
             if (newOutline != null && outline != null) outline.sprite = newOutline;
+        }
+
+        /// <summary>整个盖到别的棋子上面，直到下一次上场。各种棋子的图和特效各有各的先后，要并成一组才能一起提上来；描边本来就在最上面，照它的来。</summary>
+        internal void Raise()
+        {
+            if (raised == null) raised = gameObject.AddComponent<SortingGroup>();
+            var top = outline != null ? outline : main;
+            raised.sortingLayerID = top.sortingLayerID;
+            raised.sortingOrder = top.sortingOrder;
+            raised.enabled = true;
         }
 
         /// <summary>登记一个动画，返回播放时用的名字；没有动画就是 null。</summary>

@@ -16,18 +16,18 @@ namespace Match3.Tests
         public void A_match_hits_the_boxes_beside_it_once()
         {
             // 中间的箱子挨着两格，左下的只在斜角上。
-            var state = Open(new[] { ".RRR", "x.x.", "...." });
-            Assert.Equal(new[] { "....", "x.x.", "...." }, TestBoard.Draw(state));
+            var state = Open(new[] { "SRRR", "xSxS", "...." });
+            Assert.Equal(new[] { "S...", "xSxS", "...." }, TestBoard.Draw(state));
             Assert.Equal((9, 8), (TestBoard.HealthAt(state, 0, 1), TestBoard.HealthAt(state, 2, 1)));
 
-            var corner = Open(new[] { "RRR", "Rx.", "R.." });
+            var corner = Open(new[] { "RRR", "RxS", "R.." });
             Assert.Equal(8, TestBoard.HealthAt(corner, 1, 1));   // 挨着同一组的两格，只算一次
         }
 
         [Fact]
         public void Two_matches_beside_one_box_hit_it_twice()
         {
-            var state = Open(new[] { "RRR", ".x.", "GGG" });
+            var state = Open(new[] { "RRR", "SxS", "GGG" });
             Assert.Equal(7, TestBoard.HealthAt(state, 1, 1));
         }
 
@@ -87,8 +87,8 @@ namespace Match3.Tests
         [Fact]
         public void A_coloured_box_only_opens_to_its_own_colour()
         {
-            Assert.Equal(9, TestBoard.HealthAt(Open(new[] { "RRR", ".q." }), 1, 1));
-            Assert.Equal(8, TestBoard.HealthAt(Open(new[] { "GGG", ".q." }), 1, 1));
+            Assert.Equal(9, TestBoard.HealthAt(Open(new[] { "RRR", "SqS" }), 1, 1));
+            Assert.Equal(8, TestBoard.HealthAt(Open(new[] { "GGG", "SqS" }), 1, 1));
         }
 
         [Fact]

@@ -20,6 +20,6 @@ namespace Match3.Game
     {
         [Field("哪几种")] public Axes Options;
         /// <summary>这一颗的方向，只会是其中一种。</summary>
-        [NonSerialized] public Axes Value;
+        [NonSerialized, Opening("开局方向", nameof(Options), "随机")] public Axes Value;
     }
 }

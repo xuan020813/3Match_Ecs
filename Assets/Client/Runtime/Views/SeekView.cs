@@ -54,23 +54,27 @@ namespace Match3.Client
             return from + (forward + Flight.Side(forward, toLeft)) * Mathf.Clamp(Vector3.Distance(from, to) * bend, leastBend, mostBend);
         }
 
-        /// <summary>飞出去一个。没有配样子，或者就在原地，就返回 null，直接落地。</summary>
+        /// <summary>照平常的快慢要飞多久。没有配样子，或者就在原地，就是 0，直接落地。</summary>
         /// <param name="axis">这一颗的方向，横竖可以有不同的样子。</param>
         /// <param name="toLeft">往前进方向的左边弯，不是就往右。</param>
-        /// <param name="atLeast">至少飞这么久。</param>
-        internal Flight Launch(FxPool fx, Axes axis, Vector3 from, Vector3 to, bool toLeft, float atLeast, out float seconds)
+        internal float SecondsFor(Axes axis, Vector3 from, Vector3 to, bool toLeft)
         {
-            seconds = 0f;
             float distance = Vector3.Distance(from, to);
-            var shown = AxisView.Pick(this, axis, view => view.Flyers, flyer);
-            if (shown == null || distance < 0.01f) return null;
+            if (FlyerOf(axis) == null || distance < 0.01f) return 0f;
             var corner = CornerOf(from, to, toLeft);
-            seconds = (Vector3.Distance(from, corner) + Vector3.Distance(corner, to)) / Mathf.Lerp(slowest, fastest, distance / farthest);
-            seconds = Mathf.Max(seconds, atLeast);
+            return (Vector3.Distance(from, corner) + Vector3.Distance(corner, to)) / Mathf.Lerp(slowest, fastest, distance / farthest);
+        }
+
+        /// <summary>飞出去一个。</summary>
+        /// <param name="seconds">飞多久。要等别的演完才能落地时，会比平常久。</param>
+        internal Flight Launch(FxPool fx, Axes axis, Vector3 from, Vector3 to, bool toLeft, float seconds)
+        {
             float across = from.x - to.x;
             float turn = Mathf.Abs(across) < 0.01f ? 0f : Mathf.Sign(across) * Mathf.Max(leastTilt, Mathf.Abs(across) * tilt);
-            return new Flight(this, fx.Play(shown, 1f, from, seconds), from, corner, to, toLeft, turn, seconds);
+            return new Flight(this, fx.Play(FlyerOf(axis), 1f, from, seconds), from, CornerOf(from, to, toLeft), to, toLeft, turn, seconds);
         }
+
+        GameObject FlyerOf(Axes axis) => AxisView.Pick(this, axis, view => view.Flyers, flyer);
 
         internal void PlayHit(FxPool fx, Axes axis, Vector3 at)
         {

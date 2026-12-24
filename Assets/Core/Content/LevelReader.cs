@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Match3.Ecs;
 using Match3.Game;
 using Newtonsoft.Json.Linq;
 
@@ -11,12 +12,11 @@ namespace Match3.Content
     /// </summary>
     static class LevelReader
     {
-        const char Random = '?', Empty = '.', NoCell = ' ';
+        internal const char Random = '?', Empty = '.', NoCell = ' ';
 
         public static LevelDef Read(Reader file, string id, IReadOnlyList<PieceDef> pieces)
         {
-            file.Text("名字");
-            var level = new LevelDef { Id = id, Moves = file.Int("步数", 1) };
+            var level = new LevelDef { Id = id, Name = file.Text("名字"), Moves = file.Int("步数", 1) };
             var colors = file.Take("颜色");
             if (colors != null)
             {
@@ -47,7 +47,7 @@ namespace Match3.Content
             if (cover != null) Place(file, level, legend, pieces, cover, Layer.Cover, placements, random, taken);
             foreach (int cell in random) if (taken[(int)Layer.Main, cell]) file.Error(At(level, cell) + "被占多格的棋子盖住了，要写成 .");
             if (random.Count > 0 && level.Spawns.Count == 0) file.Error("棋盘里有 ?，「补充」就不能是空的");
-            foreach (int piece in placements.Where(p => p.Traits.Color == Colors.None).Select(p => p.Piece).Concat(level.Spawns.Select(s => s.Piece)).Distinct())
+            foreach (int piece in placements.Where(p => p.Openings.All(opening => opening.Field.Component.Type != typeof(PieceColor))).Select(p => p.Piece).Concat(level.Spawns.Select(s => s.Piece)).Distinct())
                 if (pieces[piece].Components.TryGet(out PieceColor color) && (color.Options & level.Colors) == 0)
                     file.Error("这一关开放的颜色里，没有一种是" + pieces[piece].Name + "能用的");
             level.Placements = placements;
@@ -55,7 +55,7 @@ namespace Match3.Content
             return level;
         }
 
-        static void Place(Reader file, LevelDef level, Dictionary<char, (int Piece, Traits Traits)> legend, IReadOnlyList<PieceDef> pieces,
+        static void Place(Reader file, LevelDef level, Dictionary<char, Placement> legend, IReadOnlyList<PieceDef> pieces,
             string[] grid, Layer layer, List<Placement> placements, List<int> random, bool[,] taken)
         {
             for (int cell = 0; cell < level.Exists.Length; cell++)
@@ -67,7 +67,7 @@ namespace Match3.Content
                 var piece = pieces[item.Piece];
                 if (piece.Layer != layer) { file.Error(At(level, cell) + "的" + piece.Name + "不在这一层"); continue; }
                 if (!Take(level, piece, cell, taken)) { file.Error(At(level, cell) + "放不下" + piece.Name + "：出了棋盘，或和别的棋子重叠"); continue; }
-                placements.Add(new Placement(item.Piece, cell, item.Traits));
+                placements.Add(new Placement(item.Piece, cell, item.Openings.ToArray()));
             }
         }
 
@@ -107,10 +107,13 @@ namespace Match3.Content
             return spawns;
         }
 
-        /// <summary>图例：<c>"B": "bomb"</c>，或指定颜色 <c>"r": { "棋子": "fruit", "颜色": "红" }</c>，「方向」也这样写。</summary>
-        static Dictionary<char, (int Piece, Traits Traits)> ReadLegend(Reader list, IReadOnlyList<PieceDef> pieces)
+        /// <summary>
+        /// 图例：<c>"B": "bomb"</c>，或者单独设几项 <c>"r": { "棋子": "fruit", "开局颜色": "红" }</c>。
+        /// 能设哪些，看它的组件上标了哪些 <see cref="OpeningAttribute"/>。读出来的还没有放到哪一格。
+        /// </summary>
+        static Dictionary<char, Placement> ReadLegend(Reader list, IReadOnlyList<PieceDef> pieces)
         {
-            var legend = new Dictionary<char, (int, Traits)>();
+            var legend = new Dictionary<char, Placement>();
             if (list == null) return legend;
             foreach (var key in list.Keys)
             {
@@ -120,28 +123,39 @@ namespace Match3.Content
                     list.Error("「" + key + "」要是一个字符，而且不能用 ? . 和空格");
                     continue;
                 }
-                var color = Colors.None;
-                var axis = Axes.None;
+                var openings = new List<Opening>();
                 string id;
                 if (list.Take(key) is JObject)
                 {
                     var entry = list.Child(key);
                     id = entry.Text("棋子");
-                    var tint = entry.Take("颜色", required: false);
-                    var way = entry.Take("方向", required: false);
+                    foreach (var field in GameComponents.All.Types.SelectMany(type => type.Openings))
+                    {
+                        var token = entry.Take(field.Name, required: false);
+                        if (token == null) continue;
+                        if (FieldCodec.TryRead(token, field.Type, out object value, out string problem, min: 1, one: true)) openings.Add(new Opening(field, (int)value));
+                        else entry.Error("「" + field.Name + "」" + problem);
+                    }
                     entry.Done();
-                    if (tint != null && !FieldCodec.TryReadOne(tint, out color, out string problem)) entry.Error("「颜色」" + problem);
-                    if (way != null && !FieldCodec.TryReadOne(way, out axis, out problem)) entry.Error("「方向」" + problem);
                 }
                 else id = list.Text(key);
                 if (id == null) continue;
                 int piece = Find(list, pieces, id);
                 if (piece < 0) continue;
-                if (!new Traits(color).Suits(pieces[piece])) list.Error(pieces[piece].Name + "没有这种颜色");
-                else if (!new Traits(axis: axis).Suits(pieces[piece])) list.Error(pieces[piece].Name + "没有这种方向");
-                else legend[key[0]] = (piece, new Traits(color, axis));
+                foreach (var opening in openings)
+                    if (!pieces[piece].Components.Allows(opening)) list.Error(WhyNot(pieces[piece], opening.Field));
+                legend[key[0]] = new Placement(piece, 0, openings.ToArray());
             }
             return legend;
+        }
+
+        static string WhyNot(PieceDef piece, OpeningField field)
+        {
+            var component = piece.Components.Values.FirstOrDefault(value => value.Type == field.Component);
+            if (component == null) return piece.Name + "没有「" + field.Component.Name + "」，不能写「" + field.Name + "」";
+            int most = field.LimitOf(component.Boxed);
+            return piece.Name + "的「" + field.Name + "」" + (field.Type == typeof(int) ? "要在 1 到 " + most + " 之间"
+                : "能选的有：" + string.Join("、", Labels.Of(field.Type).Where(label => (label.Value & most) != 0).Select(label => label.Name)));
         }
 
         static int Find(Reader where, IReadOnlyList<PieceDef> pieces, string id)

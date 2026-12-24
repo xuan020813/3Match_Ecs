@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Match3.Client
 {
     /// <summary>
-    /// 玩一局：开局、收集操作、交给核心算、让画面播放，同时记下录像。拖动或先后点两格是交换，点一下能触发的棋子是触发。
+    /// 游戏场景：载入一关，开局，把鼠标的动作交给 <see cref="PlaySession"/>。
     /// </summary>
     public sealed class PlayController : MonoBehaviour
     {
@@ -23,19 +23,16 @@ namespace Match3.Client
         [Tooltip("开局带着哪些 key，棋盘规则的「替换」照它换棋子，例如 super_ball。要在关卡外面判断好再给，现在先手动填")]
         [SerializeField] string[] keys = new string[0];
 
-        readonly BoardRunner runner = new BoardRunner();
         GameAssets assets;
         LevelAssets loaded;
-        GameState state;
-        Replay replay;
+        PlaySession session;
         bool saved;
-        int pressed = -1, selected = -1;
         string status = "", message = "";
         GUIStyle label, button;
 
         /// <summary>资源载入完、开局以后才有。</summary>
-        public GameState State => state;
-        public Replay Replay => replay;
+        public GameState State => session?.State;
+        public Replay Replay => session.Replay;
         public bool Busy => board.Busy;
 
         void Awake()
@@ -55,6 +52,7 @@ namespace Match3.Client
             }
             catch (Exception e)
             {
+                if (this == null) return;   // 场景关了，资源跟着收走，没读完的自然读不到
                 status = "载入失败";
                 message = e.Message;
                 Debug.LogException(e);
@@ -69,12 +67,9 @@ namespace Match3.Client
             var config = loaded.Config;
             foreach (var key in keys)
                 if (!config.Rules.Uses(key)) Debug.LogWarning("棋盘规则的「替换」里没有用到「" + key + "」这个 key，带上它不会有变化，看看是不是写错了。", this);
-            state = runner.NewGame(config, seed, keys);
-            replay = Replay.Start(config, seed, keys);
+            session = new PlaySession(config, seed, keys, board, loaded.Views);
             saved = false;
-            pressed = selected = -1;
             message = "";
-            board.Show(state, loaded.Views);
             FitCamera();
             UpdateStatus();
         }
@@ -82,27 +77,21 @@ namespace Match3.Client
         /// <summary>走一步。画面还在播时不接受。</summary>
         public StepResult Submit(PlayerInput input)
         {
-            if (board.Busy) throw new InvalidOperationException("上一步还没有播完。");
-            var result = runner.Step(state, input);
-            if (result.Legal)
-            {
-                replay.Add(input, result.Checksum);
-                board.Play(result.Events);
-                UpdateStatus();
-                if (result.Outcome != Outcome.Playing) SaveReplay();
-            }
-            else if (result.Reject == Reject.NoEffect) board.PlaySwapBack(input.From, input.To);
-            else if (result.Reject == Reject.NotSwappable) board.PlayBlocked(input.From, input.To);
+            var result = session.Submit(input);
+            if (result.Legal) AfterStep();
             return result;
+        }
+
+        void AfterStep()
+        {
+            UpdateStatus();
+            if (session.Over) SaveReplay();
         }
 
         /// <summary>把这一局存成录像，返回文件位置。</summary>
         public string SaveReplay()
         {
-            string folder = Application.isEditor ? Path.Combine(Path.GetDirectoryName(Application.dataPath), "Replays") : Path.Combine(Application.persistentDataPath, "Replays");
-            Directory.CreateDirectory(folder);
-            string path = Path.Combine(folder, replay.Level + "-" + replay.Seed + ".json");
-            File.WriteAllText(path, replay.ToJson());
+            string path = session.SaveReplay();
             saved = true;
             message = "录像已保存：" + Path.GetFileName(path);
             return path;
@@ -110,27 +99,12 @@ namespace Match3.Client
 
         void Update()
         {
-            if (state == null || board.Busy || state.Outcome != Outcome.Playing) return;
-            if (Input.GetMouseButtonDown(0)) pressed = CellUnderPointer();
-            if (pressed < 0) return;
-            int under = CellUnderPointer();
-            if (Input.GetMouseButton(0))
-            {
-                if (under < 0 || !state.Board.Adjacent(pressed, under)) return;
-                Submit(PlayerInput.Swap(pressed, under));   // 拖到了相邻的格子
-                pressed = selected = -1;
-            }
-            else
-            {
-                if (under == pressed) Tap(pressed);
-                pressed = -1;
-            }
-        }
-
-        void Tap(int cell)
-        {
-            if (selected >= 0 && state.Board.Adjacent(selected, cell)) { Submit(PlayerInput.Swap(selected, cell)); selected = -1; }
-            else selected = Submit(PlayerInput.Click(cell)).Legal ? -1 : cell;
+            if (session == null || board.Busy || session.Over) return;
+            int steps = Replay.Steps.Count;
+            if (Input.GetMouseButtonDown(0)) session.Press(CellUnderPointer());
+            else if (Input.GetMouseButton(0)) session.Drag(CellUnderPointer());
+            else if (Input.GetMouseButtonUp(0)) session.Release(CellUnderPointer());
+            if (Replay.Steps.Count > steps) AfterStep();
         }
 
         int CellUnderPointer() => board.CellAt(camera.ScreenToWorldPoint(Input.mousePosition));
@@ -138,12 +112,12 @@ namespace Match3.Client
         /// <summary>整个棋盘都在画面里，四周留一点边，上面留出放文字的地方。</summary>
         void FitCamera()
         {
-            float height = state.Board.Height + 2.5f, width = state.Board.Width + 1f;
+            float height = State.Board.Height + 2.5f, width = State.Board.Width + 1f;
             camera.orthographicSize = Mathf.Max(height, width / camera.aspect) / 2f;
             camera.transform.position = new Vector3(0f, 0.5f, -10f);
         }
 
-        void UpdateStatus() => status = state.Outcome == Outcome.Playing ? "剩余步数 " + state.MovesLeft : "步数用完了";
+        void UpdateStatus() => status = session.Over ? "步数用完了" : "剩余步数 " + State.MovesLeft;
 
         void OnGUI()
         {
@@ -156,7 +130,7 @@ namespace Match3.Client
             }
             GUI.Label(new Rect(30, 20, 600, 60), status, label);
             GUI.Label(new Rect(30, 230, 900, 60), message, label);
-            if (state == null) return;
+            if (session == null) return;
             if (GUI.Button(new Rect(30, 90, 200, 56), "重新开始", button) && !board.Busy) NewGame();
             if (GUI.Button(new Rect(30, 160, 200, 56), saved ? "再存一次" : "保存录像", button)) SaveReplay();
         }

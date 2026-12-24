@@ -6,6 +6,7 @@ using Match3.Game;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace Match3.Tests.EditMode
@@ -135,6 +136,30 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual("上场", made.Name);
             Assert.AreEqual(timeline.Own[0].Spans[0].End, made.Start, Frame);
             Assert.IsFalse(stage.FocusAlive);
+        }
+
+        /// <summary>两个炸弹组合：拖的那个移过去，盖在对方上面；对方一直不动。到位以后两个一起不见，新的马上出现。</summary>
+        [Test]
+        public void Combining_moves_only_the_dragged_piece()
+        {
+            stage.Dispose();
+            var bomb = AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("bomb"));
+            var earlier = Resources.FindObjectsOfTypeAll<PieceView>();
+            stage = new PreviewStage(bomb, 5, 4, new BoardTiming());
+            var timeline = Show(PreviewMove.Swap(Focus, Right), PreviewMove.Place(bomb, Right, default));
+            CollectionAssert.AreEqual(new[] { "移动", "交换动画" }, Names(timeline.Own));
+            float arrival = timeline.Own[0].Spans.Single().End;
+            Assert.AreEqual(arrival, timeline.Others.Single(row => row.Name == "新放的棋子").Spans[0].Start, Frame);
+
+            foreach (float part in new[] { 0.3f, 0.7f })
+            {
+                stage.Seek(arrival * part);
+                var both = Resources.FindObjectsOfTypeAll<PieceView>().Except(earlier).Where(piece => piece.gameObject.activeInHierarchy).OrderBy(piece => piece.transform.localPosition.x).ToArray();
+                Assert.AreEqual(2, both.Length);
+                Assert.That(both[0].transform.localPosition.x, Is.GreaterThan(2f).And.LessThan(3f));
+                Assert.AreEqual(new Vector3(3f, -3f, 0f), both[1].transform.localPosition);
+                CollectionAssert.AreEqual(new[] { true, false }, both.Select(piece => piece.TryGetComponent(out SortingGroup raised) && raised.enabled));
+            }
         }
 
         /// <summary>点无人机：先炸十字，再飞出去，落地才打到最远的那一个。</summary>

@@ -1,0 +1,158 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Match3.Client;
+using Match3.Ecs;
+using Match3.Game;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace Match3.LevelEditor
+{
+    /// <summary>
+    /// 编辑时的棋盘画面：照草稿把真的棋子摆出来，用的是游戏里那一个 <see cref="BoardView"/>。
+    /// 再按层栏的状态改样子：藏着的不画，有置顶的层时，别的都在一层灰纱下面。
+    /// </summary>
+    sealed class BoardStage
+    {
+        readonly LevelFiles files;
+        readonly BoardView board;
+        readonly IReadOnlyList<PieceView> views;
+        readonly SpriteRenderer veil;
+        readonly int topLayer = SortingLayer.layers[SortingLayer.layers.Length - 1].id;
+        readonly List<SortingGroup> raised = new List<SortingGroup>();
+        readonly List<GameObject> hidden = new List<GameObject>();
+
+        public BoardStage(LevelFiles files, BoardView board, IReadOnlyList<PieceView> views)
+        {
+            this.files = files;
+            this.board = board;
+            this.views = views;
+            veil = new GameObject("Veil").AddComponent<SpriteRenderer>();
+            veil.transform.SetParent(board.transform.parent, false);
+            var white = Texture2D.whiteTexture;
+            veil.sprite = Sprite.Create(white, new Rect(0f, 0f, white.width, white.height), new Vector2(0.5f, 0.5f), white.width);
+            veil.color = new Color(0.11f, 0.12f, 0.15f, 0.72f);
+            veil.sortingLayerID = topLayer;
+            veil.gameObject.SetActive(false);
+        }
+
+        public void Show(LevelDraft draft, EditorLayers layers)
+        {
+            Restore();
+            var level = draft.ToDef();
+            var anyColor = new HashSet<(int, int)>(level.Placements.Where(one => IsRandom(files.Pieces[one.Piece], typeof(Colors), one.Openings)).Select(one => (one.Piece, one.Cell)));
+            level.Placements = level.Placements.Select(one => Settled(files, one)).ToArray();
+            var state = Sandbox.Lay(new GameConfig(files.Pieces, files.Rules, level));
+            board.Show(state, views);
+
+            var cells = board.transform.Find("Cells").gameObject;
+            if (layers.Cells.Hidden) Hide(cells);
+            else if (layers.Focus == layers.Cells) Raise(cells);
+            for (int i = 0; i < state.World.Count; i++)
+            {
+                var entity = state.World.At(i);
+                var unit = state.World.Get<Unit>(entity);
+                var piece = files.Pieces[unit.Piece];
+                if (!board.TryGetView(entity, out var view)) continue;
+                if (anyColor.Contains((unit.Piece, unit.Cell))) ShowRandomColor(view);
+                if (!layers.Visible(piece)) { Hide(view.gameObject); continue; }
+                if (layers.Focus != null && layers.InFocus(piece)) Raise(view.gameObject);
+            }
+            veil.gameObject.SetActive(layers.Focus != null);
+            veil.transform.localScale = new Vector3(draft.Width, draft.Height, 1f);
+        }
+
+        /// <summary>改过的样子都还原。同一批棋子接着要拿去试玩，或者重新摆。</summary>
+        public void Restore()
+        {
+            foreach (var group in raised) group.enabled = false;
+            foreach (var one in hidden) one.SetActive(true);
+            raised.Clear();
+            hidden.Clear();
+            veil.gameObject.SetActive(false);
+        }
+
+        void Hide(GameObject one)
+        {
+            one.SetActive(false);
+            hidden.Add(one);
+        }
+
+        void Raise(GameObject one)
+        {
+            if (!one.TryGetComponent(out SortingGroup group)) group = one.AddComponent<SortingGroup>();
+            group.sortingLayerID = topLayer;
+            group.sortingOrder = 1;
+            group.enabled = true;
+            raised.Add(group);
+        }
+
+        // ---- 开局才随机的 ----
+
+        /// <summary>血量最多 1、只有一种颜色的，没有什么可选。</summary>
+        public static bool HasChoice(ComponentValue component, OpeningField field)
+        {
+            int most = field.LimitOf(component.Boxed);
+            return field.Type == typeof(int) ? most > 1 : (most & (most - 1)) != 0;
+        }
+
+        /// <summary>这种棋子有好几种颜色（或者方向）可选，又没有单独设，要到开局才定。</summary>
+        static bool IsRandom(PieceDef piece, Type type, IEnumerable<Opening> settings)
+            => piece.Components.Values.Any(component => component.Type.Openings.Any(field => field.Type == type && IsRandom(component, field, settings)));
+
+        static bool IsRandom(ComponentValue component, OpeningField field, IEnumerable<Opening> settings)
+            => field.Type != typeof(int) && HasChoice(component, field) && settings.All(setting => setting.Field != field);
+
+        /// <summary>配了「随机颜色」的图就换上，没配的还是挑好的那种颜色。</summary>
+        static void ShowRandomColor(PieceView view) { if (view.TryGetComponent(out ColorView look)) look.ShowRandom(); }
+
+        /// <summary>没有图可以表示随机的，画面上总得选一种来画。按格子来选，这样改别处时它不会跟着变。</summary>
+        static Placement Settled(LevelFiles files, Placement placement)
+        {
+            var openings = placement.Openings.ToList();
+            foreach (var component in files.Pieces[placement.Piece].Components.Values)
+                foreach (var field in component.Type.Openings)
+                {
+                    if (field.Type == typeof(int) || openings.Any(opening => opening.Field == field)) continue;
+                    var options = Labels.Of(field.Type).Where(label => field.Allows(component.Boxed, label.Value)).ToList();
+                    if (options.Count > 0) openings.Add(new Opening(field, options[(placement.Cell * 7 + placement.Cell / LevelDraft.MostWidth) % options.Count].Value));
+                }
+            return new Placement(placement.Piece, placement.Cell, openings.ToArray());
+        }
+
+        /// <summary>单独一个，照它单独设过的几项来画。</summary>
+        public static void Dress(PieceView view, LevelFiles files, PieceDef piece, IReadOnlyList<Opening> settings)
+        {
+            view.Show(piece, TraitsOf(files, piece, settings));
+            if (IsRandom(piece, typeof(Colors), settings)) ShowRandomColor(view);
+        }
+
+        static Traits TraitsOf(LevelFiles files, PieceDef piece, IReadOnlyList<Opening> settings)
+        {
+            int index = files.IndexOf(piece);
+            var level = new LevelDef { Width = piece.Width, Height = piece.Height, Moves = 1, Colors = Colors.None, Exists = Enumerable.Repeat(true, piece.Width * piece.Height).ToArray() };
+            level.Placements = new[] { Settled(files, new Placement(index, 0, settings.ToArray())) };
+            var state = Sandbox.Lay(new GameConfig(files.Pieces, files.Rules, level));
+            return Traits.Of(state.World, state.World.At(0));
+        }
+
+        /// <summary>棋子右下角写什么：设过的写设成了什么；开局才随机，图上又看不出来的，写问号。</summary>
+        public string BadgeOf(Placed one)
+        {
+            string text = "";
+            foreach (var component in one.Piece.Components.Values)
+                foreach (var field in component.Type.Openings)
+                {
+                    int at = one.Settings.FindIndex(setting => setting.Field == field);
+                    if (at >= 0) text += NameOf(field, one.Settings[at].Value);
+                    else if (IsRandom(component, field, one.Settings) && !(field.Type == typeof(Colors) && HasRandomColor(one.Piece))) text += "?";
+                }
+            return text;
+        }
+
+        bool HasRandomColor(PieceDef piece) => views[files.IndexOf(piece)].TryGetComponent(out ColorView look) && look.Random != null;
+
+        public static string NameOf(OpeningField field, int value) => field.Type == typeof(int) ? value.ToString() : Labels.Of(field.Type).Find(label => label.Value == value).Name;
+    }
+}
