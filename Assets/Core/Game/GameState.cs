@@ -17,6 +17,7 @@ namespace Match3.Game
         }
 
         public GameConfig Config { get; }
+        /// <summary>全部棋子，也有不在棋盘上的，见 <see cref="Unit.OnBoard"/>。</summary>
         public World World { get; }
         public Board Board { get; }
         /// <summary>这一局用哪些反应系统。开局以后不变，不算局面。</summary>

@@ -26,7 +26,7 @@ namespace Match3.Game
             plans.Add(new Plan { Rule = rule, Landing = landing, Other = other, End = members.Count });
         }
 
-        /// <summary>把记下的都放出来。一组里的棋子都没有消掉（全被盖着），这一组就不生成。</summary>
+        /// <summary>把记下的都放出来。一组里没有一格空出来（都被盖着，或者又被壳里露出来的占了），这一组就不生成。</summary>
         public void Run(GameState state)
         {
             int start = 0;
@@ -36,7 +36,7 @@ namespace Match3.Game
                 if (cell >= 0)
                 {
                     for (int i = start; i < plan.End; i++)
-                        if (!state.World.IsAlive(members[i].Entity)) state.Events.Add(GameEvent.Merged(members[i].Entity, members[i].Cell, cell));
+                        if (IsGone(state, i)) state.Events.Add(GameEvent.Merged(members[i].Entity, members[i].Cell, cell));
                     var made = Lifecycle.Spawn(state, plan.Rule.Product, cell, plan.Rule.Axis);
                     state.JustMade.Add(made);
                     if (plan.Rule.Trigger) TriggerSystem.SetOff(state, made);
@@ -54,7 +54,7 @@ namespace Match3.Game
             bool landing = false, other = false;
             for (int i = start; i < plan.End; i++)
             {
-                if (state.World.IsAlive(members[i].Entity)) continue;
+                if (!IsGone(state, i)) continue;
                 count++;
                 landing |= members[i].Cell == plan.Landing;
                 other |= members[i].Cell == plan.Other;
@@ -64,8 +64,11 @@ namespace Match3.Game
             if (other) return plan.Other;
             int skip = state.Rng.Range(count);
             for (int i = start; ; i++)
-                if (!state.World.IsAlive(members[i].Entity) && skip-- == 0) return members[i].Cell;
+                if (IsGone(state, i) && skip-- == 0) return members[i].Cell;
         }
+
+        /// <summary>消掉了，而且那一格空着。壳消掉以后会露出里面的，那里就放不下新的。</summary>
+        bool IsGone(GameState state, int i) => !state.World.IsAlive(members[i].Entity) && state.Board.At(Layer.Main, members[i].Cell).IsNone;
 
         /// <summary>
         /// 玩家把 <paramref name="a"/> 拖向 <paramref name="b"/>，有没有组合。有的话 a 过去和 b 合在一起，两个都离场，在 <paramref name="to"/> 生成新的并立刻触发。

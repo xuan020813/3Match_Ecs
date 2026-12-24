@@ -17,6 +17,7 @@ namespace Match3.Game
         }
 
         /// <summary>摆上棋盘，还没有记事件：怎么来的由调用的人记。</summary>
+        /// <param name="cell">给 <see cref="Unit.Nowhere"/> 就先不上棋盘。</param>
         public static Entity Create(GameState state, int piece, int cell, Traits traits, Blueprint components = null)
         {
             var def = state.Config.Pieces[piece];
@@ -24,7 +25,7 @@ namespace Match3.Game
             var unit = new Unit { Piece = piece, Cell = cell, Layer = def.Layer, Width = def.Width, Height = def.Height };
             state.World.Set(entity, unit);
             traits.Write(state.World, entity);
-            Put(state, entity, unit);
+            if (unit.OnBoard) Put(state, entity, unit);
             state.Reactions.Spawned(state, entity);
             return entity;
         }
@@ -36,12 +37,12 @@ namespace Match3.Game
             state.Board.Put(entity, unit);
         }
 
-        /// <summary>一颗只会死一次：正在通知死亡的，再叫它死也没有反应。</summary>
+        /// <summary>一颗只会死一次：正在通知死亡的，再叫它死也没有反应。不在棋盘上的也死不了。</summary>
         /// <param name="batch">被哪一批放出来的顶替，见 <see cref="BoardActions.Release"/>；不是被顶替的就是 0。</param>
         public static void Die(GameState state, Entity entity, int batch = 0)
         {
             var unit = state.World.Get<Unit>(entity);
-            if (state.Board.At(unit.Layer, unit.Cell) != entity) return;
+            if (!unit.OnBoard || state.Board.At(unit.Layer, unit.Cell) != entity) return;
             state.Events.Add(GameEvent.Died(entity, unit.Cell, batch));
             state.Board.Take(unit);   // 先拿走再通知，这时就能在原地放出别的
             Counts.Report(state, CountKind.Cleared, entity, replaced: batch != 0);
@@ -54,6 +55,7 @@ namespace Match3.Game
             var unit = state.World.Get<Unit>(entity);
             state.Events.Add(GameEvent.Left(entity, unit.Cell));
             state.Board.Take(unit);
+            ContainerSystem.Discard(state, entity);
             state.World.Destroy(entity);
         }
     }

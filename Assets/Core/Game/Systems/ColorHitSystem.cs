@@ -44,13 +44,13 @@ namespace Match3.Game
             if (attack.Color != Colors.None && Usable(state.World, entity, attack.Color) == Colors.None) state.HitEnough.Add(entity);
         }
 
-        /// <summary>打空了还留着的不再变。</summary>
+        /// <summary>打空了还留着的不再变，还没有露出来的也不变。</summary>
         public void OnTurnEnd(GameState state)
         {
             for (int i = 0; i < state.World.Count; i++)
             {
                 var entity = state.World.At(i);
-                if (!state.World.TryGet(entity, out ColorHit hit) || hit.Kind != ColorHitKind.Changing || state.World.Get<Health>(entity).Current == 0) continue;
+                if (!state.World.Get<Unit>(entity).OnBoard || !state.World.TryGet(entity, out ColorHit hit) || hit.Kind != ColorHitKind.Changing || state.World.Get<Health>(entity).Current == 0) continue;
                 BoardActions.Recolor(state, entity, Next(state, entity));
             }
         }

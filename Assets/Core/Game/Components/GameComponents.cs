@@ -21,6 +21,7 @@ namespace Match3.Game
             .Add<PieceDirection>()
             .Add<Shield>()
             .Add<Regen>()
-            .Add<ColorHit>();
+            .Add<ColorHit>()
+            .Add<Container>();
     }
 }

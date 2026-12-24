@@ -26,6 +26,11 @@ namespace Match3.Game
         public int Width;
         public int Height;
 
+        /// <summary>不在棋盘上时，<see cref="Cell"/> 写的是这个。</summary>
+        public const int Nowhere = -1;
+
+        /// <summary>在不在棋盘上。装在别的棋子里还没有露出来的不在；遍历全部棋子时要先问这一句。</summary>
+        public bool OnBoard => Cell != Nowhere;
         public bool IsSingleCell => Width == 1 && Height == 1;
     }
 }

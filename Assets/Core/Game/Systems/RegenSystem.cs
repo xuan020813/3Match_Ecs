@@ -20,7 +20,7 @@ namespace Match3.Game
             for (int i = 0; i < state.World.Count; i++)
             {
                 var entity = state.World.At(i);
-                if (state.World.TryGet(entity, out Regen regen) && regen.HitAt != Now(state)) BoardActions.Heal(state, entity, 1);
+                if (state.World.Get<Unit>(entity).OnBoard && state.World.TryGet(entity, out Regen regen) && regen.HitAt != Now(state)) BoardActions.Heal(state, entity, 1);
             }
         }
     }

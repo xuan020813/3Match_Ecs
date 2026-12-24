@@ -24,7 +24,7 @@ namespace Match3.Game
                 {
                     if (!state.World.IsAlive(entity)) continue;
                     // 颜色和方向不沿用，每一颗都重新随机。
-                    if (!attack.Into.IsNone && kind == attack.Kind && BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece])) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
+                    if (!attack.Into.IsNone && kind == attack.Kind && CanTurn(state, entity)) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
                     else Hit(state, attack, entity, cell, kind);
                 }
                 state.HitEnough.Clear();
@@ -52,6 +52,10 @@ namespace Match3.Game
             var top = state.Board.Top(cell);
             return top.IsNone || state.World.Has<Trigger>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes);
         }
+
+        /// <summary>能不能被转换：要是棋子层上占一格的。装着东西的不行，照平常挨打。</summary>
+        static bool CanTurn(GameState state, Entity entity)
+            => BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece]) && !state.World.Has<Container>(entity);
 
         void FindTargets(GameState state, in Attack attack, ReadOnlySpan<int> cells)
         {

@@ -7,7 +7,7 @@ namespace Match3.Game
     /// <summary>在某些时刻作出反应的系统。关心哪个时刻，就实现下面哪个接口，再登记到 <see cref="GameSystems"/>。</summary>
     public interface IReaction { }
 
-    /// <summary>棋子刚上场，组件都已就位。</summary>
+    /// <summary>棋子刚上场，组件都已就位。装在别的棋子里的，造好时就通知，这时还不在棋盘上；露出来时不再通知。</summary>
     public interface IOnSpawned : IReaction { void OnSpawned(GameState state, Entity entity); }
 
     /// <summary>玩家点了这个棋子。只能发起攻击，不能直接改局面：没有任何攻击就算点了没反应。</summary>

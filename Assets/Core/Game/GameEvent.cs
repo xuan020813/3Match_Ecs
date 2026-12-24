@@ -30,6 +30,7 @@ namespace Match3.Game
         Spawned,
         /// <summary>
         /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了。
+        /// 装在壳里的露出来也是这一条，Other 是刚死亡的壳。
         /// Piece 是它的种类，Traits 是它的颜色和方向，Value 是批号：批号相同的同时放出。
         /// </summary>
         Released,

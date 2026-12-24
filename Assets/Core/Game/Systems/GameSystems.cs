@@ -21,6 +21,7 @@ namespace Match3.Game
             new ShieldSystem(),
             new RegenSystem(),
             new ColorHitSystem(),
+            new ContainerSystem(),
         };
     }
 }

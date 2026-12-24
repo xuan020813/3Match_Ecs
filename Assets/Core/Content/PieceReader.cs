@@ -53,7 +53,7 @@ namespace Match3.Content
         }
 
         /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
-        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall };
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckContainer };
 
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
@@ -69,6 +69,13 @@ namespace Match3.Content
             if (!BoardRules.CanMake(piece)) error("「彩球」选了「转换为」，自己就要在棋子层上占 1x1，因为它那一格也会变出一个");
             if (!BoardRules.CanMake(into)) error("「彩球」的「转换为」只能选棋子层上占 1x1 的棋子，" + into.Name + "不行");
             if (!into.Components.Has(GameComponents.All.Get<Health>())) error("「彩球」的「转换为」选了" + into.Name + "，它没有「血量」，转换以后触发不了");
+        }
+
+        static void CheckContainer(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            if (!piece.Components.TryGet(out Container container)) return;
+            foreach (int inside in container.Allowed.ToList())
+                if (!BoardRules.CanMake(pieces[inside])) error("「内含物」的「能装哪几种」只能选棋子层上占 1x1 的棋子，" + pieces[inside].Name + "不行，它没法在原地出现");
         }
 
         static void Check(Reader file, PieceDef piece)
@@ -99,6 +106,17 @@ namespace Match3.Content
                 if (hit.Kind == ColorHitKind.Fixed && colored) file.Error("「颜色受击」选了「固定颜色」，就不要再加「颜色」：它的颜色在关卡里每颗单独写");
                 if (hit.Kind == ColorHitKind.Changing && !colored) file.Error("「颜色受击」选了「回合结束时变换」，就需要「颜色」，现在是哪一种存在那里");
                 if ((health.Takes & (DamageKinds.Match | DamageKinds.Splash)) == 0) file.Error("「颜色受击」只管匹配和溅射，「血量」的「吃哪类伤害」至少要选其中一个");
+            }
+
+            if (piece.Components.TryGet(out Container container))
+            {
+                if (!simple) file.Error("「内含物」现在只支持棋子层上占 1x1 的棋子，里面的要在它那一格出现");
+                if (container.Matches == YesNo.Yes)
+                {
+                    if (color.Matchable == YesNo.Yes) file.Error("「内含物」勾了「里面的参与匹配」，自己的「颜色」就不能勾「可匹配」，不然分不清是谁在匹配");
+                    if (piece.Components.TryGet(out health) && health.KeepsHealth == YesNo.Yes && (health.Takes & DamageKinds.Match) != 0)
+                        file.Error("「内含物」勾了「里面的参与匹配」，「血量」勾了「不扣血」就不能再吃「匹配」，不然会一直匹配下去");
+                }
             }
 
             if (piece.Layer == Layer.Ground)
