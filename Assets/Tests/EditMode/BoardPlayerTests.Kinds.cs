@@ -24,7 +24,7 @@ namespace Match3.Tests.EditMode
             var made = new List<PieceDef>();
             ComponentValue Health(int most, DamageKinds takes = Struck, bool keeps = false) => set.Value(new Health { Max = most, Takes = takes, KeepsHealth = keeps ? YesNo.Yes : YesNo.No });
             ComponentValue Group() => set.Value(new PieceGroup());
-            PieceRef Ref(string id) => PieceRef.To(before.Concat(made).ToList().FindIndex(piece => piece.Id == id));
+            PieceRef Ref(string id) => PieceRef.To(before.Concat(made).ToList().FindLastIndex(piece => piece.Id == id));
             PieceSet Refs(params string[] ids) => PieceSet.Of(ids.Select(Ref));
             void Add(string id, Layer layer, params ComponentValue[] components) => made.Add(new PieceDef(id, id, new Blueprint(components), layer));
 
@@ -38,7 +38,35 @@ namespace Match3.Tests.EditMode
             Add("frog", Layer.Main, set.Value(new Swappable()), set.Value(new Fallable()), set.Value(new Climb()), set.Value(new ExitCollect()));
             Add("belt", Layer.Ground, set.Value(new PieceDirection()), set.Value(new Belt()));
             Add("bamboo", Layer.Main, Health(1), set.Value(new Spread()));
+            // 开着和关着，每回合互相变。
+            Add("shut", Layer.Main, Health(1), set.Value(new Becomes { EachTurn = Fate.Turns(PieceRef.To(before.Count + made.Count + 1)) }));
+            Add("open", Layer.Main, Health(1), set.Value(new Becomes { EachTurn = Fate.Turns(Ref("shut")) }));
+            Add("guest", Layer.Main, Health(1), set.Value(new Becomes { EachTurn = Fate.Leaves }));
+            Add("hive", Layer.Main, Health(1, keeps: true), set.Value(new Hides { When = FindWhen.Struck, Next = HideNext.Again }));
+            Add("shrub", Layer.Main, Health(3), set.Value(new Hides { When = FindWhen.Cleared, Next = HideNext.Runs }));
             Add("target", Layer.Main, Health(2), Group(), set.Value(new ClearTogether { When = ClearWhen.AllEmptied }));
+            Add("acorn", Layer.Main, Health(1), set.Value(new Swappable()), set.Value(new Fallable()), set.Value(new BlastStop { Shapes = BlastShapes.Line | BlastShapes.LineCross }));
+            Add("anchor-launcher", Layer.Main, Health(1), set.Value(new Trigger { OnClick = YesNo.Yes }), set.Value(new PieceDirection()), set.Value(new Explosion { Area = new Area(AreaShape.Ahead), Damage = 1, Count = 1, UntilEmpty = YesNo.Yes }));
+            Add("roller-blind", Layer.Cover, Health(1, keeps: true), Group(), set.Value(new RollUp()));
+            Add("magic-chain", Layer.Cover);
+            Add("magic-key", Layer.Main, Health(1), set.Value(new Trigger { OnClick = YesNo.Yes }), set.Value(new Seek { Count = 1, Kind = DamageKinds.Explosion, Area = new Area(AreaShape.Cell), Damage = 1, Pieces = Refs("magic-chain"), Destroys = YesNo.Yes }));
+            // 下面这些只在什么都有的那一局里用。
+            var near = new Area(AreaShape.Square, 3);
+            Add("book", Layer.Main, Health(1, keeps: true), Group(), set.Value(new Chain { Kind = ChainKind.BothEnds }));
+            Add("cutter", Layer.Main, Health(1, keeps: true), Group(), set.Value(new PieceDirection()), set.Value(new Chain { Kind = ChainKind.TailRetracts }));
+            Add("rack", Layer.Main, Group(), set.Value(new ClearTogether { When = ClearWhen.KindGone, Kind = Ref("target") }));
+            Add("curtain", Layer.Cover, Health(1), Group(), set.Value(new ClearTogether { When = ClearWhen.OneGone }));
+            Add("off", Layer.Main, Health(1));
+            Add("machine", Layer.Main, Health(2), set.Value(new Producer { When = ProduceWhen.Emptied, Pieces = Refs("bomb", "shut"), Count = 1, Where = ProduceWhere.Anywhere }), set.Value(new Becomes { Spent = Fate.Turns(Ref("off")) }));
+            Add("flowerbed", Layer.Main, Health(2), set.Value(new Producer { When = ProduceWhen.Cleared, Waters = YesNo.Yes, Where = ProduceWhere.Around, Area = near }));
+            Add("den", Layer.Main, Health(1), set.Value(new Producer { When = ProduceWhen.Cleared, Pieces = Refs("turtle", "cart"), Count = 2, Where = ProduceWhere.FromTop }));
+            Add("painter", Layer.Main, Health(3), set.Value(new Producer { When = ProduceWhen.Struck, Pieces = Refs("snow", "ice"), Count = 2, Where = ProduceWhere.Around, Area = near }));
+            Add("bird", Layer.Main, set.Value(new Swappable()), set.Value(new Passage()), set.Value(new Climb { When = ClimbTime.EachCleared, Cleared = Ref("fruit") }), set.Value(new ExitCollect { Refills = YesNo.Yes }));
+            Add("frost-belt", Layer.Ground, set.Value(new PieceDirection()), set.Value(new Belt { Only = Ref("frost") }));
+            Add("armor", Layer.Main, Health(3), set.Value(new Shield { Count = 1, Takes = DamageKinds.Explosion }), set.Value(new Regen()));
+            Add("palette", Layer.Main, Health(4), set.Value(new ColorHit { Kind = ColorHitKind.Fixed }));
+            Add("chameleon", Layer.Main, Health(3), set.Value(new PieceColor { Options = Colors.Red | Colors.Green | Colors.Blue }), set.Value(new ColorHit { Kind = ColorHitKind.Changing }));
+            Add("collector", Layer.Main, Group(), set.Value(new PieceGoal { Allowed = Refs("fruit") }));
             return made;
         }
 
@@ -92,6 +120,31 @@ namespace Match3.Tests.EditMode
 
             public PieceView View => view;
             public int Shown => looks.IndexOf(view.Look.Shown);
+        }
+
+        /// <summary>朝哪边、里面有没有东西，各能选一个样子。上场时没有说的，里面就是空的。</summary>
+        [Test]
+        public void Facing_and_being_filled_can_have_looks_of_their_own()
+        {
+            var book = new LookBook(this, ("direction", (int)Directions.Left), ("filled", (int)Filled.Full), ("direction", (int)Directions.Down));
+            var shrub = pieces[KindOf("shrub")];
+            void Show(Directions facing) => book.View.Show(shrub, facing, 3);
+            Show(Directions.Up);
+            Assert.AreEqual(0, book.Shown);
+            Show(Directions.Left);
+            Assert.AreEqual(1, book.Shown);
+            Show(Directions.Down);
+            Assert.AreEqual(3, book.Shown);
+            Show(Directions.Up);
+            book.View.PlayFilled(true);
+            Assert.AreEqual(2, book.Shown);
+            book.View.PlayHurt(1);
+            Assert.AreEqual(2, book.Shown, "挨打不影响");
+            book.View.PlayFilled(false);
+            Assert.AreEqual(0, book.Shown);
+            book.View.PlayFilled(true);
+            Show(Directions.Up);
+            Assert.AreEqual(0, book.Shown, "上一颗留下的不算");
         }
 
         /// <summary>剩 0 点的单独选；没有配就还用剩得最少的那一行。没有血量的，不算剩 0 点。</summary>
@@ -381,6 +434,66 @@ namespace Match3.Tests.EditMode
             var path = frames.Where(frame => frame.At.ContainsKey(grown)).Select(frame => frame.At[grown]).ToList();
             Assert.IsTrue(path.All(at => at.x == 0f && at.y >= 0f && at.y <= 1f), "没有离开这两格");
             Assert.AreEqual(new Vector2(0f, 1f), path.First());
+        }
+
+        // ---- 变成、藏着东西 ----
+
+        /// <summary>变成别的，原地换掉，不缩小；自己离场的缩小消失，上面的等它没了才掉。</summary>
+        [Test]
+        public void Turning_into_another_happens_on_the_spot()
+        {
+            Say('s', "shut");
+            Say('g', "guest");
+            var sandbox = Set(Laid(new[] { "R..", "g.s", "x##" }));
+            Entity shut = Main(falling, 5), red = Main(falling, 0);
+            PieceView old = ViewOf(shut), guest = ViewOf(Main(falling, 3));
+            Step(sandbox, 6);
+            var made = ViewOf(Main(falling, 5));
+            Assert.AreEqual(KindOf("open"), falling.World.Get<Unit>(Main(falling, 5)).Piece);
+            CollectionAssert.IsEmpty(ActsOf(old, PieceAct.Leave));
+            float turned = ActsOf(made, PieceAct.Appear).Single().Time;
+            Assert.IsTrue(frames.All(frame => frame.At.ContainsKey(shut) == frame.Time < turned - Frame / 2f && frame.At.ContainsKey(Main(falling, 5)) != frame.At.ContainsKey(shut)));
+
+            var leave = ActsOf(guest, PieceAct.Leave).Single();
+            Assert.AreEqual(new BoardTiming().Shrink, leave.Seconds);
+            Assert.GreaterOrEqual(DropsOf(red).Last().Start, leave.Time + leave.Seconds - Frame);
+        }
+
+        /// <summary>挨打拿出来，和挨打同时；回合结束时重新藏，一起变。</summary>
+        [Test]
+        public void What_is_hidden_is_found_with_the_hit_and_hidden_again_at_the_end()
+        {
+            Say('h', "hive", With("里面有东西", YesNo.Yes));
+            Say('e', "hive");
+            var sandbox = Set(Laid(new[] { "h.e", "#x#" }));
+            var hive = ViewOf(Main(falling, 0));
+            Hit(sandbox, 0);
+            Assert.AreEqual(ActsOf(hive, PieceAct.Hurt).Single().Time, ActsOf(hive, PieceAct.Find).Single().Time);
+            Step(sandbox, 4);
+            var hidden = all.Where(one => one.Act == PieceAct.Hide).ToList();
+            Assert.AreEqual(1, hidden.Count);
+            Assert.IsTrue(falling.World.Get<Hides>(Main(falling, hidden[0].Piece == hive ? 0 : 2)).Has == YesNo.Yes);
+        }
+
+        /// <summary>里面的跑出去：跑一步搬动那么久，这一颗先空，到了那一颗里才有；跑完一轮再跑下一轮。</summary>
+        [Test]
+        public void What_hides_runs_one_round_after_another()
+        {
+            Say('s', "shrub", With("开局血量", 1), With("里面有东西", YesNo.Yes));
+            Say('e', "shrub", With("开局血量", 1));
+            var sandbox = Set(Laid(new[] { "seee#", "####x" }));
+            Step(sandbox, 9);
+            var runs = all.Where(one => one.Act == PieceAct.Run).ToList();
+            var arrivals = all.Where(one => one.Act == PieceAct.Hide).ToList();
+            Assert.Greater(runs.Count, 0);
+            Assert.AreEqual(runs.Count, arrivals.Count);
+            for (int i = 0; i < runs.Count; i++)
+            {
+                Assert.AreEqual(new BoardTiming().Move, runs[i].Seconds);
+                Assert.That(arrivals[i].Time, Is.EqualTo(runs[i].Time + runs[i].Seconds).Within(Frame));
+                if (i > 0) Assert.AreEqual((arrivals[i - 1].Piece, arrivals[i - 1].Time), (runs[i].Piece, runs[i].Time));
+            }
+            Assert.AreEqual(YesNo.Yes, falling.World.Get<Hides>(Main(falling, runs.Count)).Has);
         }
     }
 }

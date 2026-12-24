@@ -41,6 +41,12 @@ namespace Match3.Client
         [Label("搬动")] Move,
         [Label("回血")] Heal,
         [Label("换色")] Recolor,
+        /// <summary>里面藏着的东西被拿出来了。</summary>
+        [Label("拿出")] Find,
+        /// <summary>回合结束时重新藏：藏了进去，或者清空了。</summary>
+        [Label("重新藏")] Hide,
+        /// <summary>里面的跑到挨着的那一颗里去了。</summary>
+        [Label("跑走")] Run,
     }
 
     /// <summary>
@@ -70,7 +76,7 @@ namespace Match3.Client
         readonly Dictionary<PieceView, int> kinds = new Dictionary<PieceView, int>();    // 画面 → 哪种棋子，包括备用的
         readonly Dictionary<int, PieceView> gone = new Dictionary<int, PieceView>();     // 已经死亡，这一轮里还要用到的实体 → 画面
         readonly Dictionary<int, int> inside = new Dictionary<int, int>();               // 壳 → 里面看得见的那一颗，都是实体编号
-        readonly Dictionary<int, int> openings = new Dictionary<int, int>();             // 开局就装在壳里的实体 → 几点血：露出来的事件里不写
+        readonly Dictionary<int, (int Health, bool Full)> openings = new Dictionary<int, (int, bool)>();   // 开局就装在壳里的实体 → 几点血，里面有没有东西：露出来的事件里不写
         readonly List<Flight> flights = new List<Flight>();
         GameState state;
         CellHolds holds;
@@ -139,9 +145,8 @@ namespace Match3.Client
             {
                 var entity = state.World.At(i);
                 var unit = state.World.Get<Unit>(entity);
-                state.World.TryGet(entity, out Health health);
-                if (!unit.OnBoard) { openings.Add(entity.Id, health.Current); continue; }
-                Appear(entity, unit.Piece, Traits.Of(state.World, entity), health.Current, CenterOf(unit.Piece, unit.Cell), made: false);
+                if (!unit.OnBoard) { openings.Add(entity.Id, StateOf(entity)); continue; }
+                Appear(entity, unit.Piece, Traits.Of(state.World, entity), StateOf(entity), CenterOf(unit.Piece, unit.Cell), made: false);
                 AppearInside(entity, CenterOf(unit.Piece, unit.Cell));
             }
         }
@@ -276,6 +281,14 @@ namespace Match3.Client
             Acted?.Invoke(piece, PieceAct.Recolor, 0f);
         }
 
+        /// <summary>里面藏了东西，或者空了。</summary>
+        void Fill(Entity entity, bool full, PieceAct act, float seconds = 0f)
+        {
+            if (!pieces.TryGetValue(entity.Id, out var piece)) return;   // 死亡时才拿出来的
+            piece.PlayFilled(full);
+            Acted?.Invoke(piece, act, seconds);
+        }
+
         void WindUp(Entity entity)
         {
             var piece = pieces[entity.Id];
@@ -337,10 +350,12 @@ namespace Match3.Client
             Acted?.Invoke(gone[e.Entity.Id], PieceAct.Fly, 0f);
         }
 
-        void LandHit(in GameEvent e, SeekView seek)
+        /// <summary>返回落地的特效，没有就是 null。</summary>
+        GameObject LandHit(in GameEvent e, SeekView seek)
         {
-            if (seek != null) seek.PlayHit(Fx, e.Traits.Axis, PositionOf(e.To));
+            var shown = seek == null ? null : seek.PlayHit(Fx, e.Traits.Axis, PositionOf(e.To));
             Acted?.Invoke(gone[e.Entity.Id], PieceAct.Hit, 0f);
+            return shown;
         }
 
         /// <summary><paramref name="a"/> 从 <paramref name="from"/> 到 <paramref name="to"/>，<paramref name="b"/> 反过来。</summary>
@@ -417,27 +432,36 @@ namespace Match3.Client
 
         void Appear(in GameEvent spawned, Vector3 position, bool made)
         {
-            Appear(spawned.Entity, spawned.Piece, spawned.Traits, HealthOf(spawned), position, made);
+            Appear(spawned.Entity, spawned.Piece, spawned.Traits, StateOf(spawned), position, made);
             AppearInside(spawned.Entity, position);
         }
 
-        /// <summary>这一步里新来的，血都是满的；开局就装在壳里的，照开局时的。</summary>
-        int HealthOf(in GameEvent spawned)
+        /// <summary>局面里现在还有几点血，里面有没有东西。</summary>
+        (int Health, bool Full) StateOf(Entity entity)
         {
-            if (openings.TryGetValue(spawned.Entity.Id, out int left)) return left;
+            state.World.TryGet(entity, out Health health);
+            state.World.TryGet(entity, out Hides hides);
+            return (health.Current, hides.Has == YesNo.Yes);
+        }
+
+        /// <summary>这一步里新来的，血都是满的，里面空着；开局就装在壳里的，照开局时的。</summary>
+        (int Health, bool Full) StateOf(in GameEvent spawned)
+        {
+            if (openings.TryGetValue(spawned.Entity.Id, out var opening)) return opening;
             state.Config.Pieces[spawned.Piece].Components.TryGet(out Health health);
-            return health.Max;
+            return (health.Max, false);
         }
 
         /// <param name="made">直接出现在格子里，例如合成出来的。</param>
-        void Appear(Entity entity, int kind, Traits traits, int health, Vector3 position, bool made)
+        void Appear(Entity entity, int kind, Traits traits, (int Health, bool Full) now, Vector3 position, bool made)
         {
             var piece = spares[kind].Count > 0 ? spares[kind].Pop() : Object.Instantiate(prefabs[kind], root);
             piece.Prepare();
             piece.transform.localPosition = position;
             piece.transform.localScale = prefabs[kind].transform.localScale;
             piece.gameObject.SetActive(true);
-            piece.Show(state.Config.Pieces[kind], traits, health);
+            piece.Show(state.Config.Pieces[kind], traits, now.Health);
+            piece.PlayFilled(now.Full);
             if (made) piece.PlayMade();
             pieces.Add(entity.Id, piece);
             kinds[piece] = kind;
@@ -452,12 +476,11 @@ namespace Match3.Client
         {
             if (!IsSeenInside(shell)) return;
             Entity held;
-            if (reveals.TryGetValue(shell.Id, out var e)) Appear(held = e.Entity, e.Piece, e.Traits, HealthOf(e), position, made: false);
+            if (reveals.TryGetValue(shell.Id, out var e)) Appear(held = e.Entity, e.Piece, e.Traits, StateOf(e), position, made: false);
             else
             {
                 if (!state.World.IsAlive(shell) || (held = state.World.Get<Container>(shell).Held).IsNone) return;
-                state.World.TryGet(held, out Health health);
-                Appear(held, state.World.Get<Unit>(held).Piece, Traits.Of(state.World, held), health.Current, position, made: false);
+                Appear(held, state.World.Get<Unit>(held).Piece, Traits.Of(state.World, held), StateOf(held), position, made: false);
             }
             pieces[held.Id].Tuck();
             inside.Add(shell.Id, held.Id);

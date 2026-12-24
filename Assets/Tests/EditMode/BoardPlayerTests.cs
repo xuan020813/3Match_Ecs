@@ -79,7 +79,8 @@ namespace Match3.Tests.EditMode
             EditorSceneManager.ClosePreviewScene(scene);
         }
 
-        int KindOf(string id) => pieces.FindIndex(piece => piece.Id == id);
+        /// <summary>这里现造的和工程里的同名时，用现造的。</summary>
+        int KindOf(string id) => pieces.FindLastIndex(piece => piece.Id == id);
 
         /// <summary>棋盘上的，装在别的里面的不算。</summary>
         static IEnumerable<Entity> OnBoard(GameState state) => Enumerable.Range(0, state.World.Count).Select(state.World.At).Where(one => state.World.Get<Unit>(one).OnBoard);
@@ -242,7 +243,8 @@ namespace Match3.Tests.EditMode
         [Test]
         public void Effects_are_prepared_only_for_what_the_level_can_use()
         {
-            var special = pieces.Where(piece => piece.Components.Has(GameComponents.All.Get<Explosion>()) || piece.Components.Has(GameComponents.All.Get<Seek>()) || piece.Components.Has(GameComponents.All.Get<ColorBall>())).Select(piece => piece.Id);
+            var special = pieces.Where(piece => (piece.Components.Has(GameComponents.All.Get<Explosion>()) || piece.Components.Has(GameComponents.All.Get<Seek>()) || piece.Components.Has(GameComponents.All.Get<ColorBall>()))
+                && piece.Components.TryGet(out Health health) && (health.Takes & DamageKinds.Splash) == 0).Select(piece => piece.Id);   // 怕溅射的是障碍，匹配生成不出来
             var usual = special.Where(id => !id.StartsWith("super-")).Append("fruit").ToList();
             Check(new string[0], new string[0], usual);
             Check(new[] { "vase" }, new string[0], usual.Append("vase"));
@@ -486,15 +488,20 @@ namespace Match3.Tests.EditMode
             if (stir) CollectionAssert.IsSubsetOf(new[] { EventKind.Released, EventKind.Moved, EventKind.Healed, EventKind.Recolored, EventKind.GoalChanged }, seen);
         }
 
+        /// <summary>画面上的每一颗：在哪里，多大，什么样子，哪一层。</summary>
         List<string> Looks(GameState state)
         {
             var looks = new List<string>();
             for (int i = 0; i < state.World.Count; i++)
             {
-                Assert.IsTrue(player.TryGetView(state.World.At(i), out var view));
+                var entity = state.World.At(i);
+                bool seen = player.TryGetView(entity, out var view);
+                if (!seen) Assert.IsFalse(state.World.Get<Unit>(entity).OnBoard);   // 装在不透明的壳里
+                if (!seen) continue;
                 bool grouped = view.TryGetComponent(out SortingGroup group) && group.enabled;
-                looks.Add(view.transform.localPosition + " " + view.transform.localScale + " " + (view.Look.Shown == null ? "" : view.Look.Shown.name) + " " + (grouped ? group.sortingLayerName + group.sortingOrder : ""));
+                looks.Add(entity + " " + pieces[state.World.Get<Unit>(entity).Piece].Id + " " + view.transform.localPosition + " " + view.transform.localScale + " " + (view.Look.Shown == null ? "" : view.Look.Shown.name) + " " + (grouped ? group.sortingLayerName + group.sortingOrder : ""));
             }
+            Assert.AreEqual(looks.Count, player.Pieces.Count());
             return looks;
         }
 

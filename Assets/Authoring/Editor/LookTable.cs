@@ -45,7 +45,7 @@ namespace Match3.Authoring.Editor
                 DrawRow(piece, table.FindProperty("random"), rect => GUI.Label(rect, new GUIContent("随机颜色", "关卡编辑器里，颜色留着随机的画它；空着就随便挑一种颜色来画。不会打进包"), EditorStyles.miniLabel), "random", editorOnly: true);
 
             var adding = AddMenu(piece, rows);
-            if (adding != null && CardScope.AddButton("加一行：颜色、方向、血量不同时，换个样子", out _)) adding.ShowAsContext();
+            if (adding != null && CardScope.AddButton("加一行：颜色、方向、血量、里面有没有东西不同时，换个样子", out _)) adding.ShowAsContext();
             table.ApplyModifiedProperties();
             GUILayout.Label("描边和动画存在外观预制体里，用同一个外观的棋子会一起变。", CardStyles.About);
         }
@@ -151,7 +151,7 @@ namespace Match3.Authoring.Editor
                 menu.AddItem(new GUIContent(condition.Name + "/不管"), now == 0, () => Set(row, condition.Field, 0));
                 foreach (var (name, value) in condition.Options) menu.AddItem(new GUIContent(condition.Name + "/" + name), now == value, () => Set(row, condition.Field, value));
             }
-            if (menu.GetItemCount() == 0) menu.AddDisabledItem(new GUIContent("这个棋子没有颜色、方向，也没有几点血"));
+            if (menu.GetItemCount() == 0) menu.AddDisabledItem(new GUIContent("这个棋子没有颜色、方向、几点血，也不藏东西"));
             menu.DropDown(rect);
 
             static void Set(SerializedProperty row, string field, int value)
@@ -165,7 +165,7 @@ namespace Match3.Authoring.Editor
         static string TextOf(SerializedProperty row)
         {
             var parts = new List<string>();
-            foreach (var (field, type) in new[] { ("color", typeof(Colors)), ("axis", typeof(Axes)) })
+            foreach (var (field, type) in new[] { ("color", typeof(Colors)), ("axis", typeof(Axes)), ("direction", typeof(Directions)), ("filled", typeof(Filled)) })
             {
                 int value = row.FindPropertyRelative(field).intValue;
                 if (value != 0) parts.Add(Labels.Of(type).First(label => label.Value == value).Name);
@@ -180,9 +180,15 @@ namespace Match3.Authoring.Editor
         {
             var color = (Colors)row.FindPropertyRelative("color").intValue;
             var axis = (Axes)row.FindPropertyRelative("axis").intValue;
+            var direction = (Directions)row.FindPropertyRelative("direction").intValue;
+            var filled = (Filled)row.FindPropertyRelative("filled").intValue;
             int health = row.FindPropertyRelative("health").intValue;
-            var parts = new[] { color == Colors.None ? "" : color.ToString().ToLowerInvariant(), axis == Axes.None ? "" : axis.ToString().ToLowerInvariant(), health == 0 ? "" : Mathf.Max(0, health).ToString() };
-            return string.Join("-", parts.Where(part => part.Length > 0).DefaultIfEmpty("look"));
+            var parts = new[]
+            {
+                color == Colors.None ? "" : color.ToString(), axis == Axes.None ? "" : axis.ToString(), direction == Directions.None ? "" : direction.ToString(),
+                health == 0 ? "" : Mathf.Max(0, health).ToString(), filled == 0 ? "" : filled.ToString(),
+            };
+            return string.Join("-", parts.Where(part => part.Length > 0).DefaultIfEmpty("look")).ToLowerInvariant();
         }
 
         struct Condition
@@ -202,7 +208,9 @@ namespace Match3.Authoring.Editor
             {
                 new Condition { Field = "color", Name = "颜色", All = "每种颜色一行", Options = OptionsOf(typeof(Colors), (int)color.Options) },
                 new Condition { Field = "axis", Name = "方向", All = "横竖各一行", Options = OptionsOf(typeof(Axes), (int)axis.Options) },
+                new Condition { Field = "direction", Name = "朝向", All = "每个朝向一行", Options = OptionsOf(typeof(Directions), def.Components.TryGet(out PieceDirection _) ? ~0 : 0) },
                 new Condition { Field = "health", Name = "血量", All = "每少一点一行", Options = HealthsOf(def, health.Max) },
+                new Condition { Field = "filled", Name = "里面", All = "有的、空的各一行", Options = OptionsOf(typeof(Filled), def.Components.TryGet(out Hides _) ? ~0 : 0) },
             };
             return all.Where(condition => condition.Options.Count > (condition.Field == "health" ? 0 : 1));   // 满血就是「默认」，不列
         }
@@ -237,7 +245,7 @@ namespace Match3.Authoring.Editor
                 {
                     rows.arraySize++;
                     var row = rows.GetArrayElementAtIndex(rows.arraySize - 1);   // Unity 会照抄前一行
-                    foreach (string one in new[] { "color", "axis", "health" }) row.FindPropertyRelative(one).intValue = one == field ? value : 0;
+                    foreach (string one in new[] { "color", "axis", "direction", "health", "filled" }) row.FindPropertyRelative(one).intValue = one == field ? value : 0;
                     row.FindPropertyRelative("look").objectReferenceValue = null;
                 }
                 rows.serializedObject.ApplyModifiedProperties();

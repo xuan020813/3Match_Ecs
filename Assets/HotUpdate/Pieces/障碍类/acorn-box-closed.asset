@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: acorn-box-closed
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u5408\u4E0A\u7684\u91D1\u6A61\u5B50\u76D2"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 6129886867097262049, guid: f347adcd7584e264ba48230fc7cc314e, type: 3}
+  cards:
+  - rid: 2936638880533185378
+  - rid: 2936638880533185379
+  - rid: 2936638880533185380
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185378
+      type: {class: SwappableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185379
+      type: {class: FallableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185380
+      type: {class: BecomesCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Waits: 0
+        eachTurn:
+          kind: 2
+          into: {fileID: 11400000, guid: a6c270191e132d247bcaab7176a6f123, type: 2}
+        goalDone:
+          kind: 0
+          into: {fileID: 0}
+        spent:
+          kind: 0
+          into: {fileID: 0}
+        whose: {fileID: 0}

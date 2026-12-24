@@ -1,0 +1,44 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: lantern
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u706F\u7B3C"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 5196377525324966410, guid: c9d4bd6e6295cd34290af07a78e29431, type: 3}
+  cards:
+  - rid: 2936638880533185468
+  - rid: 2936638880533185469
+  - rid: 2936638880533185470
+  - rid: 2936638880533185471
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185468
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 2
+          Takes: 6
+          KeepsHealth: 0
+    - rid: 2936638880533185469
+      type: {class: SwappableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185470
+      type: {class: FallableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185471
+      type: {class: RegenCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}

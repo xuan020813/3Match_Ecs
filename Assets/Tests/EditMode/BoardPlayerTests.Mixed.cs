@@ -1,0 +1,146 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Match3.Client;
+using Match3.Ecs;
+using Match3.Game;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace Match3.Tests.EditMode
+{
+    public partial class BoardPlayerTests
+    {
+        /// <summary>
+        /// 每一种组件都在的盘面随便玩：每一步播完，和照局面重新摆一遍比，谁在哪里、多大、哪一层、什么样子都一样，草地也一样。
+        /// </summary>
+        [Test]
+        public void Every_kind_of_piece_ends_up_like_the_board([Values(Frame, 0.35f)] float frame)
+        {
+            views = views.Select((view, i) => i < content.Pieces.Count ? view : Dressed(pieces[i])).ToList();
+            player = new BoardPlayer(root, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
+            runner = new BoardRunner();
+            var seen = new HashSet<EventKind>();
+            for (ulong seed = 1; seed <= 25; seed++)
+            {
+                var picker = new Rng(seed);
+                var state = runner.NewGame(Mixture(ref picker), seed);
+                player.Show(state);
+                while (RandomPlayer.TryStep(runner, state, ref picker, out _, out var result))
+                {
+                    foreach (var e in result.Events) seen.Add(e.Kind);
+                    string text = "第 " + seed + " 局第 " + state.StepCount + " 步\n" + string.Join("\n", result.Events);
+                    try { player.Play(result.Events); for (float left = 60f; player.Busy && left > 0f; left -= frame) player.Advance(frame); }
+                    catch (Exception e) { throw new Exception(text, e); }
+                    Assert.IsFalse(player.Busy, text);
+                    var played = Looks(state).Concat(GroundShown()).ToList();
+                    player.Show(state);
+                    CollectionAssert.AreEqual(Looks(state).Concat(GroundShown()), played, text);
+                }
+            }
+            CollectionAssert.IsSubsetOf(Enum.GetValues(typeof(EventKind)).Cast<EventKind>(), seen);
+        }
+
+        /// <summary>9×9，棋子、朝向、组号随便摆，补充水果。</summary>
+        GameConfig Mixture(ref Rng rng)
+        {
+            var free = Enumerable.Range(0, 81).ToList();
+            var placements = new List<Placement>();
+            int Take(ref Rng picker, Func<int, bool> fits = null)
+            {
+                var some = free.Where(fits ?? (_ => true)).ToList();
+                int cell = some[picker.Range(some.Count)];
+                free.Remove(cell);
+                return cell;
+            }
+            void Put(string id, int cell, params Opening[] openings) => placements.Add(new Placement(KindOf(id), cell, openings));
+            int number = 0;
+            // 几节连成一条的，横着放。
+            foreach (var parts in new[] { new[] { "harvester", "wheat", "wheat" }, new[] { "book", "wheat", "wheat", "book" }, new[] { "cutter", "cutter", "cutter" } })
+            {
+                number++;
+                int first = Take(ref rng, cell => cell % 9 + parts.Length <= 9 && Enumerable.Range(cell, parts.Length).All(free.Contains));
+                for (int i = 0; i < parts.Length; i++)
+                {
+                    free.Remove(first + i);
+                    Put(parts[i], first + i, parts[i] == "cutter" ? new[] { With("组号", number), With("开局朝向", Directions.Right) } : new[] { With("组号", number) });
+                }
+            }
+            foreach (var id in new[] { "target", "target", "rack" }) Put(id, Take(ref rng), With("组号", number + 1));
+            foreach (var id in new[] { "collector", "collector" }) Put(id, Take(ref rng), With("组号", number + 2));
+            foreach (var id in new[] { "chest", "cage", "cart", "cart", "shut", "open", "guest", "hive", "hive", "flowerbed", "den", "painter", "armor", "palette", "chameleon", "turtle", "frog", "bird", "bamboo", "bomb", "rocket", "rocket", "drone", "rainbow", "acorn", "acorn", "magic-key" }) Put(id, Take(ref rng));
+            foreach (var facing in new[] { Directions.Left, Directions.Down }) Put("anchor-launcher", Take(ref rng), With("开局朝向", facing));
+            Put("machine", Take(ref rng), With("一共能放几个", 3));
+            for (int i = 0; i < 4; i++) Put("shrub", Take(ref rng), With("开局血量", 1), With("里面有东西", i == 0 ? YesNo.Yes : YesNo.No));
+            Put("cage", Take(ref rng), Holding("chest", Holding("box")));
+
+            // 一条直的传送，一圈转的，一条只送霜的。
+            for (int i = 0; i < 4; i++) Put("belt", 27 + i, With("开局朝向", Directions.Right));
+            foreach (var (cell, facing) in new[] { (60, Directions.Right), (61, Directions.Down), (70, Directions.Left), (69, Directions.Up) }) Put("belt", cell, With("开局朝向", facing));
+            var covered = new[] { 7, 16, 25 };
+            foreach (int cell in covered) Put("frost-belt", cell, With("开局朝向", Directions.Down));
+            Put("frost", covered[0]);
+            foreach (int cell in new[] { 40, 41 }) Put("curtain", cell, With("组号", number + 3));
+            foreach (int cell in new[] { 45, 46, 54, 55 }) Put("roller-blind", cell, With("组号", number + 4));
+            foreach (int cell in new[] { 78, 79 }) Put("magic-chain", cell);
+            foreach (int cell in new[] { 44, 53, 62 }) Put("snow", cell);
+            placements.RemoveAll(one => pieces[one.Piece].Layer == Layer.Main && covered.Contains(one.Cell));   // 只送指定棋子的那几格，棋子层的进不去
+            free.RemoveAll(covered.Contains);
+
+            return new GameConfig(pieces, content.Rules, new LevelDef
+            {
+                Id = "test", Width = 9, Height = 9, Moves = 15, Colors = Colors.Red | Colors.Green | Colors.Blue | Colors.Yellow,
+                Exists = Enumerable.Repeat(true, 81).ToArray(), Placements = placements, RandomCells = free, Spawns = new[] { new SpawnWeight(KindOf("fruit"), 1) },
+                ExitCells = new[] { 74, 77, 2, 5 }, BirthCells = new[] { 73, 76 }, WaterCells = Enumerable.Range(0, 81).Where(cell => cell % 7 == 3 && placements.All(one => one.Cell != cell || pieces[one.Piece].Layer != Layer.Ground)).ToArray(),
+                Goals = new[] { new Goal(KindOf("turtle"), CountKind.Exited, 50), new Goal(KindOf("bird"), CountKind.Exited, 50), new Goal(KindOf("shrub"), CountKind.Found, 50), Goal.AllWatered },
+                Groups = new[] { new GroupGoal(number + 2, new[] { new Collect(KindOf("fruit"), 20), new Collect(KindOf("fruit"), 6, Colors.Red) }) },
+            });
+        }
+
+        /// <summary>给没有图的棋子临时配一张外观表：每个朝向、每点血、有没有东西，各一个样子。</summary>
+        PieceView Dressed(PieceDef piece)
+        {
+            var view = Object.Instantiate(views[KindOf("box")], Wardrobe);
+            var look = views[KindOf("fruit")].GetComponent<LookView>().All.First();
+            var data = new SerializedObject(view.GetComponent<LookView>());
+            PieceLook Look(string name)
+            {
+                var made = Object.Instantiate(look, Wardrobe);
+                made.name = piece.Id + " " + name;
+                return made;
+            }
+            data.FindProperty("common").objectReferenceValue = Look("平常");
+            var rows = data.FindProperty("rows");
+            rows.arraySize = 0;
+            void Add(string field, int value)
+            {
+                rows.arraySize++;
+                var row = rows.GetArrayElementAtIndex(rows.arraySize - 1);
+                foreach (var one in new[] { "color", "axis", "direction", "health", "filled" }) row.FindPropertyRelative(one).intValue = one == field ? value : 0;
+                row.FindPropertyRelative("look").objectReferenceValue = Look(field + value);
+            }
+            if (piece.Components.TryGet(out PieceDirection _)) for (int facing = 1; facing <= 8; facing *= 2) Add("direction", facing);
+            if (piece.Components.TryGet(out PieceColor color)) foreach (var label in Labels.Of(typeof(Colors))) if ((label.Value & (int)color.Options) != 0) Add("color", label.Value);
+            if (piece.Components.TryGet(out Hides _)) Add("filled", (int)Filled.Full);
+            else if (piece.Components.TryGet(out Health health)) for (int left = -1; left < health.Max; left++) if (left != 0) Add("health", left);
+            data.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+
+        /// <summary>关着的，下面的东西都看不见。</summary>
+        Transform Wardrobe
+        {
+            get
+            {
+                var found = root.Find("Wardrobe");
+                if (found != null) return found;
+                found = new GameObject("Wardrobe").transform;
+                found.SetParent(root, false);
+                found.gameObject.SetActive(false);
+                return found;
+            }
+        }
+    }
+}

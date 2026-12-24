@@ -207,7 +207,8 @@ Shader "FX/DirectionDissolve"
                                     (((staticSwitch68 * ((1.0 - temp_output_45_0) * step(saturate((staticSwitch76 - (_Dissolve + _LineScale))), 0.0))) *
                                       (pow(voroi48, 1.0) * 5.0)) * _LineColor * _LineColor.a);
 
-                return finalColor;
+                // 场景的相机开着 HDR：透明度超过 1 会把底下的颜色减成负的，混出花斑。先夹回来，和不开 HDR 时一样。
+                return saturate(finalColor);
             }
         ENDHLSL
 

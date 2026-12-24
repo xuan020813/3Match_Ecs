@@ -1,0 +1,46 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: mint-cart
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u94F8\u5E01\u77FF\u8F66"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 403429377801548414, guid: 3a9cafbb09168bf43875c0fa88aad445, type: 3}
+  cards:
+  - rid: 2936638880533185484
+  - rid: 2936638880533185485
+  - rid: 2936638880533185486
+  - rid: 2936638880533185487
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185484
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 4
+          KeepsHealth: 1
+    - rid: 2936638880533185485
+      type: {class: PieceGroupCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185486
+      type: {class: PieceDirectionCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185487
+      type: {class: ChainCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Kind: 2

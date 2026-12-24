@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: stacked-medium
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u4E2D\u53E0\u5C42\u5B9D\u77F3"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 1211573794936627626, guid: 4536fbc8318cd2440a118f73d0d3723d, type: 3}
+  cards:
+  - rid: 2936638880533185533
+  - rid: 2936638880533185534
+  - rid: 2936638880533185535
+  - rid: 2936638887480000512
+  - rid: 2936638887480000513
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185533
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 1
+          Takes: 5
+          KeepsHealth: 0
+    - rid: 2936638880533185534
+      type: {class: PieceColorCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Options: 63
+          Matchable: 1
+          Irreplaceable: 1
+    - rid: 2936638880533185535
+      type: {class: SwappableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638887480000512
+      type: {class: FallableCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638887480000513
+      type: {class: ProducerCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          When: 0
+          Waters: 0
+          SameColor: 1
+          Count: 5
+          Where: 1
+          Area:
+            Shape: 0
+            Size: 0
+        pieces:
+        - {fileID: 11400000, guid: 36fe4ef2b0cc4b868910be296c15f873, type: 2}

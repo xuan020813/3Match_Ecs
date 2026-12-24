@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: snowball-machine
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u96EA\u7403\u673A"
+  width: 1
+  height: 1
+  layer: 0
+  brush: 1
+  prefab: {fileID: 3284194333038274607, guid: e0de40e219cde054d9206473fb697d84, type: 3}
+  cards:
+  - rid: 2936638880533185524
+  - rid: 2936638880533185525
+  - rid: 2936638880533185526
+  - rid: 2936638880533185527
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185524
+      type: {class: HealthCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Max: 3
+          Takes: 6
+          KeepsHealth: 0
+    - rid: 2936638880533185525
+      type: {class: PieceGroupCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185526
+      type: {class: ProducerCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          When: 2
+          Waters: 0
+          SameColor: 0
+          Count: 3
+          Where: 1
+          Area:
+            Shape: 0
+            Size: 0
+        pieces:
+        - {fileID: 11400000, guid: 2dee4cb8cd34bc94ba669a248bd3b977, type: 2}
+    - rid: 2936638880533185527
+      type: {class: BecomesCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        value:
+          Waits: 0
+        eachTurn:
+          kind: 0
+          into: {fileID: 0}
+        goalDone:
+          kind: 0
+          into: {fileID: 0}
+        spent:
+          kind: 2
+          into: {fileID: 11400000, guid: 131184f6e8019c94e8c9e72b01afbede, type: 2}
+        whose: {fileID: 0}

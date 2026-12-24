@@ -84,6 +84,9 @@ namespace Match3.Client
         /// <param name="traits">换完以后的颜色和方向。</param>
         public void PlayRecolored(Traits traits) { foreach (var part in acting) part.OnRecolored(traits); }
 
+        /// <param name="full">里面藏着东西。</param>
+        public void PlayFilled(bool full) { foreach (var part in acting) part.OnFilled(full); }
+
         /// <summary>死亡之前要先演多久，没有要演的就是 0。还没有上场的，问它的预制体。</summary>
         public float SecondsBeforeDying(FxPool fx, PieceDef piece)
         {

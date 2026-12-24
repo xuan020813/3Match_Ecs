@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 235739770e8a4679820f5fe4bf1b0ab9, type: 3}
+  m_Name: curtain
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
+  displayName: "\u5E55\u5E03"
+  width: 1
+  height: 1
+  layer: 1
+  brush: 1
+  prefab: {fileID: 3884084314297554372, guid: 804cb25b4d144a64cbef701eb99eb3ca, type: 3}
+  cards:
+  - rid: 2936638880533185435
+  - rid: 2936638880533185436
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638880533185435
+      type: {class: PieceGroupCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}
+    - rid: 2936638880533185436
+      type: {class: PieceGoalCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data:
+        allowed:
+        - {fileID: 11400000, guid: 36fe4ef2b0cc4b868910be296c15f873, type: 2}
