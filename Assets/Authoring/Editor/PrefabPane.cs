@@ -101,7 +101,7 @@ namespace Match3.Authoring.Editor
             var baseParts = AssetDatabase.LoadAssetAtPath<GameObject>(PiecePrefab.Base).GetComponents<PieceViewPart>().Select(part => part.GetType()).ToList();
             foreach (var part in root.GetComponents<PieceViewPart>()
                          .Where(part => !(part is LookView) && !(part is FallbackView))
-                         .OrderBy(part => baseParts.Contains(part.GetType())).ThenBy(part => PiecePrefab.ComponentOf(part.GetType())?.Index ?? int.MaxValue))
+                         .OrderBy(part => baseParts.Contains(part.GetType())).ThenBy(part => PiecePrefab.ComponentOf(part.GetType())?.Index ?? -1))   // 不看数据的「死亡」排最前
             {
                 var last = before.FirstOrDefault(old => old.Part == part);
                 int version = EditorUtility.GetDirtyCount(part);
@@ -131,7 +131,7 @@ namespace Match3.Authoring.Editor
         {
             if (!card.Used) return card.NeededBy.Length == 0 ? "数据里没有了" : "数据里没有了，" + card.NeededBy + "还在用";
             var component = PiecePrefab.ComponentOf(card.Part.GetType());
-            string from = component == null ? "" : "来自「" + component.Name + "」";
+            string from = component == null ? "每个棋子都有" : "来自「" + component.Name + "」";
             if (card.Configured) return from;
             var source = PrefabUtility.GetCorrespondingObjectFromSource(card.Part);
             return from + (source == null ? "，还没有配" : "，用" + NameOf(source.gameObject) + "的");

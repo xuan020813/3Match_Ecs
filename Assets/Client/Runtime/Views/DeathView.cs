@@ -4,8 +4,8 @@ using UnityEngine;
 
 namespace Match3.Client
 {
-    /// <summary>死亡时放的特效，可以每种颜色不一样。</summary>
-    [DisallowMultipleComponent, Label("死亡"), ViewOf(typeof(Health))]
+    /// <summary>死亡或被吃掉时放的特效，可以每种颜色不一样。没有血量的也会这样消失，所以每个棋子都有。</summary>
+    [DisallowMultipleComponent, Label("死亡")]
     public sealed class DeathView : PieceViewPart
     {
         [SerializeField, Label("死亡特效"), CanBeEmpty] GameObject fx;

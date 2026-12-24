@@ -155,11 +155,13 @@ namespace Match3.Tests.EditMode
         public void A_new_prefab_is_a_variant_of_the_base_with_a_view_for_every_component()
         {
             var piece = PieceLibrary.Create(Id, "测试用");
-            piece.Add(GameComponents.All.Get<Health>());
             var prefab = piece.Prefab;
             Assert.AreEqual(PiecePrefab.Base, AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(prefab)));
-            PiecePrefab.Sync(piece, undoable: false);
-            Assert.IsTrue(prefab.TryGetComponent<DeathView>(out _));
+            Assert.IsTrue(prefab.TryGetComponent<DeathView>(out var death), "没有血量的也会被消除");
+            piece.Add(GameComponents.All.Get<Health>());
+            piece.Remove(GameComponents.All.Get<Health>());
+            Assert.IsFalse(PiecePrefab.Sync(piece, undoable: false));
+            Assert.IsTrue(PiecePrefab.IsUsed(piece, death));
             Assert.AreSame(prefab, PiecePrefab.Create(Id, piece), "已经有了就用原来的");
 
             piece.Add(GameComponents.All.Get<Explosion>());

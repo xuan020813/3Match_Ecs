@@ -47,9 +47,9 @@ namespace Match3.Authoring.Editor
         /// <summary>这个画面组件表现的是哪个数据组件；不表现哪一个的就是 null。</summary>
         public static ComponentType ComponentOf(Type part) => Views.TryGetValue(part, out var component) ? component : null;
 
-        /// <summary>棋子有这个数据组件，预制体上却没有对应的画面组件。</summary>
+        /// <summary>棋子有这个数据组件，预制体上却没有对应的画面组件。「死亡」不看数据，每个棋子都要有。</summary>
         public static List<Type> MissingParts(PieceAsset piece, GameObject prefab)
-            => Views.Where(view => piece.Has(view.Value) && !prefab.TryGetComponent(view.Key, out _)).OrderBy(view => view.Value.Index).Select(view => view.Key).ToList();
+            => Views.Where(view => piece.Has(view.Value)).OrderBy(view => view.Value.Index).Select(view => view.Key).Prepend(typeof(DeathView)).Where(part => !prefab.TryGetComponent(part, out _)).ToList();
 
         /// <summary>棋子有它要表现的数据组件，或者它不表现哪一个。</summary>
         public static bool IsUsed(PieceAsset piece, PieceViewPart part)

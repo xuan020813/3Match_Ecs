@@ -258,6 +258,21 @@ namespace Match3.Tests.EditMode
             Assert.AreSame(head, ViewOf(Main(falling, 1)));
         }
 
+        /// <summary>被吃掉的没有血量，也能配「死亡」：配了就放特效，自己立刻不见。</summary>
+        [Test]
+        public void What_is_eaten_plays_its_death_effect()
+        {
+            views[KindOf("wheat")] = views[KindOf("haystack")];
+            player = new BoardPlayer(root, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
+            player.Acted += (piece, act, seconds) => all.Add((piece, act, now, seconds));
+            Say('m', "harvester", With("组号", 1));
+            Say('w', "wheat", With("组号", 1));
+            var sandbox = Set(Laid(new[] { "mww" }));
+            PieceView eaten = ViewOf(Main(falling, 1));
+            Hit(sandbox, 0);
+            Assert.AreEqual((0f, 0f), ActsOf(eaten, PieceAct.Leave).Single());
+        }
+
         /// <summary>打空了的先留着，也算挨了一下；同组都打空了，一起死亡。</summary>
         [Test]
         public void An_emptied_piece_stays_until_the_whole_group_is_empty()
