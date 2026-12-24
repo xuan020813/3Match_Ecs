@@ -6,11 +6,11 @@ using Match3.Game;
 
 namespace Match3.Content
 {
-    /// <summary>关卡里的一组一组配得对不对。只有一颗一颗摆好、编好组号以后才看得出来，所以不能在读棋子时查。</summary>
+    /// <summary>关卡里的一组一组配得对不对。要一颗一颗摆好、编好组号以后才看得出来，所以不能在读棋子时查。</summary>
     static class GroupChecks
     {
         /// <param name="all">关卡里的每一颗，连同里面装着的。</param>
-        public static void Run(IReadOnlyList<(int Piece, IReadOnlyList<Opening> Openings)> all, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        public static void Run(LevelDef level, IReadOnlyList<(int Piece, IReadOnlyList<Opening> Openings)> all, IReadOnlyList<PieceDef> pieces, Action<string> error)
         {
             foreach (var group in all.GroupBy(one => GroupOf(one.Openings)).Where(group => group.Key != 0).OrderBy(group => group.Key))
             {
@@ -19,10 +19,48 @@ namespace Match3.Content
                     if (pieces[piece].Components.TryGet(out ClearTogether together) && together.When == ClearWhen.KindGone && !kinds.Contains(together.Kind.Index))
                         error("组号 " + group.Key + " 里有" + pieces[piece].Name + "，却没有" + pieces[together.Kind.Index].Name + "，它永远不会消除。加上一颗，或者去掉" + pieces[piece].Name + "的组号");
             }
+            CheckChains(level, pieces, error);
+        }
+
+        static void CheckChains(LevelDef level, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            string NameAt(Placement p) => LevelReader.At(level, p.Cell) + "的" + pieces[p.Piece].Name;
+            bool Chained(Placement p) => pieces[p.Piece].Components.TryGet(out Chain _);
+
+            foreach (var group in level.Placements.GroupBy(p => GroupOf(p.Openings)).Where(group => group.Any(Chained)).OrderBy(group => group.Key))
+            {
+                if (group.Key == 0) { foreach (var alone in group.Where(Chained)) error(NameAt(alone) + "有「链条」，要设「组号」，同一条的每一节都一样"); continue; }
+                var members = group.ToList();
+                var kinds = members.Where(Chained).Select(p => pieces[p.Piece].Components.TryGet(out Chain chain) ? chain.Kind : default).Distinct().ToList();
+                if (kinds.Count > 1) { error("组号 " + group.Key + " 里有好几种类型的「链条」，一组只能是一条"); continue; }
+
+                var first = pieces[members.First(Chained).Piece];
+                var odd = members.Where(p => WhyNotInChain(pieces[p.Piece], first, kinds[0]) != null).ToList();
+                foreach (var p in odd) error(NameAt(p) + "和「链条」编在一组，" + WhyNotInChain(pieces[p.Piece], first, kinds[0]));
+                if (odd.Count > 0) continue;
+
+                var nodes = members.Select(p => new ChainOrder.Node(p.Cell, Chained(p), FacingOf(p.Openings))).ToList();
+                if (ChainOrder.Of(kinds[0], nodes, level.Width, out string problem, out int at) == null) error("组号 " + group.Key + " 的「链条」连不成一条：" + NameAt(members[at]) + problem);
+            }
+        }
+
+        /// <summary>这种棋子为什么当不了链条的一节，当得了就是 null。</summary>
+        /// <param name="chained">这一条里带「链条」的那种棋子。</param>
+        static string WhyNotInChain(PieceDef piece, PieceDef chained, ChainKind kind)
+        {
+            if (piece.Width != 1 || piece.Height != 1) return "只能占 1x1";
+            if (piece.Layer != chained.Layer) return "要和" + chained.Name + "在同一层";
+            if (piece.Components.TryGet(out Swappable _) || piece.Components.TryGet(out Fallable _)) return "不能有「可交换」「可下落」，不然会断开";
+            return kind == ChainKind.TailRetracts && !piece.Components.TryGet(out Chain _) ? "选了「从尾巴往回收」的，每一节都要带「链条」" : null;
         }
 
         /// <summary>单独设的组号，没有设就是 0。</summary>
-        static int GroupOf(IReadOnlyList<Opening> openings)
-            => openings.Where(opening => opening.Field.Component.Type == typeof(PieceGroup)).Select(opening => (int)opening.Value).FirstOrDefault();
+        static int GroupOf(IReadOnlyList<Opening> openings) => ValueOf(openings, typeof(PieceGroup), 0);
+
+        /// <summary>单独设的朝向，没有设就是朝上。</summary>
+        static Directions FacingOf(IReadOnlyList<Opening> openings) => ValueOf(openings, typeof(PieceDirection), Directions.Up);
+
+        static T ValueOf<T>(IReadOnlyList<Opening> openings, Type component, T otherwise)
+            => openings.Where(opening => opening.Field.Component.Type == component).Select(opening => (T)opening.Value).DefaultIfEmpty(otherwise).First();
     }
 }

@@ -69,7 +69,7 @@ namespace Match3.Content
             var numbers = all.SelectMany(p => p.Openings).Where(opening => opening.Field.Component.Type == typeof(PieceGroup)).Select(opening => (int)opening.Value).ToList();
             foreach (var group in level.Groups)
                 if (!numbers.Contains(group.Group)) file.Error("「组」里写了组号 " + group.Group + "，盘面上没有哪颗棋子是这个组号");
-            GroupChecks.Run(all, pieces, file.Error);
+            GroupChecks.Run(level, all, pieces, file.Error);
             return level;
         }
 
@@ -154,7 +154,7 @@ namespace Match3.Content
             return true;
         }
 
-        static string At(LevelDef level, int cell) => "第 " + (cell / level.Width + 1) + " 行第 " + (cell % level.Width + 1) + " 格";
+        internal static string At(LevelDef level, int cell) => "第 " + (cell / level.Width + 1) + " 行第 " + (cell % level.Width + 1) + " 格";
 
         static List<SpawnWeight> ReadSpawns(Reader list, IReadOnlyList<PieceDef> pieces)
         {
