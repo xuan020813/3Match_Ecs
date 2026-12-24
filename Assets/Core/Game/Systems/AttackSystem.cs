@@ -7,6 +7,7 @@ namespace Match3.Game
     /// <summary>
     /// 攻击结算：从队列里逐个取出攻击。先看清楚每一格最上层是谁、打不打得到地面，再一起打；
     /// 所以盖在上面的被打掉后，露出来的棋子不会在同一次攻击里接着挨打。上面的都打完，才打地面。
+    /// 只有一种要再看一眼：找到的那颗还没轮到挨打，就被前面死亡的一颗带走了，这一下就打它底下的。
     /// </summary>
     sealed class AttackSystem
     {
@@ -20,9 +21,15 @@ namespace Match3.Game
             {
                 state.Events.Add(GameEvent.Attacked(attack));
                 FindTargets(state, attack, cells);
-                foreach (var (entity, cell, kind) in targets)
+                int newest = state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
+                for (int i = 0; i < targets.Count; i++)   // 打的时候后面还会添上
                 {
-                    if (!state.World.IsAlive(entity)) continue;
+                    var (entity, cell, kind) = targets[i];
+                    if (!state.World.IsAlive(entity))
+                    {
+                        if (!FoundBefore(entity, i)) LookAgain(state, attack, cell, kind, newest);
+                        continue;
+                    }
                     // 颜色和方向不沿用，每一颗都重新随机。
                     if (!attack.Into.IsNone && kind == attack.Kind && BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece])) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
                     else Hit(state, attack, entity, cell, kind);
@@ -74,14 +81,27 @@ namespace Match3.Game
             if (entity.IsNone) return;
             if (kind != DamageKinds.None && !Accepts(state, entity, kind, attack.Color)) return;   // None 是自己触发的，不问吃哪类
             // 占多格的棋子会被找到好几次：默认只算一次，带「按格受伤」的才每格都算。
-            if (!state.World.Get<Unit>(entity).IsSingleCell && AlreadyFound(entity) && !state.World.Has<HitPerCell>(entity)) return;
+            if (!state.World.Get<Unit>(entity).IsSingleCell && FoundBefore(entity, targets.Count) && !state.World.Has<HitPerCell>(entity)) return;
             targets.Add((entity, cell, kind));
         }
 
-        bool AlreadyFound(Entity entity)
+        /// <summary>前 <paramref name="count"/> 个里有没有它。</summary>
+        bool FoundBefore(Entity entity, int count)
         {
-            for (int i = 0; i < targets.Count; i++) if (targets[i].Entity == entity) return true;
+            for (int i = 0; i < count; i++) if (targets[i].Entity == entity) return true;
             return false;
+        }
+
+        /// <summary>这一格原来找到的已经被带走了，再找一遍，添在最后。刚放出来的不算；地面原来就打得到的，早就在里面了。</summary>
+        /// <param name="newest">这次攻击开始时最新的实体编号。</param>
+        void LookAgain(GameState state, in Attack attack, int cell, DamageKinds kind, int newest)
+        {
+            Entity top = state.Board.Top(cell), ground = state.Board.At(Layer.Ground, cell);
+            if (top.Id > newest) return;
+            Find(state, attack, top, cell, kind);
+            if (ground.IsNone || !attack.Into.IsNone || !ReachesGround(state, cell)) return;
+            for (int i = 0; i < targets.Count; i++) if (targets[i].Entity == ground && targets[i].Cell == cell) return;
+            Find(state, attack, ground, cell, kind);
         }
 
         /// <summary>发起的那一格也放上一个，然后全部一起触发：先都扣血，它们引起的攻击排在后面。</summary>

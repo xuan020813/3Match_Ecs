@@ -18,6 +18,7 @@ namespace Match3.Game
             .Add<PieceAxis>()
             .Add<ColorBall>()
             .Add<PieceGroup>()
-            .Add<PieceDirection>();
+            .Add<PieceDirection>()
+            .Add<ClearTogether>();
     }
 }

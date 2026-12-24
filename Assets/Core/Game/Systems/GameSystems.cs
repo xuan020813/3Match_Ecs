@@ -18,6 +18,7 @@ namespace Match3.Game
             new AxisSystem(),
             new ColorBallSystem(),
             new DirectionSystem(),
+            new ClearTogetherSystem(),
         };
     }
 }

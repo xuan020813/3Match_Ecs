@@ -69,6 +69,7 @@ namespace Match3.Content
             var numbers = all.SelectMany(p => p.Openings).Where(opening => opening.Field.Component.Type == typeof(PieceGroup)).Select(opening => (int)opening.Value).ToList();
             foreach (var group in level.Groups)
                 if (!numbers.Contains(group.Group)) file.Error("「组」里写了组号 " + group.Group + "，盘面上没有哪颗棋子是这个组号");
+            GroupChecks.Run(all, pieces, file.Error);
             return level;
         }
 

@@ -53,7 +53,7 @@ namespace Match3.Content
         }
 
         /// <summary>参数里能选别的棋子的组件，各写一个检查，加在这里。</summary>
-        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall };
+        static readonly Action<PieceDef, IReadOnlyList<PieceDef>, Action<string>>[] ReferenceChecks = { CheckColorBall, CheckTogether };
 
         /// <summary>它的参数里选了别的棋子的，那个棋子能不能这样用。</summary>
         /// <param name="pieces">全部棋子，先后和读的时候的编号一样。</param>
@@ -69,6 +69,22 @@ namespace Match3.Content
             if (!BoardRules.CanMake(piece)) error("「彩球」选了「转换为」，自己就要在棋子层上占 1x1，因为它那一格也会变出一个");
             if (!BoardRules.CanMake(into)) error("「彩球」的「转换为」只能选棋子层上占 1x1 的棋子，" + into.Name + "不行");
             if (!into.Components.Has(GameComponents.All.Get<Health>())) error("「彩球」的「转换为」选了" + into.Name + "，它没有「血量」，转换以后触发不了");
+        }
+
+        static void CheckTogether(PieceDef piece, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            if (!piece.Components.TryGet(out ClearTogether together)) return;
+            if (together.When == ClearWhen.AllEmptied && (!piece.Components.TryGet(out Health health) || health.KeepsHealth == YesNo.Yes))
+                error("「同组消除」选了「全组都打空了」，就需要「血量」，而且不能勾「不扣血」，不然永远打不空");
+            if (together.When != ClearWhen.KindGone)
+            {
+                if (!together.Kind.IsNone) error("「同组消除」只有选了「某种棋子都没了」，才要选「哪种棋子」");
+                return;
+            }
+            if (together.Kind.IsNone) { error("「同组消除」选了「某种棋子都没了」，就要选「哪种棋子」"); return; }
+            var kind = pieces[together.Kind.Index];
+            if (kind.Id == piece.Id) error("「同组消除」的「哪种棋子」不能选它自己");
+            else if (!kind.Components.Has(GameComponents.All.Get<PieceGroup>())) error("「同组消除」的「哪种棋子」选了" + kind.Name + "，它没有「编号」，不会和谁一组");
         }
 
         static void Check(Reader file, PieceDef piece)
