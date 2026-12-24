@@ -127,7 +127,7 @@ namespace Match3.Content
                 if (piece < 0 || colors == null || kind == null || count < 0) continue;
 
                 var goal = new Goal(piece, (CountKind)kind, count, (Colors)colors);
-                string wrong = WhyNever(goal, pieces[piece], level);
+                string wrong = WhyNever(goal, pieces, level);
                 if (wrong != null) row.Error(wrong);
                 if (goals.Any(other => other.Piece == goal.Piece && other.Kind == goal.Kind && other.Colors == goal.Colors)) row.Error(Repeated);
                 goals.Add(goal);
@@ -149,8 +149,9 @@ namespace Match3.Content
         }
 
         /// <summary>这条目标为什么永远完不成，或者数不出来；没有问题就是 null。</summary>
-        static string WhyNever(Goal goal, PieceDef piece, LevelDef level)
+        static string WhyNever(Goal goal, IReadOnlyList<PieceDef> pieces, LevelDef level)
         {
+            var piece = pieces[goal.Piece];
             if (!new Traits(goal.Colors).Suits(piece)) return "「颜色」里有" + piece.Name + "没有的颜色";
             bool hurts = piece.Components.TryGet(out Health health);
             if (!hurts && (goal.Kind == CountKind.HealthLost || goal.Kind == CountKind.Struck)) return piece.Name + "没有「血量」，不会挨打，也不会扣血";
@@ -158,6 +159,7 @@ namespace Match3.Content
             if (goal.Kind == CountKind.Exited && !piece.Components.TryGet(out ExitCollect _)) return piece.Name + "没有「到出口收集」，到了出口也不会被收走";
             bool hides = piece.Components.TryGet(out Hides hidden);
             if (goal.Kind == CountKind.Found && !hides) return piece.Name + "没有「藏着东西」，拿不出什么";
+            if (goal.Kind == CountKind.Eaten && !ChainOrder.Feeds(piece, pieces)) return piece.Name + "不会被「链条」吃掉";
             if (!goal.IsAll) return null;
             if (goal.Kind == CountKind.Struck || (goal.Kind == CountKind.Found && hidden.Next == HideNext.Again)) return "这样计的数不出一共有几个，「数量」要写整数，不能写「" + All + "」";
             // 盘面暂时清空时就会算完成，掉下来又变成没完成。

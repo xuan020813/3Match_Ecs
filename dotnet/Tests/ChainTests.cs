@@ -300,5 +300,14 @@ namespace Match3.Tests
             Assert.Contains("第 1 行第 2 格的松的麦子和「链条」编在一组，不能有「可交换」「可下落」", Assert.Single(board.ErrorsOf(new[] { "HF" })));
             Assert.Contains("低的麦子和「链条」编在一组，要和收割机在同一层", Assert.Single(board.ErrorsOf(new[] { "H." }, ground: new[] { ".U" })));
         }
+
+        /// <summary>目标「被吃掉」只给会被吃的：有「编号」，自己不是链条，又有哪种链条会往前吃。</summary>
+        [Fact]
+        public void Only_what_a_chain_eats_can_be_a_goal_to_eat()
+        {
+            var pieces = new[] { Wheat, Harvester, Cutter };
+            Assert.Equal(new[] { true, false, false }, pieces.Select(piece => ChainOrder.Feeds(piece, pieces)));
+            Assert.False(ChainOrder.Feeds(Wheat, new[] { Wheat, Cutter }));
+        }
     }
 }
