@@ -183,7 +183,7 @@ namespace Match3.Tests
                 var again = new BoardRunner().NewGame(config, seed);
                 var other = new BoardRunner();
                 var picker = new Rng(seed);
-                for (int i = 0; i < 150; i++)
+                for (int i = 0; i < 250; i++)
                 {
                     if (!RandomPlayer.TryStep(runner, state, ref picker, out var input, out var result)) break;
                     Assert.Equal(result.Checksum, other.Step(again, input).Checksum);

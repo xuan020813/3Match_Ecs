@@ -77,8 +77,21 @@ namespace Match3.Content
                 file.Error("「" + component.Name + "」需要「" + missing.Name + "」");
 
             bool simple = piece.Layer == Layer.Main && piece.Width == 1 && piece.Height == 1;
-            foreach (var type in new[] { GameComponents.All.Get<Swappable>(), GameComponents.All.Get<Fallable>() })
-                if (!simple && piece.Components.Has(type)) file.Error("「" + type.Name + "」现在只支持棋子层上占 1x1 的棋子");
+            if (!simple && piece.Components.Has(GameComponents.All.Get<Swappable>())) file.Error("「可交换」现在只支持棋子层上占 1x1 的棋子");
+            if ((piece.Layer != Layer.Main || piece.Width * piece.Height > 2) && piece.Components.Has(GameComponents.All.Get<Fallable>()))
+                file.Error("「可下落」现在只支持棋子层上占 1x1、1x2、2x1 的棋子");
+
+            if (piece.Components.TryGet(out LooseCover loose))
+            {
+                if (piece.Layer != Layer.Cover) file.Error("「盖着也能落」只能给覆盖层的棋子加");
+                else if (loose.Itself == CoverMove.Follows && (piece.Width != 1 || piece.Height != 1)) file.Error("「盖着也能落」选了「跟着走」，就只能占 1x1，因为它只跟着一颗走；要占多格，就选「留在原格」");
+            }
+
+            if (piece.Components.Has(GameComponents.All.Get<Passage>()))
+            {
+                if (piece.Layer != Layer.Main) file.Error("「下落通道」只能给棋子层的棋子加");
+                if (piece.Components.Has(GameComponents.All.Get<Fallable>())) file.Error("「下落通道」和「可下落」不能一起加：它要留在原格，让别的棋子穿过去");
+            }
 
             if (piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes && piece.Components.TryGet(out Health health))
             {

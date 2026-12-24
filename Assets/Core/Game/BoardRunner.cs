@@ -12,7 +12,7 @@ namespace Match3.Game
     public sealed class BoardRunner
     {
         /// <summary>规则代码的版本。改动会让同样的操作算出不同结果时加一，旧录像就不再拿来校验。</summary>
-        public const int RulesVersion = 8;
+        public const int RulesVersion = 9;
 
         /// <summary>一步里最多消几轮。正常玩不会到，只防配置错误造成停不下来。</summary>
         const int MaxRounds = 1000;
@@ -24,7 +24,6 @@ namespace Match3.Game
         readonly MergeSystem merge = new MergeSystem();
         readonly AttackSystem attack = new AttackSystem();
         readonly FallSystem fall = new FallSystem();
-        readonly RefillSystem refill = new RefillSystem();
 
         public BoardRunner() : this(GameSystems.Reactions) { }
 
@@ -34,7 +33,7 @@ namespace Match3.Game
             reactions = new Reactions(systems);
             match = new MatchSystem(merge);
             action = new ActionSystem(match, merge);
-            opening = new OpeningSystem(fall, refill, action);
+            opening = new OpeningSystem(fall, action);
         }
 
         /// <summary>开一局。返回时盘面已经稳定。</summary>
@@ -94,7 +93,7 @@ namespace Match3.Game
         /// <summary>玩家还有没有能做的操作。</summary>
         internal bool AnyMove(GameState state) => action.AnyMove(state);
 
-        /// <summary>匹配 → <see cref="Fight"/> → 下落 → 补充，反复到没有新的匹配。顺序就写死在这里。</summary>
+        /// <summary>匹配 → <see cref="Fight"/> → 下落和补充，反复到没有新的匹配。顺序就写死在这里。</summary>
         /// <param name="turn">是玩家的一次操作，才有「第一次下落结束」和「回合结束」。</param>
         /// <param name="landing">玩家这一步的终点，<paramref name="other"/> 是起点。只有第一轮的匹配是玩家换出来的，合成时优先放在这里。</param>
         void Settle(GameState state, bool turn = false, int landing = -1, int other = -1)
@@ -149,7 +148,6 @@ namespace Match3.Game
         {
             state.JustMade.Clear();
             fall.Run(state);
-            refill.Run(state);
         }
     }
 }

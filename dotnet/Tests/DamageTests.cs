@@ -20,7 +20,7 @@ namespace Match3.Tests
             Assert.Equal(new[] { "S...", "xSxS", "...." }, TestBoard.Draw(state));
             Assert.Equal((9, 8), (TestBoard.HealthAt(state, 0, 1), TestBoard.HealthAt(state, 2, 1)));
 
-            var corner = Open(new[] { "RRR", "RxS", "R.." });
+            var corner = Open(new[] { "RRR", "RxS", "RSS" });
             Assert.Equal(8, TestBoard.HealthAt(corner, 1, 1));   // 挨着同一组的两格，只算一次
         }
 

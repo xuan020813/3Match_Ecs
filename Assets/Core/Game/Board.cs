@@ -34,7 +34,7 @@ namespace Match3.Game
 
         public Entity At(Layer layer, int cell) => units[StartOf(layer) + cell];
 
-        /// <summary>这一格最上层的棋子，不算地面。没有就是空格：能放、能落进来、能补充。挨打、交换、点击都看它。</summary>
+        /// <summary>这一格最上层的棋子，不算地面。挨打、交换、点击都看它。能不能落进来另外算，见 <see cref="FallSystem"/>。</summary>
         public Entity Top(int cell)
         {
             var cover = At(Layer.Cover, cell);

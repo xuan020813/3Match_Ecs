@@ -18,6 +18,13 @@ namespace Match3.Ecs
             items[Count++] = item;
         }
 
+        /// <summary>改掉已经记下的一件：做到一半就要先占住先后，做完才知道结果的，用它补上。</summary>
+        public void Replace(int index, in T item)
+        {
+            if (index < 0 || index >= Count) throw new ArgumentOutOfRangeException(nameof(index));
+            items[index] = item;
+        }
+
         public void Clear() => Count = 0;
 
         public IEnumerator<T> GetEnumerator()

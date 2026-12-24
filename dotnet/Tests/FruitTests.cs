@@ -76,7 +76,7 @@ namespace Match3.Tests
                 new[] { "RRRB", "RYPG", "RPYB" },
                 new[] { "i...", "....", "...." }), 1);
             Assert.Equal(1, TestBoard.HealthAt(state, 0, 0));   // 冰有 2 点血，横竖两条线都经过它
-            Assert.Equal(new[] { "R..B", ".YPG", ".PYB" }, TestBoard.Draw(state));
+            Assert.Equal(new[] { "R..B", "..PG", "YPYB" }, TestBoard.Draw(state));   // 冻着的 R 不会掉，它底下由右边的滑过来补
         }
 
         [Fact]
@@ -93,10 +93,10 @@ namespace Match3.Tests
         [Fact]
         public void A_covered_fruit_cannot_be_swapped_and_does_not_fall()
         {
-            var config = TestBoard.Config(new[] { "RY", ".G" }, new[] { "i.", ".." });
-            var (state, result) = Swap(config, 0, 0, 1, 0);
+            var config = TestBoard.Config(new[] { "YS", "RS", ".S" }, new[] { "..", "i.", ".." });
+            var (state, result) = Swap(config, 0, 0, 0, 1);
             Assert.Equal(Reject.NotSwappable, result.Reject);
-            Assert.Equal(new[] { "RY", ".G" }, TestBoard.Draw(state));
+            Assert.Equal(new[] { "YS", "RS", ".S" }, TestBoard.Draw(state));
         }
 
         /// <summary>占 2×2 的障碍：默认同一次攻击只扣一点；带「按格受伤」的，盖住几格扣几点。</summary>
@@ -132,10 +132,10 @@ namespace Match3.Tests
         [InlineData(0, -1, Reject.NoCell)]
         [InlineData(5, 8, Reject.NoCell)]
         [InlineData(1, 2, Reject.NotSwappable)]  // 石头不能换
-        [InlineData(4, 3, Reject.NotSwappable)]  // 空格
+        [InlineData(1, 0, Reject.NotSwappable)]  // 空格
         public void Impossible_swaps_are_refused(int from, int to, Reject reason)
         {
-            var state = runner.NewGame(TestBoard.Config(new[] { "SGS", ".YR" }), 1);
+            var state = runner.NewGame(TestBoard.Config(new[] { ".GS", "SYR" }), 1);
             Assert.Equal(reason, runner.Step(state, PlayerInput.Swap(from, to)).Reject);
         }
 
@@ -151,18 +151,16 @@ namespace Match3.Tests
         public void Fruit_falls_past_holes_but_not_past_fixed_pieces()
         {
             var state = runner.NewGame(TestBoard.Config(new[] { "RG", "YS", " .", ".." }), 1);
-            Assert.Equal(new[] { ".G", "RS", " .", "Y." }, TestBoard.Draw(state));
+            Assert.Equal(new[] { ".G", ".S", " .", "YR" }, TestBoard.Draw(state));   // G 被石头挡住；石头底下由 R 滑过来补
         }
 
         [Fact]
-        public void New_fruit_comes_from_the_top_until_something_is_in_the_way()
+        public void New_fruit_comes_from_the_top_and_goes_around_what_is_in_the_way()
         {
             var state = runner.NewGame(TestBoard.Config(new[] { "..", "S.", ".." }, refill: true), 1);
             var rows = TestBoard.Draw(state);
-            Assert.NotEqual('.', rows[0][0]);
             Assert.Equal('S', rows[1][0]);
-            Assert.Equal('.', rows[2][0]);
-            Assert.DoesNotContain('.', rows.Select(r => r[1]));
+            Assert.DoesNotContain('.', string.Concat(rows));
         }
 
         [Fact]

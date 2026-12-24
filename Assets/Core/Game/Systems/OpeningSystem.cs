@@ -13,24 +13,21 @@ namespace Match3.Game
         const int MaxPasses = 50, MaxDraws = 20;
 
         readonly FallSystem fall;
-        readonly RefillSystem refill;
         readonly ActionSystem action;
         readonly HashSet<Entity> chosen = new HashSet<Entity>();   // 关卡指定了颜色的
         readonly List<Entity> loose = new List<Entity>();          // 颜色可以换的
 
-        public OpeningSystem(FallSystem fall, RefillSystem refill, ActionSystem action)
+        public OpeningSystem(FallSystem fall, ActionSystem action)
         {
             this.fall = fall;
-            this.refill = refill;
             this.action = action;
         }
 
         public void Run(GameState state)
         {
             Lay(state);
-            foreach (int cell in state.Config.Level.RandomCells) Lifecycle.Spawn(state, RefillSystem.PickPiece(state), cell);
+            foreach (int cell in state.Config.Level.RandomCells) Lifecycle.Spawn(state, FallSystem.PickPiece(state), cell);
             fall.Run(state);
-            refill.Run(state);
 
             FindLoose(state);
             for (int draw = 1; AvoidMatches(state) && loose.Count > 0 && draw < MaxDraws && !action.AnyMove(state); draw++)

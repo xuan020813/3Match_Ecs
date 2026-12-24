@@ -24,9 +24,17 @@ namespace Match3.Game
         Merged,
         /// <summary>寻路：已经死亡的 Entity 从 From 飞到 To，紧接着在那里结算一次攻击。Piece 是它的种类，Traits 是它的颜色和方向。</summary>
         Flew,
-        /// <summary>Entity 从 From 掉到 To。</summary>
+        /// <summary>
+        /// Entity 从 From 掉到 To，这是它这次下落里的一段：同一列的是一路直落，中间没有格子的地方也穿过去；差一列的是往斜下方滑一格。
+        /// Value 是从第几步开始走，一步走一行，走完就到。占两格的，From 和 To 都是左上角那一格。跟着走的覆盖物有它自己的，走法和下面那一颗一样。
+        /// <para>一次下落是连着的一批：全部的 <see cref="Fell"/>，和从顶上进来的 <see cref="Spawned"/>。步数每一批从 1 数起，
+        /// 照同一个时钟播，同一层里什么时候都不会有两颗在同一格，只有下落通道那一格会有别的穿过去。一颗棋子可以有好几段，先发生的记在前面，中间可以停。</para>
+        /// </summary>
         Fell,
-        /// <summary>新棋子 Entity 出现在 To 格。From 是它在顶上排第几个：−1 是第一个，−2 是第二个；直接出现在格子里的是 0。Piece 是它的种类，Traits 是它的颜色和方向。</summary>
+        /// <summary>
+        /// 新棋子 Entity 出现在 To 格，Piece 是它的种类，Traits 是它的颜色和方向。直接出现在格子里的，From 是 0。
+        /// 从顶上进来的，From 是负数：这次下落开始时，它排在棋盘上面第几行，−1 紧挨着第 0 行；从第 1 步起（Value 是 1）一步走一行，直落到 To。之后还可以有它的 <see cref="Fell"/>。
+        /// </summary>
         Spawned,
         /// <summary>
         /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了。
@@ -81,15 +89,18 @@ namespace Match3.Game
         internal static GameEvent Left(Entity entity, int cell) => new GameEvent(EventKind.Left, entity, cell);
         internal static GameEvent Merged(Entity entity, int from, int to) => new GameEvent(EventKind.Merged, entity, to, from);
         internal static GameEvent Flew(Entity entity, int piece, Traits traits, int from, int to) => new GameEvent(EventKind.Flew, entity, to, from, piece: piece, traits: traits);
-        internal static GameEvent Fell(Entity entity, int from, int to) => new GameEvent(EventKind.Fell, entity, to, from);
+        internal static GameEvent Fell(Entity entity, int from, int to, int step) => new GameEvent(EventKind.Fell, entity, to, from, value: step);
         internal static GameEvent Spawned(Entity entity, int from, int to, int piece, Traits traits)
-            => new GameEvent(EventKind.Spawned, entity, to, from, piece: piece, traits: traits);
+            => new GameEvent(EventKind.Spawned, entity, to, from, value: from < 0 ? 1 : 0, piece: piece, traits: traits);
         internal static GameEvent Released(Entity entity, Entity source, int from, int to, int piece, Traits traits, int batch)
             => new GameEvent(EventKind.Released, entity, to, from, source, batch, piece: piece, traits: traits);
         internal static GameEvent Moved(Entity entity, int from, int to, int batch) => new GameEvent(EventKind.Moved, entity, to, from, value: batch);
         internal static GameEvent Healed(Entity entity, int cell, int health) => new GameEvent(EventKind.Healed, entity, cell, value: health);
         internal static GameEvent Recolored(Entity entity, int cell, Traits traits) => new GameEvent(EventKind.Recolored, entity, cell, traits: traits);
         internal static GameEvent GoalChanged(int goal, int left, Entity entity, int cell) => new GameEvent(EventKind.GoalChanged, entity, goal, cell, value: left);
+
+        /// <summary>同一件事，只是接着落到了更下面。</summary>
+        internal GameEvent Onto(int to) => new GameEvent(Kind, Entity, to, From, Other, Value, Damage, Piece, Traits);
 
         public override string ToString()
         {
@@ -100,8 +111,8 @@ namespace Match3.Game
                 case EventKind.Damaged: return "挨打 " + Entity + " @" + To + " 剩 " + Value;
                 case EventKind.Merged: return "合成 " + Entity + " " + From + "→" + To;
                 case EventKind.Flew: return "寻路 " + Entity + " " + From + "→" + To;
-                case EventKind.Fell: return "下落 " + Entity + " " + From + "→" + To;
-                case EventKind.Spawned: return "补充 " + Entity + " →" + To + " 棋子 " + Piece + " " + Traits;
+                case EventKind.Fell: return "下落 " + Entity + " " + From + "→" + To + " 第 " + Value + " 步起";
+                case EventKind.Spawned: return "补充 " + Entity + " " + From + "→" + To + " 棋子 " + Piece + " " + Traits;
                 case EventKind.Released: return "放出 " + Entity + " 来自 " + Other + " " + From + "→" + To + " 棋子 " + Piece + " " + Traits + " 第 " + Value + " 批";
                 case EventKind.Moved: return "搬动 " + Entity + " " + From + "→" + To + " 第 " + Value + " 批";
                 case EventKind.Healed: return "回血 " + Entity + " @" + To + " 到 " + Value;
