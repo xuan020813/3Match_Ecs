@@ -90,6 +90,23 @@ namespace Match3.Tests
             Assert.Equal(1, TestBoard.GroundAt(state, 0));
         }
 
+        /// <summary>
+        /// 还没有轮到自己触发，就先被别的打掉了：那一下不能落到这一格剩下的东西上。
+        /// 稳炸弹打中彩球+炸弹和横火箭：红的先换成炸弹，火箭再把它炸掉，这时才轮到它自己触发。
+        /// </summary>
+        [Fact]
+        public void One_that_is_gone_before_it_sets_itself_off_leaves_the_ground_alone()
+        {
+            string[] main = { "1n-SSSR.", "SSSSSSSS" };
+            var state = Open(main, new[] { "......u.", "........" });
+            runner.Step(state, PlayerInput.Click(1));
+            Assert.Equal(7, TestBoard.GroundAt(state, 6));   // 火箭一下，换出来的炸弹炸一下
+
+            var plate = new PieceDef("plate", "铺板", new Blueprint(), Layer.Ground);   // 没有血量的，以前会出错
+            state = Open(main, new[] { "......?.", "........" }, custom: plate);
+            Assert.Equal(Reject.None, runner.Step(state, PlayerInput.Click(1)).Reject);
+        }
+
         /// <summary>彩球打掉的水果，下面的地面跟着挨打；换成炸弹的那一下不算，后来炸的才算。</summary>
         [Fact]
         public void The_ball_reaches_the_ground_but_a_conversion_does_not()

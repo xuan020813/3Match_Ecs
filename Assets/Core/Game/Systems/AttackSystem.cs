@@ -145,6 +145,11 @@ namespace Match3.Game
         void FindTargets(GameState state, in Attack attack, ReadOnlySpan<int> cells)
         {
             targets.Clear();
+            if (attack.Kind == DamageKinds.None && !attack.Source.IsNone)   // 自己触发的那一下只打它自己；还没有轮到就没了的，不算到这一格别的东西头上
+            {
+                if (state.World.IsAlive(attack.Source)) Find(state, attack, attack.Source, attack.Origin, attack.Kind);
+                return;
+            }
             if (!attack.Victim.IsNone) targets.Add(new Target { Entity = attack.Victim, Cell = attack.Origin, Kind = attack.Kind, Takes = true });
             for (int i = 0; i < cells.Length; i++) Find(state, attack, state.Board.Top(cells[i]), cells[i], KindAt(attack, cells.Length, i));
             for (int i = 0; i < cells.Length; i++)
@@ -153,7 +158,7 @@ namespace Match3.Game
                 var ground = state.Board.At(Layer.Ground, cells[i]);
                 if (ground.IsNone) continue;
                 var kind = KindAt(attack, cells.Length, i);
-                // 自己触发的那一下只打它自己。
+                // 沙盒里直接打掉的，只打最上面那个。
                 if (kind == DamageKinds.None ? state.Board.Top(cells[i]).IsNone : ReachesGround(state, cells[i])) Find(state, attack, ground, cells[i], kind);
             }
         }
