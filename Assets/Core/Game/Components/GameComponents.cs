@@ -28,6 +28,13 @@ namespace Match3.Game
             .Add<Regen>()
             .Add<ColorHit>()
             .Add<Container>()
+            .Add<ExitCollect>()
+            .Add<Climb>()
+            .Add<Belt>()
+            .Add<Spread>()
+            .Add<Producer>()
+            .Add<Becomes>()
+            .Add<Hides>()
             .Add<BlastStop>()
             .Add<RollUp>();
     }

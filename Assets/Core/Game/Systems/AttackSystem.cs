@@ -82,13 +82,13 @@ namespace Match3.Game
         }
 
         /// <summary>
-        /// 打到这一格，铺在地上的跟不跟着挨打：上面空着，或者是可匹配的、能触发的、铺给链条吃的，就打得到；别的都挡住，可匹配的上面盖着东西也算挡住。
+        /// 打到这一格，铺在地上的跟不跟着挨打：上面空着，或者是可匹配的、能触发的、要走到出口的、铺给链条吃的，就打得到；别的都挡住，可匹配的上面盖着东西也算挡住。
         /// 只看上面是什么，不看它这一下有没有受伤。
         /// </summary>
         public static bool ReachesGround(GameState state, int cell)
         {
             var top = state.Board.Top(cell);
-            return top.IsNone || state.World.Has<Trigger>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes) || ChainSystem.IsPath(state, top);
+            return top.IsNone || state.World.Has<Trigger>(top) || state.World.Has<ExitCollect>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes) || ChainSystem.IsPath(state, top);
         }
 
         /// <summary>最新的实体编号。编号比它大的，就是以后才出现的。</summary>
@@ -214,11 +214,11 @@ namespace Match3.Game
         void Hit(GameState state, in Attack attack, Entity entity, int cell, DamageKinds kind)
         {
             ref var health = ref state.World.Get<Health>(entity);
-            int before = health.Current;
+            int before = ShieldSystem.Behind(state.World, entity);
             if (health.Current == 0 || state.HitEnough.Contains(entity)) return;   // 打空了还留着的；这次攻击里挨够了的
             if (health.KeepsHealth == YesNo.No) health.Current = Math.Max(0, health.Current - attack.Damage);
             state.Events.Add(GameEvent.Damaged(entity, cell, health.Current, kind));
-            int lost = before - health.Current;
+            int lost = before - ShieldSystem.Behind(state.World, entity);
             Counts.Report(state, CountKind.Struck, entity, cell: cell);
             if (lost > 0) Counts.Report(state, CountKind.HealthLost, entity, lost, cell);
             state.Reactions.Hurt(state, entity, attack, kind, cell);

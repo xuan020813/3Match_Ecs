@@ -18,7 +18,7 @@ namespace Match3.Game
         Damaged,
         /// <summary>To 格的 Entity 死亡，随即从棋盘上拿走。Value 平常是 0；被放出来的棋子顶替时是那一批的批号，后面有同一批的 <see cref="Released"/> 落在它占的格上。</summary>
         Died,
-        /// <summary>To 格的 Entity 离场，但不是死亡。紧接着就是同一格的 <see cref="Spawned"/>，又没有 <see cref="Merged"/> 的，是原地变成了那一种；紧接着是别的 <see cref="Moved"/> 到这一格的，是被它吃掉了。</summary>
+        /// <summary>To 格的 Entity 离场，但不是死亡。紧接着就是同一格的 <see cref="Spawned"/>，又没有 <see cref="Merged"/> 的，是原地变成了那一种；紧接着是别的 <see cref="Moved"/> 到这一格的，是被它吃掉了；都不是的，就是自己走了，后面从顶上补到这一格的 <see cref="Spawned"/>（From 是负数）和它无关。</summary>
         Left,
         /// <summary>From 格的 Entity 合成到了 To 格，它自己已经死亡或马上离场。同一批都记完以后，To 格出现新棋子。</summary>
         Merged,
@@ -37,7 +37,7 @@ namespace Match3.Game
         /// </summary>
         Spawned,
         /// <summary>
-        /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了。
+        /// Other 在 From 格放出了新棋子 Entity，落到 To 格；From 和 To 相同就是原地出现。Other 可能早就死亡了；在出生格补一只的，没有 Other。
         /// 装在壳里的露出来也是这一条，Other 是刚死亡的壳。
         /// Piece 是它的种类，Traits 是它的颜色和方向，Value 是批号：批号相同的同时放出。
         /// </summary>
@@ -62,6 +62,14 @@ namespace Match3.Game
         ColorSpent,
         /// <summary>To 格铺上了水，原来没有。Entity 是谁铺的，可以已经死了；匹配铺的没有 Entity。连着的几条是同时铺的；攻击铺的，排在那一次攻击的全部结果后面。</summary>
         Watered,
+        /// <summary>To 格的 Entity 到了出口，被收走。后面紧跟着它推进的 <see cref="GoalChanged"/> 和它的 <see cref="Left"/>。</summary>
+        Exited,
+        /// <summary>To 格的 Entity 里面藏着的东西被拿出来了。紧跟在它挨打或死亡那一条后面。</summary>
+        Found,
+        /// <summary>回合结束时重新藏：To 格的 Entity 里面，Value 是 1 就是刚藏进去，0 就是清空了。连着的几条同时发生，先清空再藏。</summary>
+        Hid,
+        /// <summary>回合结束时，藏着的东西从 From 格的 Entity 跑到了 To 格的 Other 里。Value 是第几轮，从 1 数，同一轮的同时跑。</summary>
+        Ran,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -111,8 +119,11 @@ namespace Match3.Game
         internal static GameEvent Collected(Entity member, int cell, Entity cleared, int from, int left, in Collect collect)
             => new GameEvent(EventKind.Collected, member, cell, from, cleared, left, piece: collect.Piece, traits: new Traits(collect.Color));
         internal static GameEvent ColorSpent(Entity entity, int cell, Colors color, int left) => new GameEvent(EventKind.ColorSpent, entity, cell, value: left, traits: color);
-
         internal static GameEvent Watered(Entity source, int cell) => new GameEvent(EventKind.Watered, source, cell);
+        internal static GameEvent Exited(Entity entity, int cell) => new GameEvent(EventKind.Exited, entity, cell);
+        internal static GameEvent Found(Entity entity, int cell) => new GameEvent(EventKind.Found, entity, cell);
+        internal static GameEvent Hid(Entity entity, int cell, bool has) => new GameEvent(EventKind.Hid, entity, cell, value: has ? 1 : 0);
+        internal static GameEvent Ran(Entity from, Entity to, int fromCell, int toCell, int round) => new GameEvent(EventKind.Ran, from, toCell, fromCell, to, round);
 
         /// <summary>同一件事，只是接着落到了更下面。</summary>
         internal GameEvent Onto(int to) => new GameEvent(Kind, Entity, to, From, Other, Value, Damage, Piece, Traits);
@@ -136,6 +147,8 @@ namespace Match3.Game
                 case EventKind.Collected: return "收集 " + Other + " @" + From + " 给 " + Entity + " @" + To + " 棋子 " + Piece + " " + Traits + " 还差 " + Value;
                 case EventKind.ColorSpent: return "用掉颜色 " + Entity + " @" + To + " " + Traits + " 剩 " + Value;
                 case EventKind.Watered: return "铺水 @" + To + " 来自 " + Entity;
+                case EventKind.Hid: return (Value == 1 ? "藏进 " : "清空 ") + Entity + " @" + To;
+                case EventKind.Ran: return "跑动 " + Entity + "→" + Other + " " + From + "→" + To + " 第 " + Value + " 轮";
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

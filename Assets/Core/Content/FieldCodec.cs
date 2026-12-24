@@ -10,7 +10,7 @@ using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，「十字 3」这样的范围，排好先后的「终点规则」，每种颜色各几次，棋子的编号，没有选就是 null，还有一串棋子的编号。</summary>
+    /// <summary>参数在文件里怎么写、怎么读：整数、true 或 false、选项的名字、可以多选的一串名字，「十字 3」这样的范围，排好先后的「终点规则」，每种颜色各几次，棋子的编号，没有选就是 null，还有一串棋子的编号，和「不变」「离场」或者变成哪种棋子。</summary>
     static class FieldCodec
     {
         /// <summary>读不出来时返回 false，<paramref name="problem"/> 说明应该怎么写。</summary>
@@ -50,6 +50,15 @@ namespace Match3.Content
                 int at = IndexOf(token, ids);
                 if (at >= 0 || token.Type == JTokenType.Null) { value = PieceRef.To(at); return true; }
                 problem = "没有「" + token + "」这个棋子。不选就写 null，能选的有：" + string.Join("、", ids);
+                return false;
+            }
+            if (type == typeof(Fate))
+            {
+                string text = token.Type == JTokenType.String ? (string)token : null;
+                int at = IndexOf(token, ids);
+                value = text == Fate.LeavesName ? Fate.Leaves : Fate.Turns(PieceRef.To(at));
+                if (at >= 0 || text == Fate.LeavesName || text == Fate.StaysName) return true;
+                problem = "要写「" + Fate.StaysName + "」「" + Fate.LeavesName + "」，或者变成哪种棋子，能选的有：" + string.Join("、", ids);
                 return false;
             }
             if (type == typeof(PieceSet))
@@ -160,6 +169,11 @@ namespace Match3.Content
             if (type == typeof(Area)) return Quote(value.ToString());
             if (type == typeof(SeekOrder)) return "[" + string.Join(", ", ((SeekOrder)value).ToList().Select(rule => Write(rule, typeof(SeekRule)))) + "]";
             if (type == typeof(PieceRef)) return ((PieceRef)value).IsNone ? "null" : Quote(ids[((PieceRef)value).Index]);
+            if (type == typeof(Fate))
+            {
+                var fate = (Fate)value;
+                return Quote(fate.IsLeave ? Fate.LeavesName : fate.IsStay ? Fate.StaysName : ids[fate.Into.Index]);
+            }
             // 照编号排，不照第几个：给的棋子列表不一样时，写出来的也一样。
             if (type == typeof(PieceSet)) return "[" + string.Join(", ", ((PieceSet)value).ToList().Select(at => ids[at]).OrderBy(id => id, StringComparer.Ordinal).Select(Quote)) + "]";
             if (type == typeof(ColorCounts))

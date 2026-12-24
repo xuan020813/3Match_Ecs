@@ -22,7 +22,7 @@ namespace Match3.Game
             Free,
             /// <summary>上面的棋子能掉。</summary>
             Loose,
-            /// <summary>上面的棋子掉不了。</summary>
+            /// <summary>上面的棋子掉不了。空着，可是只容得下指定棋子的也是：落不进来，上面的停在它上面，下面的从旁边补。</summary>
             Stuck,
         }
 
@@ -195,7 +195,7 @@ namespace Match3.Game
         void Enter(GameState state, int cell, int step)
         {
             int y = state.Board.Y(cell), arrival = Math.Max(Math.Max(y, since[cell]) + 1, step);
-            Lifecycle.Spawn(state, PickPiece(state), cell, entrance: y - arrival);
+            Lifecycle.Spawn(state, BecomesSystem.Refilled(state, PickPiece(state)), cell, entrance: y - arrival);
             since[cell] = arrival;
             segments[cell] = state.Events.Count - 1;
             Look(state, cell);
@@ -247,7 +247,7 @@ namespace Match3.Game
             bool falls = !piece.IsNone && unit.Width * unit.Height <= 2 && state.World.Has<Fallable>(piece);
             mates[cell] = !falls || unit.IsSingleCell ? cell : cell == unit.Cell ? cell + (unit.Width == 2 ? 1 : state.Board.Width) : unit.Cell;
             spots[cell] = !state.Board.Exists(cell) ? Spot.Gap
-                : pressed ? Spot.Stuck
+                : pressed || (piece.IsNone && BeltSystem.KeepsOut(state, cell)) ? Spot.Stuck
                 : piece.IsNone ? Spot.Free
                 : state.World.Has<Passage>(piece) ? Spot.Gap
                 : falls ? Spot.Loose : Spot.Stuck;
