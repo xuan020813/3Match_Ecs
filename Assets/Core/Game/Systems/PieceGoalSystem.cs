@@ -43,7 +43,7 @@ namespace Match3.Game
             {
                 var members = Members(state, group.Group);
                 if (members.Count == 0 || !state.World.Get<PieceGoal>(members[0]).Left.IsDone) continue;
-                foreach (var member in members) if (state.World.IsAlive(member)) Lifecycle.Die(state, member);
+                Lifecycle.DieTogether(state, members);
             }
         }
 

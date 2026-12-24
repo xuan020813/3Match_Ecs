@@ -61,7 +61,7 @@ namespace Match3.Tests
                 Assert.Equal((AreaShape.Cross, 3, 1), (blast.Area.Shape, blast.Area.Size, blast.Damage));
                 Assert.True(pack.PieceDefs[piece].Components.TryGet(out Seek seek));
                 Assert.Equal((times, DamageKinds.Explosion, AreaShape.Cell, 1), (seek.Count, seek.Kind, seek.Area.Shape, seek.Damage));
-                Assert.Equal(TestBoard.Usual, seek.Order.ToList());
+                Assert.Equal(new[] { SeekRule.Cover, SeekRule.Goal, SeekRule.Obstacle, SeekRule.ExplosionOnly, SeekRule.LowestHealth }, seek.Order.ToList());
             }
             Assert.True(pack.PieceDefs[drone].Components.TryGet(out Trigger trigger));
             Assert.Equal((YesNo.Yes, YesNo.Yes), (trigger.OnClick, trigger.OnSwap));
@@ -200,7 +200,7 @@ namespace Match3.Tests
         [Theory]
         [InlineData("pieces/test-blaster", "方形 5", "方形 4", "没法以占 1x1 的棋子为中心")]
         [InlineData("pieces/test-blaster", "单格", "十字 2", "没法以一格为中心")]
-        [InlineData("pieces/test-blaster", "\"方形 5\"", "5", "「范围」要写成 单格、方形 3、十字 3、整排、行列十字 3、全盘 这样")]
+        [InlineData("pieces/test-blaster", "\"方形 5\"", "5", "「范围」要写成 单格、方形 3、十字 3、整排、行列十字 3、全盘、向前一排 这样")]
         [InlineData("pieces/test-blaster", "方形 5", "方形", "「范围」要写成")]
         [InlineData("pieces/test-blaster", "方形 5", "行列十字 2", "没法以占 1x1 的棋子为中心")]
         [InlineData("pieces/test-blaster", "方形 5", "整排", "「爆炸」的范围选了「整排」，就需要「方向-横竖」")]

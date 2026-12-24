@@ -45,20 +45,27 @@ namespace Match3.Client
         readonly Dictionary<PieceLook, PieceLook> made = new Dictionary<PieceLook, PieceLook>();   // 预制体 → 用到时才创建的那一个，以后留着
         PieceLook now;
         Traits traits;
+        int health;
 
         /// <summary>现在用的是哪个外观预制体，没有就是 null。</summary>
         public PieceLook Shown { get; private set; }
 
-        public override void OnShow(PieceDef piece, Traits newTraits, int health)
+        public override void OnShow(PieceDef piece, Traits newTraits, int newHealth)
         {
-            traits = newTraits;
-            Use(Pick(health));
+            (traits, health) = (newTraits, newHealth);
+            Use(Pick());
             if (now != null) now.Rest();
         }
 
-        public override void OnHurt(int left)
+        public override void OnHurt(int left) => Change(traits, left);
+        public override void OnHealed(int newHealth) => Change(traits, newHealth);
+        public override void OnRecolored(Traits newTraits) => Change(newTraits, health);
+
+        /// <summary>要用的还是同一个，就不打断它正在播的。</summary>
+        void Change(Traits newTraits, int newHealth)
         {
-            var next = Pick(left);
+            (traits, health) = (newTraits, newHealth);
+            var next = Pick();
             if (next == Shown) return;
             Use(next);
             if (now != null) now.Rest();
@@ -70,7 +77,7 @@ namespace Match3.Client
         internal void Perform(AnimationClip clip) { if (now != null) now.Perform(clip); }
         internal void Highlight(bool on) { if (now != null) now.Highlight(on); }
 
-        PieceLook Pick(int health)
+        PieceLook Pick()
         {
             Row best = null;
             foreach (var row in rows)

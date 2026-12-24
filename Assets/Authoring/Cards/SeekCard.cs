@@ -10,7 +10,7 @@ namespace Match3.Authoring
 #if UNITY_EDITOR
         protected override Seek Blank => new Seek
         {
-            Order = new SeekOrder(new[] { SeekRule.Cover, SeekRule.Obstacle, SeekRule.ExplosionOnly, SeekRule.LowestHealth }),
+            Order = new SeekOrder(new[] { SeekRule.Cover, SeekRule.Goal, SeekRule.Obstacle, SeekRule.ExplosionOnly, SeekRule.LowestHealth }),
             Count = 1,
             Kind = DamageKinds.Explosion,
             Area = new Area(AreaShape.Cell),

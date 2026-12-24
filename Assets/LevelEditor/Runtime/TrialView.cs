@@ -144,6 +144,7 @@ namespace Match3.LevelEditor
             else Frame.Unmark("selected");
             if (!play.Over || board.Busy || endSeen || watched != null) return;
             endSeen = true;
+            end.Q<Label>(className: "end-title").text = play.State.Outcome == Outcome.Won ? "目标完成了" : "步数用完了";
             end.style.display = DisplayStyle.Flex;
         }
 

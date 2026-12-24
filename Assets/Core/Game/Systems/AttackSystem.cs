@@ -21,12 +21,13 @@ namespace Match3.Game
             public bool Takes;
             /// <summary>已经挨过这一下。</summary>
             public bool Struck;
-            /// <summary>整条只算一下的链条，它是哪一组的；不是就是 0。「两端都是头」的，两头各算各的。</summary>
-            public int Chain;
+            /// <summary>整组只算一下的，它是哪一组的；各算各的就是 0。链条和「整片收起」的整组只算一下，「两端都是头」的两头各算各的。</summary>
+            public int Shared;
         }
 
         readonly List<Target> targets = new List<Target>();
         readonly List<Entity> made = new List<Entity>();   // 这次攻击里换上来的
+        int[] reached = new int[0];   // 有挡住的时候，还打得到哪几格
         readonly WaterSystem water = new WaterSystem();
 
         /// <summary>结算到队列清空为止，包括途中新排进来的。给了 <paramref name="count"/> 就只结算这么多次。</summary>
@@ -35,10 +36,18 @@ namespace Match3.Game
             while (count-- > 0 && state.Attacks.TryDequeue(out var attack, out var cells))
             {
                 state.Events.Add(GameEvent.Attacked(attack));
+                if (BlastLines.AnyStop(state, attack.Start.Area.Shape)) cells = Reached(state, attack, cells);
+                if (attack.UntilEmpty)
+                {
+                    targets.Clear();
+                    foreach (int cell in cells) HitUntilEmpty(state, attack, cell);
+                    water.Spread(state, attack);
+                    continue;
+                }
                 state.HitEnough.Clear();
                 FindTargets(state, attack, cells);
                 water.Look(state, attack, cells);
-                int newest = state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
+                int newest = Newest(state);
                 for (int i = 0; i < targets.Count; i++)   // 打的时候后面还会添上
                 {
                     var target = targets[i];
@@ -48,11 +57,12 @@ namespace Match3.Game
                         if (!StruckBefore(i, entity)) LookAgain(state, attack, target, newest);
                         continue;
                     }
-                    if (!target.Takes || (target.Chain != 0 && StruckBefore(i, chain: target.Chain))) continue;
+                    if (!target.Takes || (target.Shared != 0 && StruckBefore(i, shared: target.Shared))) continue;
                     target.Struck = true;
                     targets[i] = target;
+                    if (entity == attack.Victim) Lifecycle.Die(state, entity);
                     // 颜色和方向不沿用，每一颗都重新随机。
-                    if (!attack.Into.IsNone && target.Kind == attack.Kind && CanConvert(state, entity)) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
+                    else if (!attack.Into.IsNone && target.Kind == attack.Kind && CanConvert(state, entity)) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
                     else Hit(state, attack, entity, target.Cell, target.Kind);
                 }
                 if (!attack.Into.IsNone) SetOffMade(state, attack);
@@ -72,18 +82,70 @@ namespace Match3.Game
         }
 
         /// <summary>
-        /// 打到这一格，铺在地上的跟不跟着挨打：上面空着，或者是可匹配的、能触发的、要走到出口的，就打得到；别的都挡住，可匹配的上面盖着东西也算挡住。
+        /// 打到这一格，铺在地上的跟不跟着挨打：上面空着，或者是可匹配的、能触发的、要走到出口的、铺给链条吃的，就打得到；别的都挡住，可匹配的上面盖着东西也算挡住。
         /// 只看上面是什么，不看它这一下有没有受伤。
         /// </summary>
         public static bool ReachesGround(GameState state, int cell)
         {
             var top = state.Board.Top(cell);
-            return top.IsNone || state.World.Has<Trigger>(top) || state.World.Has<ExitCollect>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes);
+            return top.IsNone || state.World.Has<Trigger>(top) || state.World.Has<ExitCollect>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes) || ChainSystem.IsPath(state, top);
+        }
+
+        /// <summary>最新的实体编号。编号比它大的，就是以后才出现的。</summary>
+        static int Newest(GameState state) => state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
+
+        /// <summary>
+        /// 停在这一格，打一下看一下：有什么变了就接着打，没有就算打完了。先打上面的，再打它们不挡着的地面。
+        /// 到了以后才出现在这一格的不打；装在壳里的本来就在，露出来接着打。
+        /// </summary>
+        void HitUntilEmpty(GameState state, in Attack attack, int cell)
+        {
+            int newest = Newest(state);
+            while (Changes(state, attack, state.Board.Top(cell), cell, newest)) { }
+            if (!ReachesGround(state, cell)) return;
+            while (Changes(state, attack, state.Board.At(Layer.Ground, cell), cell, newest)) { }
+            water.Look(state, attack, cell, attack.Kind);   // 打完才看：碎了的雪面不再占着地面
+        }
+
+        /// <summary>
+        /// 打它一下，返回有没有让什么变了。只看结果，不认是哪个组件：它的血少了，它不在这里了，或者有谁因此没了，例如链条短了一节。
+        /// 只是挨了一下不算，打空以后又回满的也不算。每一下都是新的一次，所以整条只算一下的链条，每一下也都短一节。
+        /// </summary>
+        bool Changes(GameState state, in Attack attack, Entity entity, int cell, int newest)
+        {
+            if (entity.IsNone || entity.Id > newest || StruckElsewhere(state, entity, cell) || !Accepts(state, entity, attack.Kind, attack.Color)) return false;
+            targets.Add(new Target { Entity = entity, Cell = cell, Struck = true });
+            state.HitEnough.Clear();
+            int health = state.World.Get<Health>(entity).Current, stood = state.World.Get<Unit>(entity).Cell, events = state.Events.Count;
+            Hit(state, attack, entity, cell, attack.Kind);
+            if (!state.World.IsAlive(entity) || state.World.Get<Health>(entity).Current < health || state.World.Get<Unit>(entity).Cell != stood) return true;
+            for (int i = events; i < state.Events.Count; i++)
+            {
+                var happened = state.Events[i];
+                if ((happened.Kind == EventKind.Died && happened.Value == 0) || happened.Kind == EventKind.Left) return true;   // 被放出来的顶替掉的不算
+            }
+            return false;
+        }
+
+        /// <summary>在前面的格挨过了，又碰到它：走过来的，或者占多格、不按格受伤的。</summary>
+        bool StruckElsewhere(GameState state, Entity entity, int cell)
+        {
+            if (!state.World.Get<Unit>(entity).IsSingleCell && state.World.Has<HitPerCell>(entity)) return false;
+            foreach (var target in targets) if (target.Entity == entity && target.Cell != cell) return true;
+            return false;
+        }
+
+        ReadOnlySpan<int> Reached(GameState state, in Attack attack, ReadOnlySpan<int> cells)
+        {
+            if (reached.Length < cells.Length) reached = new int[state.Board.CellCount];
+            cells.CopyTo(reached);
+            return new ReadOnlySpan<int>(reached, 0, BlastLines.Trim(state, attack.Origin, attack.Start, reached.AsSpan(0, cells.Length)));
         }
 
         void FindTargets(GameState state, in Attack attack, ReadOnlySpan<int> cells)
         {
             targets.Clear();
+            if (!attack.Victim.IsNone) targets.Add(new Target { Entity = attack.Victim, Cell = attack.Origin, Kind = attack.Kind, Takes = true });
             for (int i = 0; i < cells.Length; i++) Find(state, attack, state.Board.Top(cells[i]), cells[i], KindAt(attack, cells.Length, i));
             for (int i = 0; i < cells.Length; i++)
             {
@@ -108,11 +170,12 @@ namespace Match3.Game
 
         void Find(GameState state, in Attack attack, Entity entity, int cell, DamageKinds kind)
         {
-            if (entity.IsNone) return;
+            if (entity.IsNone || entity == attack.Victim) return;
             bool takes = kind == DamageKinds.None || Accepts(state, entity, kind, attack.Color);   // None 是自己触发的，不问吃哪类
             // 占多格的棋子会被找到好几次：默认只算一次，带「按格受伤」的才每格都算。
             if (!state.World.Get<Unit>(entity).IsSingleCell && Found(entity) && !state.World.Has<HitPerCell>(entity)) takes = false;
-            targets.Add(new Target { Entity = entity, Cell = cell, Kind = kind, Takes = takes, Chain = state.World.TryGet(entity, out Chain chain) && chain.Kind != ChainKind.BothEnds ? Groups.Of(state, entity) : 0 });
+            bool shared = state.World.Has<RollUp>(entity) || (state.World.TryGet(entity, out Chain chain) && chain.Kind != ChainKind.BothEnds);
+            targets.Add(new Target { Entity = entity, Cell = cell, Kind = kind, Takes = takes, Shared = shared ? Groups.Of(state, entity) : 0 });
         }
 
         /// <param name="cell">只看这一格；不给就是哪一格都算。</param>
@@ -122,10 +185,10 @@ namespace Match3.Game
             return false;
         }
 
-        /// <summary>第 <paramref name="count"/> 个以前，它挨过没有，或者这条链的哪一节挨过没有。</summary>
-        bool StruckBefore(int count, Entity entity = default, int chain = 0)
+        /// <summary>第 <paramref name="count"/> 个以前，它挨过没有，或者整组只算一下的，这一组有谁挨过没有。</summary>
+        bool StruckBefore(int count, Entity entity = default, int shared = 0)
         {
-            for (int i = 0; i < count; i++) if (targets[i].Struck && (chain != 0 ? targets[i].Chain == chain : targets[i].Entity == entity)) return true;
+            for (int i = 0; i < count; i++) if (targets[i].Struck && (shared != 0 ? targets[i].Shared == shared : targets[i].Entity == entity)) return true;
             return false;
         }
 
