@@ -23,7 +23,8 @@ namespace Match3.Game
                 foreach (var (entity, cell, kind) in targets)
                 {
                     if (!state.World.IsAlive(entity)) continue;
-                    if (!attack.Into.IsNone && kind == attack.Kind && BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece])) Replace(state, attack, entity, cell);
+                    // 颜色和方向不沿用，每一颗都重新随机。
+                    if (!attack.Into.IsNone && kind == attack.Kind && BoardRules.CanMake(state.Config.Pieces[state.World.Get<Unit>(entity).Piece])) made.Add(BoardActions.Turn(state, entity, attack.Into.Index, default));
                     else Hit(state, attack, entity, cell, kind);
                 }
                 if (!attack.Into.IsNone) SetOffMade(state, attack);
@@ -81,13 +82,6 @@ namespace Match3.Game
         {
             for (int i = 0; i < targets.Count; i++) if (targets[i].Entity == entity) return true;
             return false;
-        }
-
-        /// <summary>原地换成别的棋子。不是死亡，它自己的效果不会发生。</summary>
-        void Replace(GameState state, in Attack attack, Entity entity, int cell)
-        {
-            Lifecycle.Leave(state, entity);
-            made.Add(Lifecycle.Spawn(state, attack.Into.Index, cell));
         }
 
         /// <summary>发起的那一格也放上一个，然后全部一起触发：先都扣血，它们引起的攻击排在后面。</summary>

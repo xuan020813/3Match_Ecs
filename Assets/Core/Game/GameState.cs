@@ -35,6 +35,8 @@ namespace Match3.Game
         internal EventQueue<SeekShot> Seeks { get; } = new EventQueue<SeekShot>();
         /// <summary>这一轮刚合成出来的：下落之前什么伤害都不受，免得刚生成就被引爆。自己触发不算受伤。一步走完时总是空的。</summary>
         internal List<Entity> JustMade { get; } = new List<Entity>();
+        /// <summary>已经开始过几批动作，见 <see cref="BoardActions.NewBatch"/>。只给画面认哪些是同时的，不算局面。</summary>
+        internal int Batches { get; set; }
         /// <summary>这一步里发生的事。</summary>
         public EventLog<GameEvent> Events { get; } = new EventLog<GameEvent>();
 

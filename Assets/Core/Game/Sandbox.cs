@@ -24,17 +24,8 @@ namespace Match3.Game
         /// <summary>这个棋子能不能放在这里：每一格都在棋盘里，而且同一层还空着。</summary>
         public bool Fits(int piece, int cell)
         {
-            var board = State.Board;
             var def = State.Config.Pieces[piece];
-            for (int y = 0; y < def.Height; y++)
-                for (int x = 0; x < def.Width; x++)
-                {
-                    int column = board.X(cell) + x, row = board.Y(cell) + y;
-                    if (cell < 0 || !board.Inside(column, row)) return false;
-                    int at = board.Cell(column, row);
-                    if (!board.Exists(at) || !board.At(def.Layer, at).IsNone) return false;
-                }
-            return true;
+            return State.Board.IsFree(new Unit { Cell = cell, Layer = def.Layer, Width = def.Width, Height = def.Height });
         }
 
         /// <summary>放一个棋子，算到盘面稳定：下面空着就会掉下去。要先用 <see cref="Fits"/> 确认放得下。</summary>

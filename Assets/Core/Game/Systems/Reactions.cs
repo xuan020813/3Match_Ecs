@@ -31,7 +31,10 @@ namespace Match3.Game
     /// <summary>打空时：血量到 0，还没有死亡。返回 true 就留下：血量还是 0 的不再挨打，直到有人给它回血，或者让它死亡。</summary>
     public interface IOnEmptied : IReaction { bool OnEmptied(GameState state, Entity entity); }
 
-    /// <summary>棋子死亡，还没有从棋盘上拿走。离场不算死亡，不会通知。</summary>
+    /// <summary>
+    /// 棋子死亡：已经从棋盘上拿走，格子空出来了，组件都还在。离场不算死亡，不会通知。
+    /// 这时能发起攻击，也能在它自己那一格放出别的；往别处放出的，等「一轮打完」再放，免得打到一半换掉正要挨打的。
+    /// </summary>
     public interface IOnDied : IReaction { void OnDied(GameState state, Entity entity); }
 
     /// <summary>一轮打完：匹配、爆炸、寻路都结算完了，还没有下落。又发起了攻击，就打完再来一次。</summary>
