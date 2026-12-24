@@ -180,6 +180,11 @@ namespace Match3.Content
                 if (!piece.Components.TryGet(out Health hits) || hits.KeepsHealth == YesNo.No) file.Error("「链条」挨打变的是长短，「血量」要勾「不扣血」");
                 if (chain.Kind == ChainKind.TailRetracts && !piece.Components.Has(GameComponents.All.Get<PieceDirection>())) file.Error("「链条」选了「从尾巴往回收」，就需要「方向-四向」，每一节都朝着下一节");
             }
+            if (piece.Components.Has(GameComponents.All.Get<RollUp>()))
+            {
+                if (!piece.Components.TryGet(out Health hits) || hits.KeepsHealth == YesNo.No) file.Error("「整片收起」挨打收掉的是一整排，「血量」要勾「不扣血」");
+                if (piece.Width != 1 || piece.Height != 1) file.Error("「整片收起」只能给占 1x1 的棋子加");
+            }
             foreach (var (component, area) in new[] { ("爆炸", explosion.Area), ("寻路", seek.Area) })
                 if (area.NeedsAxis && !piece.Components.Has(GameComponents.All.Get<PieceAxis>())) file.Error("「" + component + "」的范围选了「" + area + "」，就需要「方向-横竖」");
         }

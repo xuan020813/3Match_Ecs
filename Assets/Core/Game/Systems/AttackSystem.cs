@@ -21,8 +21,8 @@ namespace Match3.Game
             public bool Takes;
             /// <summary>已经挨过这一下。</summary>
             public bool Struck;
-            /// <summary>整条只算一下的链条，它是哪一组的；不是就是 0。「两端都是头」的，两头各算各的。</summary>
-            public int Chain;
+            /// <summary>整组只算一下的，它是哪一组的；各算各的就是 0。链条和「整片收起」的整组只算一下，「两端都是头」的两头各算各的。</summary>
+            public int Shared;
         }
 
         readonly List<Target> targets = new List<Target>();
@@ -57,7 +57,7 @@ namespace Match3.Game
                         if (!StruckBefore(i, entity)) LookAgain(state, attack, target, newest);
                         continue;
                     }
-                    if (!target.Takes || (target.Chain != 0 && StruckBefore(i, chain: target.Chain))) continue;
+                    if (!target.Takes || (target.Shared != 0 && StruckBefore(i, shared: target.Shared))) continue;
                     target.Struck = true;
                     targets[i] = target;
                     if (entity == attack.Victim) Lifecycle.Die(state, entity);
@@ -174,7 +174,8 @@ namespace Match3.Game
             bool takes = kind == DamageKinds.None || Accepts(state, entity, kind, attack.Color);   // None 是自己触发的，不问吃哪类
             // 占多格的棋子会被找到好几次：默认只算一次，带「按格受伤」的才每格都算。
             if (!state.World.Get<Unit>(entity).IsSingleCell && Found(entity) && !state.World.Has<HitPerCell>(entity)) takes = false;
-            targets.Add(new Target { Entity = entity, Cell = cell, Kind = kind, Takes = takes, Chain = state.World.TryGet(entity, out Chain chain) && chain.Kind != ChainKind.BothEnds ? Groups.Of(state, entity) : 0 });
+            bool shared = state.World.Has<RollUp>(entity) || (state.World.TryGet(entity, out Chain chain) && chain.Kind != ChainKind.BothEnds);
+            targets.Add(new Target { Entity = entity, Cell = cell, Kind = kind, Takes = takes, Shared = shared ? Groups.Of(state, entity) : 0 });
         }
 
         /// <param name="cell">只看这一格；不给就是哪一格都算。</param>
@@ -184,10 +185,10 @@ namespace Match3.Game
             return false;
         }
 
-        /// <summary>第 <paramref name="count"/> 个以前，它挨过没有，或者这条链的哪一节挨过没有。</summary>
-        bool StruckBefore(int count, Entity entity = default, int chain = 0)
+        /// <summary>第 <paramref name="count"/> 个以前，它挨过没有，或者整组只算一下的，这一组有谁挨过没有。</summary>
+        bool StruckBefore(int count, Entity entity = default, int shared = 0)
         {
-            for (int i = 0; i < count; i++) if (targets[i].Struck && (chain != 0 ? targets[i].Chain == chain : targets[i].Entity == entity)) return true;
+            for (int i = 0; i < count; i++) if (targets[i].Struck && (shared != 0 ? targets[i].Shared == shared : targets[i].Entity == entity)) return true;
             return false;
         }
 
