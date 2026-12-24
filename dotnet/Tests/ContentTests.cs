@@ -61,7 +61,7 @@ namespace Match3.Tests
                 Assert.Equal((AreaShape.Cross, 3, 1), (blast.Area.Shape, blast.Area.Size, blast.Damage));
                 Assert.True(pack.PieceDefs[piece].Components.TryGet(out Seek seek));
                 Assert.Equal((times, DamageKinds.Explosion, AreaShape.Cell, 1), (seek.Count, seek.Kind, seek.Area.Shape, seek.Damage));
-                Assert.Equal(TestBoard.Usual, seek.Order.ToList());
+                Assert.Equal(new[] { SeekRule.Cover, SeekRule.Goal, SeekRule.Obstacle, SeekRule.ExplosionOnly, SeekRule.LowestHealth }, seek.Order.ToList());
             }
             Assert.True(pack.PieceDefs[drone].Components.TryGet(out Trigger trigger));
             Assert.Equal((YesNo.Yes, YesNo.Yes), (trigger.OnClick, trigger.OnSwap));

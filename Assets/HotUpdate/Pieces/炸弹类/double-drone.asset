@@ -31,6 +31,7 @@ MonoBehaviour:
         value:
           Max: 1
           Takes: 4
+          KeepsHealth: 0
     - rid: 2936638855388594596
       type: {class: ExplosionCard, ns: Match3.Authoring, asm: Match3.Authoring}
       data:
@@ -46,9 +47,10 @@ MonoBehaviour:
         value:
           Order:
             First: 1
-            Second: 2
-            Third: 3
-            Fourth: 4
+            Second: 5
+            Third: 2
+            Fourth: 3
+            Fifth: 4
           Count: 3
           Kind: 4
           Area:

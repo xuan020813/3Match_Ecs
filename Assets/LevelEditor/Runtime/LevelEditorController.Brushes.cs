@@ -217,17 +217,18 @@ namespace Match3.LevelEditor
         static VisualElement Choices(ComponentValue component, OpeningField field, List<Opening> settings, Action<int?> choose)
         {
             int at = settings.FindIndex(one => one.Field == field);
-            int? now = at < 0 ? (int?)null : settings[at].Value;
+            int? now = at < 0 ? (int?)null : (int)settings[at].Value;
             var line = new VisualElement();
             line.Add(Small(field.Name, "choice-label"));
             var row = new VisualElement();
             row.AddToClassList("choices");
             line.Add(row);
             row.Add(Choice(field.Otherwise, now == null, () => choose(null)));
-            int most = field.LimitOf(component.Boxed);
+            object limit = field.LimitOf(component.Boxed);
+            int most = field.Type == typeof(int) && limit != null ? (int)limit : int.MaxValue;
             if (field.Type == typeof(int) && most > MostButtons)
             {
-                var number = new IntegerField { value = now ?? most, isDelayed = true, tooltip = "1 到 " + most };
+                var number = new IntegerField { value = now ?? (limit == null ? 0 : most), isDelayed = true, tooltip = limit == null ? "不小于 1" : "1 到 " + most };
                 number.RegisterValueChangedCallback(e => choose(Mathf.Clamp(e.newValue, 1, most)));
                 row.Add(number);
             }

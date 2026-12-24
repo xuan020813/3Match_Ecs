@@ -25,7 +25,7 @@ namespace Match3.Client
         readonly Dictionary<int, float> ready = new Dictionary<int, float>();            // 实体 → 和它有关的上一件事什么时候演完
         readonly Dictionary<int, float> blasts = new Dictionary<int, float>();           // 爆炸过的实体 → 上一遍什么时候
         readonly Dictionary<int, GameEvent> poised = new Dictionary<int, GameEvent>();   // 核心里已经死亡，射完才不见的彩球 → 它的死亡
-        readonly HashSet<int> turned = new HashSet<int>();                               // 射中时就演掉的：第几个事件
+        readonly HashSet<int> planned = new HashSet<int>();                              // 射中时就演掉的，和跟着同一批排过的：第几个事件
         float[] cellReady = new float[0], gathered = new float[0];   // 每一格：上一件事什么时候演完；要在这里合成的什么时候到齐
         float settled, landed;   // 什么时候全部打完；上一个寻路的什么时候落地
         int flown;
@@ -56,7 +56,7 @@ namespace Match3.Client
             {
                 var e = events[i];
                 if (e.Kind == EventKind.Merged) merges.Add(e.Entity.Id, e.To);
-                if (e.Kind == EventKind.Spawned) newcomers.Add(e.Entity.Id, e.Piece);
+                if (e.Kind == EventKind.Spawned || e.Kind == EventKind.Released) newcomers.Add(e.Entity.Id, e.Piece);
                 if (IsVolley(e)) shooters.Add(e.Entity.Id);
                 if (e.Kind == EventKind.Flew || (IsOwnBlast(events, i) && !blasts.TryAdd(e.Entity.Id, 0f))) needed.Add(e.Entity.Id);
             }
@@ -70,14 +70,14 @@ namespace Match3.Client
             ready.Clear();
             blasts.Clear();
             poised.Clear();
-            turned.Clear();
+            planned.Clear();
             flown = 0;
             settled = begin;
             float start = begin;   // 正在排的这次攻击，什么时候打出去
             int center = -1;       // 从哪一格往外炸，不是爆炸就是 −1
             for (int i = first; i < end; i++)
             {
-                if (turned.Contains(i)) continue;
+                if (planned.Contains(i)) continue;
                 var e = events[i];
                 float at;
                 switch (e.Kind)
@@ -90,6 +90,19 @@ namespace Match3.Client
                         start = StartOfAttack(events, first, i);
                         center = e.Damage == DamageKinds.Explosion ? e.To : -1;
                         settled = Mathf.Max(settled, start);
+                        break;
+                    case EventKind.Released:
+                    case EventKind.Moved:
+                    case EventKind.Died when e.Value != 0:
+                        PlanBatch(events, i, end);
+                        break;
+                    case EventKind.Healed:
+                    case EventKind.Recolored:
+                        at = Mathf.Max(CausedAt(e.Entity), cellReady[e.To]);
+                        if (e.Kind == EventKind.Healed) agenda.Add(at, _ => Heal(e.Entity, e.Value));
+                        else agenda.Add(at, _ => Recolor(e.Entity, e.Traits));
+                        Occupy(e.Entity, e.To, at);
+                        last = Mathf.Max(last, at);
                         break;
                     case EventKind.Damaged:
                     case EventKind.Died:
@@ -178,14 +191,55 @@ namespace Match3.Client
                 free = at + (died ? timing.Merge : timing.Swap);
                 gathered[target] = Mathf.Max(gathered[target], free);
             }
-            var def = state.Config.Pieces[KindOf(e.Entity)];
-            for (int y = 0; y < def.Height; y++)
-                for (int x = 0; x < def.Width; x++)
+            bool holdsCell = state.Config.Pieces[KindOf(e.Entity)].Layer != Layer.Ground;
+            foreach (int cell in CellsOf(e.Entity, e.To))
+            {
+                Occupy(e.Entity, cell, at);
+                if (holdsCell) holds.Hold(cell, free);
+            }
+        }
+
+        /// <summary>
+        /// 同一批放出来的、搬动的一起动身：谁放的、动的那几颗，和要去的格子，都演完前面的事才动。
+        /// 被顶替的留在原地，等新的那颗落到它身上再不见。
+        /// </summary>
+        /// <param name="first">这一批的头一件是第几个事件。</param>
+        void PlanBatch(IReadOnlyList<GameEvent> events, int first, int end)
+        {
+            var batch = new List<GameEvent>();
+            float start = begin;
+            for (int i = first; i < end && events[i].Kind != EventKind.Attacked && events[i].Kind != EventKind.Flew; i++)
+            {
+                var e = events[i];
+                if (e.Value != events[first].Value || (e.Kind != EventKind.Released && e.Kind != EventKind.Moved && e.Kind != EventKind.Died)) continue;
+                planned.Add(i);
+                batch.Add(e);
+                start = Mathf.Max(start, e.Kind == EventKind.Died ? ReadyOf(e.Entity) : Mathf.Max(CausedAt(e.Kind == EventKind.Released ? e.Other : e.Entity), cellReady[e.From]));
+                foreach (int cell in CellsOf(e.Entity, e.To)) start = Mathf.Max(start, cellReady[cell]);
+            }
+            foreach (var e in batch)
+            {
+                if (e.Kind == EventKind.Died) continue;
+                bool released = e.Kind == EventKind.Released;
+                float seconds = !released ? timing.Move : e.From == e.To ? timing.Grow : timing.Release, landing = start + seconds;
+                if (released) agenda.Add(start, time => Emerge(e, time, seconds));
+                else
                 {
-                    int cell = e.To + state.Board.Cell(x, y);
-                    Occupy(e.Entity, cell, at);
-                    if (def.Layer != Layer.Ground) holds.Hold(cell, free);
+                    agenda.Add(start, time => Move(e, time));
+                    foreach (int cell in CellsOf(e.Entity, e.From)) Occupy(e.Entity, cell, start);
                 }
+                foreach (int cell in CellsOf(e.Entity, e.To)) Occupy(e.Entity, cell, landing);
+                settled = Mathf.Max(settled, landing);
+            }
+            foreach (var e in batch)
+            {
+                if (e.Kind != EventKind.Died) continue;
+                float landing = start;
+                foreach (int cell in CellsOf(e.Entity, e.To)) landing = Mathf.Max(landing, cellReady[cell]);
+                agenda.Add(landing, time => Vanish(e, time));
+                Occupy(e.Entity, e.To, landing);
+            }
+            last = Mathf.Max(last, settled);
         }
 
         /// <summary>
@@ -211,13 +265,13 @@ namespace Match3.Client
                 var struck = target.Entity;
                 float landing = start + look.LandingOf(shot);
                 agenda.Add(start + look.StartOf(shot), time => ShootAt(ball, target.To, time));
-                if (target.Kind == EventKind.Left)
+                if (target.Kind == EventKind.Left)   // 被转换的
                 {
                     var made = events[index + 1];
                     struck = made.Entity;
                     agenda.Add(landing, _ => Turn(target, made));
-                    turned.Add(index);
-                    turned.Add(index + 1);
+                    planned.Add(index);
+                    planned.Add(index + 1);
                     Occupy(struck, made.To, stop);
                 }
                 agenda.Add(landing, _ => Strike(ball, struck, stop));
@@ -273,6 +327,9 @@ namespace Match3.Client
         /// <summary>这个棋子什么时候能演下一件事。</summary>
         float ReadyOf(Entity entity) => ready.TryGetValue(entity.Id, out float at) ? Mathf.Max(begin, at) : begin;
 
+        /// <summary>由它引起的事最早什么时候演：等它这一轮里演过的。它这一轮什么也没有演过，或者不知道是谁引起的，就等前面的都打出去。</summary>
+        float CausedAt(Entity entity) => ready.ContainsKey(entity.Id) ? ReadyOf(entity) : settled;
+
         /// <summary>这件事碰到的棋子和格子，什么时候都能演下一件事。</summary>
         float ReadyOf(in GameEvent e) => Mathf.Max(ReadyOf(e.Entity), cellReady[e.To]);
 
@@ -297,6 +354,14 @@ namespace Match3.Client
 
         int KindOf(Entity entity) => pieces.TryGetValue(entity.Id, out var piece) ? kinds[piece] : newcomers[entity.Id];
 
+        /// <summary>这一颗左上角在 <paramref name="at"/> 时，占着哪几格。</summary>
+        IEnumerable<int> CellsOf(Entity entity, int at)
+        {
+            var def = state.Config.Pieces[KindOf(entity)];
+            for (int y = 0; y < def.Height; y++)
+                for (int x = 0; x < def.Width; x++) yield return at + state.Board.Cell(x, y);
+        }
+
         SeekView SeekOf(in GameEvent flight) => prefabs[flight.Piece].TryGetComponent(out SeekView seek) ? seek : null;
 
         /// <summary>要从上面掉下来的：原来就在的往下掉，和从顶上补充的。直接出现在格子里的不算。</summary>
@@ -309,20 +374,25 @@ namespace Match3.Client
         static bool IsOwnBlast(IReadOnlyList<GameEvent> events, int i)
             => events[i].Kind == EventKind.Attacked && events[i].Damage == DamageKinds.Explosion && !events[i].Entity.IsNone && (i == 0 || events[i - 1].Kind != EventKind.Flew);
 
-        /// <summary>这次攻击直接打中的，是第几个事件：挨打的，和被转换的。只受溅射的不算；地面是跟着上面的一起挨打的，也不算。</summary>
+        /// <summary>
+        /// 这次攻击直接打中的，是第几个事件：挨打的，和被转换的。只受溅射的不算；地面是跟着上面的一起挨打的，也不算。
+        /// 结果中间会夹着目标进度、放出、回血这些，跳过去接着找，到下一件不是它引起的事为止。
+        /// </summary>
         List<int> TargetsOf(IReadOnlyList<GameEvent> events, int attack)
         {
             var targets = new List<int>();
-            for (int i = attack + 1; i < events.Count; i++)
+            for (int i = attack + 1; i < events.Count && !Falls(events[i]); i++)
             {
                 var e = events[i];
-                if (e.Kind == EventKind.Left || (e.Kind == EventKind.Damaged && e.Damage != DamageKinds.Splash))
-                {
-                    if (state.Config.Pieces[KindOf(e.Entity)].Layer != Layer.Ground) targets.Add(i);
-                }
-                else if (e.Kind != EventKind.Damaged && e.Kind != EventKind.Died && (e.Kind != EventKind.Spawned || Falls(e))) break;
+                if (e.Kind == EventKind.Attacked || e.Kind == EventKind.Flew || e.Kind == EventKind.Merged) break;
+                if (IsConverted(events, attack, i) || (e.Kind == EventKind.Damaged && e.Damage != DamageKinds.Splash && state.Config.Pieces[KindOf(e.Entity)].Layer != Layer.Ground)) targets.Add(i);
             }
             return targets;
         }
+
+        /// <summary>第 <paramref name="i"/> 个事件是不是被这次攻击转换掉的：彩球选了「转换为」，紧接着出现的又正好是那一种。自己变成别的不算。</summary>
+        bool IsConverted(IReadOnlyList<GameEvent> events, int attack, int i)
+            => events[i].Kind == EventKind.Left && IsVolley(events[attack]) && i + 1 < events.Count && events[i + 1].Kind == EventKind.Spawned
+                && state.Config.Pieces[KindOf(events[attack].Entity)].Components.TryGet(out ColorBall ball) && ball.Into.Index == events[i + 1].Piece;
     }
 }

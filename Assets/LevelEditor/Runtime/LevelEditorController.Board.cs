@@ -206,7 +206,7 @@ namespace Match3.LevelEditor
             cursor.style.top = at.y;
             cursorLabel.text = CursorText();
 
-            string shows = tool + (tool == Tool.Brush ? held.Id + string.Concat(heldSettings.Select(one => one.Field.Name + one.Value)) : "");
+            string shows = tool + (tool == Tool.Brush ? held.Id + BoardStage.KeyOf(heldSettings) : "");
             if (shows == cursorShows) return;
             cursorShows = shows;
             cursorBody.Clear();

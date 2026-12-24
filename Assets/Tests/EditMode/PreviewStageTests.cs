@@ -2,6 +2,7 @@ using System.Linq;
 using Match3.Authoring;
 using Match3.Authoring.Editor;
 using Match3.Client;
+using Match3.Ecs;
 using Match3.Game;
 using NUnit.Framework;
 using UnityEditor;
@@ -94,6 +95,16 @@ namespace Match3.Tests.EditMode
             timeline = Show(PreviewMove.Hit(Focus, DamageKinds.Splash));
             Assert.AreEqual("点击本棋子：不吃溅射伤害，没有反应", timeline.Title);
             Assert.AreEqual(0f, timeline.Length);
+            Assert.IsTrue(stage.FocusAlive);
+
+            // 不扣血的，不能写成少了一点血。
+            var stone = Object.Instantiate(fruit);
+            var data = new SerializedObject(stone);
+            data.FindProperty("cards").GetArrayElementAtIndex(stone.Cards.ToList().FindIndex(card => card is HealthCard)).FindPropertyRelative("value.KeepsHealth").intValue = (int)YesNo.Yes;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            stage.Dispose();
+            stage = new PreviewStage(stone, 5, 4, new BoardTiming(), alone: true);
+            Assert.AreEqual("点击本棋子：受到 1 点爆炸伤害，不扣血", Show(PreviewMove.Hit(Focus, DamageKinds.Explosion)).Title);
             Assert.IsTrue(stage.FocusAlive);
         }
 

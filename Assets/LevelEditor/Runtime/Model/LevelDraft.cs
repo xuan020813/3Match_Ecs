@@ -44,6 +44,9 @@ namespace Match3.LevelEditor
 
         readonly IReadOnlyList<PieceDef> all;
         readonly List<Placed> pieces = new List<Placed>();
+        readonly HashSet<Vector2Int> exits = new HashSet<Vector2Int>(), births = new HashSet<Vector2Int>(), waters = new HashSet<Vector2Int>();
+        IReadOnlyList<Goal> goals = Array.Empty<Goal>();
+        IReadOnlyList<GroupGoal> groups = Array.Empty<GroupGoal>();
         Ground[] ground = new Ground[0];
 
         /// <param name="all">全部棋子，和关卡文件里说的一样。</param>
@@ -57,10 +60,14 @@ namespace Match3.LevelEditor
         public int Height { get; private set; }
         public IReadOnlyList<Placed> Pieces => pieces;
 
+        /// <summary>给格子做的标记。它们和目标、组的要求都还没有地方改，读进来是什么就存成什么；格子没了，上面的标记才去掉。</summary>
+        IEnumerable<HashSet<Vector2Int>> Marks => new[] { exits, births, waters };
+
         public LevelDraft Clone()
         {
-            var copy = new LevelDraft(all) { Name = Name, Moves = Moves, Colors = Colors, Spawns = Spawns.ToList(), Width = Width, Height = Height, ground = (Ground[])ground.Clone() };
+            var copy = new LevelDraft(all) { Name = Name, Moves = Moves, Colors = Colors, Spawns = Spawns.ToList(), Width = Width, Height = Height, ground = (Ground[])ground.Clone(), goals = goals, groups = groups };
             copy.pieces.AddRange(pieces.Select(one => one.Clone()));
+            foreach (var (to, from) in copy.Marks.Zip(Marks, (to, from) => (to, from))) to.UnionWith(from);
             return copy;
         }
 
@@ -128,7 +135,11 @@ namespace Match3.LevelEditor
         public void SetHole(Vector2Int at, bool hole)
         {
             if (hole == (GroundAt(at) == Ground.Hole)) return;
-            if (hole) foreach (var one in At(at)) pieces.Remove(one);
+            if (hole)
+            {
+                foreach (var one in At(at)) pieces.Remove(one);
+                foreach (var mark in Marks) mark.Remove(at);
+            }
             Set(at, hole ? Ground.Hole : Ground.Empty);
         }
 
@@ -145,6 +156,7 @@ namespace Match3.LevelEditor
             ground = next;
             Width = width;
             Height = height;
+            foreach (var mark in Marks) mark.RemoveWhere(at => !Inside(at));
             var board = new RectInt(0, 0, width, height);
             foreach (var one in pieces.Where(one => !Covers(board, one.Area)).ToList())
             {
@@ -173,6 +185,13 @@ namespace Match3.LevelEditor
                 Settings = one.Openings.ToList(),
             }));
             Spawns = level.Spawns.Select(spawn => new Spawn { Piece = all[spawn.Piece], Weight = spawn.Weight }).ToList();
+            foreach (var (mark, cells) in Marks.Zip(new[] { level.ExitCells, level.BirthCells, level.WaterCells }, (mark, cells) => (mark, cells)))
+            {
+                mark.Clear();
+                mark.UnionWith(cells.Select(cell => new Vector2Int(cell % Width, cell / Width)));
+            }
+            goals = level.Goals;
+            groups = level.Groups;
         }
 
         public LevelDef ToDef() => new LevelDef
@@ -186,7 +205,14 @@ namespace Match3.LevelEditor
             RandomCells = Cells(Ground.Random).Select(IndexOf).ToArray(),
             Placements = pieces.OrderBy(one => one.Piece.Layer).ThenBy(one => IndexOf(one.At)).Select(one => new Placement(IndexOf(one.Piece), IndexOf(one.At), one.Settings.ToArray())).ToArray(),
             Spawns = Spawns.Select(spawn => new SpawnWeight(IndexOf(spawn.Piece), spawn.Weight)).OrderBy(spawn => spawn.Piece).ToArray(),
+            ExitCells = CellsOf(exits),
+            BirthCells = CellsOf(births),
+            WaterCells = CellsOf(waters),
+            Goals = goals,
+            Groups = groups,
         };
+
+        int[] CellsOf(HashSet<Vector2Int> mark) => mark.Select(IndexOf).OrderBy(cell => cell).ToArray();
 
         int IndexOf(Vector2Int at) => at.y * Width + at.x;
 

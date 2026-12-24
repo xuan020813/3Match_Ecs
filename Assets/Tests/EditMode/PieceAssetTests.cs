@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Match3.Authoring;
@@ -7,6 +9,7 @@ using Match3.Game;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using Object = UnityEngine.Object;
 
 namespace Match3.Tests.EditMode
 {
@@ -40,10 +43,10 @@ namespace Match3.Tests.EditMode
 
             var data = new SerializedObject(piece);
             for (int i = 0; i < Authored.Length; i++)
-                foreach (var field in Authored[i].Fields.Where(field => field.Type != typeof(PieceRef)))   // 选棋子的，资产里存的是引用，卡片各自存
+                foreach (var field in Authored[i].Fields.Where(field => field.Type != typeof(PieceRef) && field.Type != typeof(PieceSet)))   // 选棋子的，资产里存的是引用，卡片各自存
                     Assert.IsNotNull(data.FindProperty("cards").GetArrayElementAtIndex(i).FindPropertyRelative("value." + field.MemberName),
                         "「" + Authored[i].Name + "」的「" + field.Name + "」存不进资产，组件上缺 [Serializable]");
-            data.FindProperty("cards").GetArrayElementAtIndex(System.Array.FindIndex(Authored, c => c.Type == typeof(Health)))
+            data.FindProperty("cards").GetArrayElementAtIndex(Array.FindIndex(Authored, c => c.Type == typeof(Health)))
                 .FindPropertyRelative("value.Max").intValue = 7;
             data.ApplyModifiedPropertiesWithoutUndo();
 
@@ -51,6 +54,70 @@ namespace Match3.Tests.EditMode
             Assert.IsTrue(copy.ToDef().Components.TryGet(out Health health));
             Assert.AreEqual(7, health.Max);
             Assert.AreEqual(Authored.Length, copy.ToDef().Components.Values.Count);
+        }
+
+        [Component("吃棋子的")]
+        struct Eater { [Field("吃哪些")] public PieceSet Food; }
+
+        /// <summary>卡片上存的是资产，现在还没有哪个正式的组件选好几种棋子。</summary>
+        sealed class Plate : ScriptableObject
+        {
+            [Serializable]
+            public sealed class Card { public int value; public List<PieceAsset> food = new List<PieceAsset>(); }
+            public Card card = new Card();
+        }
+
+        sealed class Window : EditorWindow
+        {
+            public Action Draw;
+            void OnGUI() => Draw?.Invoke();
+        }
+
+        /// <summary>选几种棋子的那一列：点加号添一行空的，点减号去掉那一行，别的不变。</summary>
+        [Test]
+        public void A_list_of_pieces_grows_and_shrinks_row_by_row()
+        {
+            var plate = ScriptableObject.CreateInstance<Plate>();
+            var data = new SerializedObject(plate);
+            var eater = new ComponentSet().Add<Eater>().Get<Eater>();
+            PieceAsset bomb = AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("bomb")), fruit = AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("fruit"));
+            plate.card.food.AddRange(new[] { bomb, fruit });
+            var last = new Rect();
+            var window = ScriptableObject.CreateInstance<Window>();
+            window.Draw = () =>
+            {
+                data.Update();
+                new CardGui(data.FindProperty("card"), eater, new PieceChooser(new[] { bomb, fruit })).Field(nameof(Eater.Food));
+                if (Event.current.type == EventType.Repaint) last = GUILayoutUtility.GetLastRect();
+                data.ApplyModifiedPropertiesWithoutUndo();
+            };
+            window.ShowUtility();
+            try
+            {
+                window.position = new Rect(200f, 200f, 360f, 160f);
+                Click(0);
+                CollectionAssert.AreEqual(new[] { bomb, fruit, null }, plate.card.food);
+                Click(3);
+                CollectionAssert.AreEqual(new[] { fruit, null }, plate.card.food);
+                Click(1);
+                Click(1);
+                CollectionAssert.IsEmpty(plate.card.food);
+                Click(0);
+                CollectionAssert.AreEqual(new PieceAsset[] { null }, plate.card.food);
+            }
+            finally
+            {
+                window.Close();
+                Object.DestroyImmediate(plate);
+            }
+
+            // 从最后一行往上数第几行，点它右边的按钮。
+            void Click(int up)
+            {
+                window.SendEvent(new Event { type = EventType.Repaint });
+                var at = new Vector2(last.xMax - 10f, last.center.y - up * (EditorGUIUtility.singleLineHeight + EditorGUIUtility.standardVerticalSpacing));
+                foreach (var type in new[] { EventType.MouseDown, EventType.MouseUp }) window.SendEvent(new Event { type = type, mousePosition = at, button = 0, clickCount = 1 });
+            }
         }
 
         [Test]

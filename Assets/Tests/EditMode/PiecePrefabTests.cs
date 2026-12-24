@@ -320,6 +320,11 @@ namespace Match3.Tests.EditMode
                 Assert.AreEqual("red", view.Look.Shown.name);
                 view.PlayHurt(1);
                 Assert.AreEqual("red-one", view.Look.Shown.name);
+                view.PlayRecolored(Colors.Blue);
+                Assert.AreEqual("one", view.Look.Shown.name, "换了色，还是那么多血");
+                view.PlayRecolored(Colors.Red);
+                view.PlayHealed(5);
+                Assert.AreEqual("red", view.Look.Shown.name, "回了血就换回来");
                 view.Show(piece.ToDef(), default);
                 Assert.AreEqual("full", view.Look.Shown.name, "没有血量的，不看血量那几行");
                 Assert.AreEqual(1, view.GetComponentsInChildren<PieceLook>().Length, "同时只有一个亮着");

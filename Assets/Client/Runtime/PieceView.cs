@@ -65,8 +65,7 @@ namespace Match3.Client
                 shown = piece;
                 acting = parts.Where(part => part.Serves(piece)).ToArray();
             }
-            if (piece.Layer != Layer.Main) Draw(piece.Layer == Layer.Ground ? GroundLayer : CoverLayer, 0);
-            else if (group != null) group.enabled = false;
+            Lower();
             Rest();
             gem.gameObject.SetActive(true);   // 上次死亡之前可能藏起来过
             foreach (var part in acting) part.OnShow(piece, traits, health);
@@ -80,6 +79,10 @@ namespace Match3.Client
         public void PlayLand() { foreach (var part in acting) part.OnLand(); }
         /// <param name="left">还剩几点血，不会是 0。</param>
         public void PlayHurt(int left) { foreach (var part in acting) part.OnHurt(left); }
+        /// <param name="health">回完以后有几点血。</param>
+        public void PlayHealed(int health) { foreach (var part in acting) part.OnHealed(health); }
+        /// <param name="traits">换完以后的颜色和方向。</param>
+        public void PlayRecolored(Traits traits) { foreach (var part in acting) part.OnRecolored(traits); }
 
         /// <summary>死亡之前要先演多久，没有要演的就是 0。还没有上场的，问它的预制体。</summary>
         public float SecondsBeforeDying(FxPool fx, PieceDef piece)
@@ -117,8 +120,15 @@ namespace Match3.Client
         /// <summary>不再亮着，回到没有动画的状态。</summary>
         internal void Calm() => Rest();
 
-        /// <summary>整个盖到别的棋子上面，直到下一次上场。</summary>
+        /// <summary>整个盖到别的棋子上面，直到 <see cref="Lower"/>，或者下一次上场。</summary>
         internal void Raise() => Draw(TopLayer, short.MaxValue);
+
+        /// <summary>放回自己平常的那一层。</summary>
+        internal void Lower()
+        {
+            if (shown.Layer != Layer.Main) Draw(shown.Layer == Layer.Ground ? GroundLayer : CoverLayer, 0);
+            else if (group != null) group.enabled = false;
+        }
 
         /// <summary>整个并成一组，画在这一层。</summary>
         void Draw(string sortingLayer, int order)
