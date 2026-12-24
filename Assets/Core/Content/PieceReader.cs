@@ -80,9 +80,11 @@ namespace Match3.Content
             foreach (var type in new[] { GameComponents.All.Get<Swappable>(), GameComponents.All.Get<Fallable>() })
                 if (!simple && piece.Components.Has(type)) file.Error("「" + type.Name + "」现在只支持棋子层上占 1x1 的棋子");
 
-            if (piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes
-                && piece.Components.TryGet(out Health health) && (health.Takes & DamageKinds.Match) == 0)
-                file.Error("「颜色」勾了「可匹配」，「血量」的「吃哪类伤害」就要选「匹配」，不然它不会参与匹配");
+            if (piece.Components.TryGet(out PieceColor color) && color.Matchable == YesNo.Yes && piece.Components.TryGet(out Health health))
+            {
+                if ((health.Takes & DamageKinds.Match) == 0) file.Error("「颜色」勾了「可匹配」，「血量」的「吃哪类伤害」就要选「匹配」，不然它不会参与匹配");
+                if (health.KeepsHealth == YesNo.Yes) file.Error("「颜色」勾了「可匹配」，「血量」就不能勾「不扣血」，不然连成形状以后消不掉，会一直匹配下去");
+            }
 
             if (piece.Layer == Layer.Ground)
             {

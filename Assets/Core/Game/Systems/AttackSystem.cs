@@ -102,7 +102,7 @@ namespace Match3.Game
         {
             ref var health = ref state.World.Get<Health>(entity);
             if (health.Current == 0) return;   // 打空了还留着的
-            health.Current = Math.Max(0, health.Current - attack.Damage);
+            if (health.KeepsHealth == YesNo.No) health.Current = Math.Max(0, health.Current - attack.Damage);
             state.Events.Add(GameEvent.Damaged(entity, cell, health.Current, kind));
             state.Reactions.Hurt(state, entity, attack, kind, cell);
             // 上面这一句可能已经给它回了血，或者让它离开了。下面问「要不要留下」时也一样。

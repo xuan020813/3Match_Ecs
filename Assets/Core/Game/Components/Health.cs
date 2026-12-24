@@ -22,6 +22,8 @@ namespace Match3.Game
     {
         [Field("最大值", Min = 1)] public int Max;
         [Field("吃哪类伤害")] public DamageKinds Takes;
+        /// <summary>挨打照样算数：有事件，会通知，也挡住下面，只是血量不变，所以不会打空。自己触发的那一下也一样。只有别的组件能让它离场。</summary>
+        [Field("不扣血", Optional = true)] public YesNo KeepsHealth;
         [NonSerialized, Opening("开局血量", nameof(Max), "满的")] public int Current;
     }
 
