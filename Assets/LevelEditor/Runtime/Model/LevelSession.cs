@@ -76,6 +76,7 @@ namespace Match3.LevelEditor
         {
             var before = Draft.Clone();
             change(Draft);
+            Draft.Tidy();
             string text = LevelFile.Write(Draft.ToDef(), files.Pieces);
             if (text == Text) return false;
             Text = text;

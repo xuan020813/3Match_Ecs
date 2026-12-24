@@ -1,10 +1,27 @@
 using System.Collections.Generic;
 using System.Linq;
+using Match3.Game;
 using UnityEngine;
 using UnityEngine.UIElements;
 
 namespace Match3.LevelEditor
 {
+    /// <summary>盖在棋子上面的记号，一次给全，没有的就是空的。</summary>
+    sealed class BoardNotes
+    {
+        /// <summary>没有格子的地方；开局才随机放的格子。</summary>
+        public IEnumerable<Vector2Int> Holes = Enumerable.Empty<Vector2Int>(), Random = Enumerable.Empty<Vector2Int>();
+        /// <summary>锁着的棋子，画淡一点。</summary>
+        public IEnumerable<RectInt> Locked = Enumerable.Empty<RectInt>();
+        public IEnumerable<(Vector2Int At, CellMark Mark)> Marks = Enumerable.Empty<(Vector2Int, CellMark)>();
+        /// <summary>编了组的棋子各盖住哪一片。</summary>
+        public IEnumerable<(RectInt Area, int Group)> Groups = Enumerable.Empty<(RectInt, int)>();
+        /// <summary>写了颜色次数的棋子。</summary>
+        public IEnumerable<(RectInt Area, ColorCounts Counts)> Counts = Enumerable.Empty<(RectInt, ColorCounts)>();
+        /// <summary>棋子右下角摆什么。</summary>
+        public IEnumerable<(RectInt Area, IEnumerable<VisualElement> Badges)> Badges = Enumerable.Empty<(RectInt, IEnumerable<VisualElement>)>();
+    }
+
     /// <summary>
     /// 界面上棋盘所在的那一块：棋盘永远在正中间，格子多大由外面定。棋子和格子不在这里，由相机画在界面下面，
     /// <see cref="Align"/> 让相机正好对上。这里管把指针变成第几格，和画盖在棋子上面的记号、框。
@@ -21,6 +38,8 @@ namespace Match3.LevelEditor
         readonly Dictionary<string, Highlight> highlights = new Dictionary<string, Highlight>();
         readonly List<Vector2Int> holes = new List<Vector2Int>();
         readonly List<RectInt> dimmed = new List<RectInt>();
+        readonly List<(Vector2Int At, CellMark Mark, int Nth)> marked = new List<(Vector2Int, CellMark, int)>();   // Nth：这一格的第几种
+        readonly Dictionary<Vector2Int, int> grouped = new Dictionary<Vector2Int, int>();
         readonly VisualElement marks = new VisualElement { pickingMode = PickingMode.Ignore };
 
         public BoardFrame()
@@ -76,32 +95,75 @@ namespace Match3.LevelEditor
 
         public void Unmark(string name) { if (highlights.Remove(name)) MarkDirtyRepaint(); }
 
-        /// <summary>重写棋盘上的字和洞。</summary>
-        /// <param name="locked">锁着的棋子，画淡一点。</param>
-        /// <param name="random">开局才随机放的格子。</param>
-        /// <param name="badges">棋子盖住哪一片，右下角写什么。</param>
-        public void Write(IEnumerable<Vector2Int> noCells, IEnumerable<RectInt> locked, IEnumerable<Vector2Int> random, IEnumerable<(RectInt Area, string Text)> badges)
+        /// <summary>重写棋盘上的记号。先 <see cref="Fit"/>，字的大小跟着格子。</summary>
+        public void Write(BoardNotes notes)
         {
             holes.Clear();
-            holes.AddRange(noCells);
+            holes.AddRange(notes.Holes);
             dimmed.Clear();
-            dimmed.AddRange(locked);
+            dimmed.AddRange(notes.Locked);
+            marked.Clear();
+            grouped.Clear();
             marks.Clear();
-            foreach (var at in random)
+            foreach (var at in notes.Random)
             {
                 var label = Text("?", "mark--random", Cell * 0.42f);
                 var place = RectOf(new RectInt(at, Vector2Int.one));
                 (label.style.left, label.style.top, label.style.width, label.style.height) = (place.x, place.y, place.width, place.height);
             }
-            foreach (var (area, text) in badges)
+            foreach (var (at, mark) in notes.Marks.OrderBy(one => one.Mark))
             {
-                var label = Text(text, "mark--badge", Cell * 0.2f);
+                int nth = marked.Count(one => one.At == at);
+                marked.Add((at, mark, nth));
+                var tag = Tag(CellMarks.TagOf(mark), MarkLooks.LineOf(mark));
+                var place = RectOf(new RectInt(at, Vector2Int.one));
+                (tag.style.right, tag.style.top) = (layout.width - place.xMax + Cell * 0.04f, place.yMin + Cell * (0.03f + 0.24f * nth));
+            }
+            foreach (var (area, group) in notes.Groups)
+            {
+                foreach (var cell in area.allPositionsWithin) grouped[cell] = group;
+                var tag = Tag(group + " 组", MarkLooks.OfGroup(group));
                 var place = RectOf(area);
-                (label.style.right, label.style.bottom) = (layout.width - place.xMax + Cell * 0.05f, layout.height - place.yMax + Cell * 0.05f);
+                (tag.style.left, tag.style.top) = (place.xMin + Cell * 0.03f, place.yMin + Cell * 0.03f);
+            }
+            foreach (var (area, counts) in notes.Counts) Dots(RectOf(area), counts);
+            foreach (var (area, badges) in notes.Badges)
+            {
+                var row = new VisualElement { pickingMode = PickingMode.Ignore };
+                row.AddToClassList("mark-badges");
+                foreach (var badge in badges) row.Add(badge);
+                var place = RectOf(area);
+                (row.style.right, row.style.bottom) = (layout.width - place.xMax + Cell * 0.05f, layout.height - place.yMax + Cell * 0.05f);
+                marks.Add(row);
             }
             marks.style.position = Position.Absolute;
             marks.style.left = marks.style.top = marks.style.right = marks.style.bottom = 0f;
             MarkDirtyRepaint();
+        }
+
+        Label Tag(string text, Color back)
+        {
+            var tag = Text(text, "mark--tag", Cell * 0.15f);
+            tag.style.height = Mathf.Max(10f, Cell * 0.22f);
+            tag.style.backgroundColor = back;
+            tag.style.color = MarkLooks.Ink;
+            return tag;
+        }
+
+        /// <summary>一种颜色一个小圆点，照颜色的先后排成一行，挤不下就小一点。让出右下角的那一行。</summary>
+        void Dots(Rect place, ColorCounts counts)
+        {
+            var colors = LevelDraft.AllColors.Where(color => counts[(Colors)color.Value] > 0).ToList();
+            float step = Mathf.Min(Cell * 0.6f, place.width * 0.9f / colors.Count), size = step * 0.67f;
+            for (int i = 0; i < colors.Count; i++)
+            {
+                var color = (Colors)colors[i].Value;
+                var dot = Text(colors[i].Name + counts[color], "mark--dot", size * 0.42f);
+                (dot.style.left, dot.style.top) = (place.center.x + step * (i - (colors.Count - 1) / 2f) - size / 2f, place.yMax - Cell * 0.3f - size);
+                dot.style.width = dot.style.height = size;
+                dot.style.borderTopLeftRadius = dot.style.borderTopRightRadius = dot.style.borderBottomLeftRadius = dot.style.borderBottomRightRadius = size / 2f;
+                dot.style.backgroundColor = MarkLooks.Of(color);
+            }
         }
 
         Label Text(string text, string look, float size)
@@ -119,8 +181,55 @@ namespace Match3.LevelEditor
             var painter = context.painter2D;
             foreach (var area in dimmed) Outline(painter, area, Color.clear, new Color(0.21f, 0.29f, 0.45f, 0.6f));   // 格子的颜色，盖上去就像变淡了
             foreach (var hole in holes) Outline(painter, new RectInt(hole, Vector2Int.one), new Color(1f, 1f, 1f, 0.12f), Color.clear);
+            foreach (var (at, mark, nth) in marked) Frame(painter, at, MarkLooks.LineOf(mark), nth);
+            foreach (var one in grouped) Surround(painter, one.Key, one.Value);
             foreach (var one in highlights.Values)
                 foreach (var area in one.Areas) Outline(painter, area, one.Tint, new Color(one.Tint.r, one.Tint.g, one.Tint.b, one.Fill));
+        }
+
+        /// <summary>贴着格子的圆角框，一格有好几种就一个套一个。</summary>
+        void Frame(Painter2D painter, Vector2Int at, Color line, int nth)
+        {
+            float width = Mathf.Max(1.5f, Cell * 0.03f), inset = Cell * 0.035f + width * nth, radius = Mathf.Max(1f, Cell * 0.14f - width * nth);
+            var rect = RectOf(new RectInt(at, Vector2Int.one));
+            Vector2 a = rect.min + Vector2.one * inset, c = rect.max - Vector2.one * inset, b = new Vector2(c.x, a.y), d = new Vector2(a.x, c.y);
+            painter.BeginPath();
+            painter.MoveTo(a + Vector2.right * radius);
+            painter.ArcTo(b, c, radius);
+            painter.ArcTo(c, d, radius);
+            painter.ArcTo(d, a, radius);
+            painter.ArcTo(a, b, radius);
+            painter.ClosePath();
+            painter.strokeColor = line;
+            painter.lineWidth = width;
+            painter.Stroke();
+        }
+
+        /// <summary>画这一格里靠着外面的几条边，挨着的同一组就连成一圈。只有斜对面不是同一组的，角上补一小块。</summary>
+        void Surround(Painter2D painter, Vector2Int at, int group)
+        {
+            bool Same(int x, int y) => grouped.TryGetValue(at + new Vector2Int(x, y), out int other) && other == group;
+            float width = Mathf.Max(2f, Cell * 0.04f);
+            var rect = RectOf(new RectInt(at, Vector2Int.one));
+            painter.fillColor = MarkLooks.OfGroup(group);
+            if (!Same(0, -1)) Fill(painter, new Rect(rect.xMin, rect.yMin, rect.width, width));
+            if (!Same(0, 1)) Fill(painter, new Rect(rect.xMin, rect.yMax - width, rect.width, width));
+            if (!Same(-1, 0)) Fill(painter, new Rect(rect.xMin, rect.yMin, width, rect.height));
+            if (!Same(1, 0)) Fill(painter, new Rect(rect.xMax - width, rect.yMin, width, rect.height));
+            foreach (int x in new[] { -1, 1 })
+                foreach (int y in new[] { -1, 1 })
+                    if (Same(x, 0) && Same(0, y) && !Same(x, y)) Fill(painter, new Rect(x < 0 ? rect.xMin : rect.xMax - width, y < 0 ? rect.yMin : rect.yMax - width, width, width));
+        }
+
+        static void Fill(Painter2D painter, Rect rect)
+        {
+            painter.BeginPath();
+            painter.MoveTo(rect.min);
+            painter.LineTo(new Vector2(rect.xMax, rect.yMin));
+            painter.LineTo(rect.max);
+            painter.LineTo(new Vector2(rect.xMin, rect.yMax));
+            painter.ClosePath();
+            painter.Fill();
         }
 
         void Outline(Painter2D painter, RectInt area, Color line, Color fill)

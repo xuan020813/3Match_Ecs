@@ -34,7 +34,7 @@ namespace Match3.LevelEditor
     /// 正在编辑的关卡。这里只管摆放的规矩：同一层不重叠，占多格的不出界。能不能玩，写成文件再读一遍才知道，见 <see cref="LevelFiles.Check"/>。
     /// 编号不在这里，由 <see cref="LevelSession"/> 记着：不然「另存为」以后再撤销，编号会变回原来的，存盘就盖掉了原来那一关。
     /// </summary>
-    sealed class LevelDraft
+    sealed partial class LevelDraft
     {
         /// <summary>画面上最多放得下几列、几行。</summary>
         public const int MostWidth = 11, MostHeight = 9;
@@ -44,9 +44,7 @@ namespace Match3.LevelEditor
 
         readonly IReadOnlyList<PieceDef> all;
         readonly List<Placed> pieces = new List<Placed>();
-        readonly HashSet<Vector2Int> exits = new HashSet<Vector2Int>(), births = new HashSet<Vector2Int>(), waters = new HashSet<Vector2Int>();
-        IReadOnlyList<Goal> goals = Array.Empty<Goal>();
-        IReadOnlyList<GroupGoal> groups = Array.Empty<GroupGoal>();
+        readonly HashSet<Vector2Int>[] marks = CellMarks.All.Select(_ => new HashSet<Vector2Int>()).ToArray();   // 照 CellMark 排
         Ground[] ground = new Ground[0];
 
         /// <param name="all">全部棋子，和关卡文件里说的一样。</param>
@@ -56,18 +54,17 @@ namespace Match3.LevelEditor
         public int Moves = 30;
         public Colors Colors = AllColors.Aggregate(Colors.None, (sum, color) => sum | (Colors)color.Value);
         public List<Spawn> Spawns = new List<Spawn>();
+        /// <summary>关卡目标，先后就是显示的先后。棋子写的是在全部棋子里排第几个。</summary>
+        public List<Goal> Goals = new List<Goal>();
         public int Width { get; private set; }
         public int Height { get; private set; }
         public IReadOnlyList<Placed> Pieces => pieces;
 
-        /// <summary>给格子做的标记。它们和目标、组的要求都还没有地方改，读进来是什么就存成什么；格子没了，上面的标记才去掉。</summary>
-        IEnumerable<HashSet<Vector2Int>> Marks => new[] { exits, births, waters };
-
         public LevelDraft Clone()
         {
-            var copy = new LevelDraft(all) { Name = Name, Moves = Moves, Colors = Colors, Spawns = Spawns.ToList(), Width = Width, Height = Height, ground = (Ground[])ground.Clone(), goals = goals, groups = groups };
+            var copy = new LevelDraft(all) { Name = Name, Moves = Moves, Colors = Colors, Spawns = Spawns.ToList(), Width = Width, Height = Height, ground = (Ground[])ground.Clone(), Goals = Goals.ToList(), groups = groups.ToList() };
             copy.pieces.AddRange(pieces.Select(one => one.Clone()));
-            foreach (var (to, from) in copy.Marks.Zip(Marks, (to, from) => (to, from))) to.UnionWith(from);
+            foreach (var mark in CellMarks.All) copy.marks[(int)mark].UnionWith(marks[(int)mark]);
             return copy;
         }
 
@@ -79,6 +76,9 @@ namespace Match3.LevelEditor
         public Ground GroundAt(Vector2Int at) => ground[at.y * Width + at.x];
         public IEnumerable<Vector2Int> Cells(Ground which)
             => Enumerable.Range(0, ground.Length).Where(cell => ground[cell] == which).Select(cell => new Vector2Int(cell % Width, cell / Width));
+
+        public IEnumerable<Vector2Int> Cells(CellMark which) => marks[(int)which];
+        public bool Has(CellMark mark, Vector2Int at) => marks[(int)mark].Contains(at);
 
         /// <summary>这一格上面的棋子，从最上层往下排。</summary>
         public List<Placed> At(Vector2Int at) => pieces.Where(one => one.Area.Contains(at)).OrderByDescending(one => one.Piece.Layer).ToList();
@@ -100,9 +100,19 @@ namespace Match3.LevelEditor
             {
                 if (!Inside(cell)) return "出了棋盘";
                 if (GroundAt(cell) == Ground.Hole) return "下面有洞";
+                if (piece?.Layer == Layer.Ground && Has(CellMark.Water, cell)) return "有水的格子铺不了地面";
             }
             var half = Under(piece, at).Find(one => !Covers(area, one.Area));
             return half == null ? null : "只盖住了" + half.Piece.Name + "的一部分";
+        }
+
+        /// <summary>为什么不能标在这里，能标就是 null。水和地面层的棋子只能留一样，读关卡时也会查。</summary>
+        public string WhyNot(CellMark mark, Vector2Int at)
+        {
+            if (!Inside(at)) return "出了棋盘";
+            if (GroundAt(at) == Ground.Hole) return "这里是洞";
+            var under = mark == CellMark.Water ? At(at).Find(one => one.Piece.Layer == Layer.Ground) : null;
+            return under == null ? null : "地面上铺着" + under.Piece.Name;
         }
 
         static bool Covers(RectInt big, RectInt small) => small.xMin >= big.xMin && small.yMin >= big.yMin && small.xMax <= big.xMax && small.yMax <= big.yMax;
@@ -121,12 +131,17 @@ namespace Match3.LevelEditor
                 var made = new Placed { Piece = piece, At = at };
                 if (settings != null) made.Settings.AddRange(settings);
                 pieces.Add(made);
+                Agree(made, null);
                 if (piece.Layer == Layer.Main) foreach (var cell in made.Area.allPositionsWithin) Set(cell, Ground.Empty);
             }
             return true;
         }
 
         public void Remove(Placed one) => pieces.Remove(one);
+
+        public void Mark(CellMark mark, Vector2Int at) => marks[(int)mark].Add(at);
+        /// <summary>这一格的标记全去掉。</summary>
+        public void Unmark(Vector2Int at) { foreach (var cells in marks) cells.Remove(at); }
 
         /// <summary>这一格不再随机放。</summary>
         public void Unrandom(Vector2Int at) { if (GroundAt(at) == Ground.Random) Set(at, Ground.Empty); }
@@ -138,7 +153,7 @@ namespace Match3.LevelEditor
             if (hole)
             {
                 foreach (var one in At(at)) pieces.Remove(one);
-                foreach (var mark in Marks) mark.Remove(at);
+                Unmark(at);
             }
             Set(at, hole ? Ground.Hole : Ground.Empty);
         }
@@ -156,7 +171,7 @@ namespace Match3.LevelEditor
             ground = next;
             Width = width;
             Height = height;
-            foreach (var mark in Marks) mark.RemoveWhere(at => !Inside(at));
+            foreach (var cells in marks) cells.RemoveWhere(at => !Inside(at));
             var board = new RectInt(0, 0, width, height);
             foreach (var one in pieces.Where(one => !Covers(board, one.Area)).ToList())
             {
@@ -185,13 +200,14 @@ namespace Match3.LevelEditor
                 Settings = one.Openings.ToList(),
             }));
             Spawns = level.Spawns.Select(spawn => new Spawn { Piece = all[spawn.Piece], Weight = spawn.Weight }).ToList();
-            foreach (var (mark, cells) in Marks.Zip(new[] { level.ExitCells, level.BirthCells, level.WaterCells }, (mark, cells) => (mark, cells)))
+            foreach (var (mark, cells) in new[] { (CellMark.Exit, level.ExitCells), (CellMark.Birth, level.BirthCells), (CellMark.Water, level.WaterCells) })
             {
-                mark.Clear();
-                mark.UnionWith(cells.Select(cell => new Vector2Int(cell % Width, cell / Width)));
+                marks[(int)mark].Clear();
+                marks[(int)mark].UnionWith(cells.Select(cell => new Vector2Int(cell % Width, cell / Width)));
             }
-            goals = level.Goals;
-            groups = level.Groups;
+            Goals = level.Goals.ToList();
+            groups = level.Groups.ToList();
+            Tidy();
         }
 
         public LevelDef ToDef() => new LevelDef
@@ -205,14 +221,14 @@ namespace Match3.LevelEditor
             RandomCells = Cells(Ground.Random).Select(IndexOf).ToArray(),
             Placements = pieces.OrderBy(one => one.Piece.Layer).ThenBy(one => IndexOf(one.At)).Select(one => new Placement(IndexOf(one.Piece), IndexOf(one.At), one.Settings.ToArray())).ToArray(),
             Spawns = Spawns.Select(spawn => new SpawnWeight(IndexOf(spawn.Piece), spawn.Weight)).OrderBy(spawn => spawn.Piece).ToArray(),
-            ExitCells = CellsOf(exits),
-            BirthCells = CellsOf(births),
-            WaterCells = CellsOf(waters),
-            Goals = goals,
-            Groups = groups,
+            ExitCells = CellsOf(CellMark.Exit),
+            BirthCells = CellsOf(CellMark.Birth),
+            WaterCells = CellsOf(CellMark.Water),
+            Goals = Goals.ToArray(),
+            Groups = groups.ToArray(),
         };
 
-        int[] CellsOf(HashSet<Vector2Int> mark) => mark.Select(IndexOf).OrderBy(cell => cell).ToArray();
+        int[] CellsOf(CellMark mark) => Cells(mark).Select(IndexOf).OrderBy(cell => cell).ToArray();
 
         int IndexOf(Vector2Int at) => at.y * Width + at.x;
 

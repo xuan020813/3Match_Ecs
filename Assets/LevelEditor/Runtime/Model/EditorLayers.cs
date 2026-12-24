@@ -13,6 +13,7 @@ namespace Match3.LevelEditor
 
         public string Id { get; }
         public string Name { get; }
+        /// <summary>空的就用画出来的图形。</summary>
         public string Glyph { get; }
         /// <summary>自己加的，不是原来就有的。</summary>
         public bool Custom { get; }
@@ -30,8 +31,8 @@ namespace Match3.LevelEditor
     {
         /// <summary>自定义层最多几个，层栏第二行放得下这么多。</summary>
         public const int MostCustom = 5;
-        /// <summary>空出 F5 给试玩。地面层是后来加的，用 F11，别的层就都不用换键。</summary>
-        static readonly string[] Keys = { "F2", "F3", "F4", "F11", "F6", "F7", "F8", "F9", "F10" };
+        /// <summary>空出 F5 给试玩。地面层、标记是后来加的，用 F11、F12，别的层就都不用换键。</summary>
+        static readonly string[] Keys = { "F2", "F3", "F4", "F11", "F12", "F6", "F7", "F8", "F9", "F10" };
 
         readonly List<EditorLayer> all = new List<EditorLayer>
         {
@@ -39,10 +40,15 @@ namespace Match3.LevelEditor
             new EditorLayer("main", "棋子层", "●", false, piece => piece == null || piece.Layer == Layer.Main),
             new EditorLayer("cover", "覆盖层", "▢", false, piece => piece != null && piece.Layer == Layer.Cover),
             new EditorLayer("ground", "地面层", "▤", false, piece => piece != null && piece.Layer == Layer.Ground),
+            new EditorLayer("marks", "标记", "", false, _ => false),
         };
 
         public IReadOnlyList<EditorLayer> All => all;
         public EditorLayer Cells => all[0];
+        /// <summary>出口、出生格、有水，里面没有棋子。</summary>
+        public EditorLayer Marks => all[4];
+        /// <summary>标记没有藏起来，也没有因为别的层置顶而变灰。</summary>
+        public bool MarksShown => !Marks.Hidden && (Focus == null || Focus == Marks);
         /// <summary>置顶的那一层，null 是都照原样。</summary>
         public EditorLayer Focus { get; private set; }
 

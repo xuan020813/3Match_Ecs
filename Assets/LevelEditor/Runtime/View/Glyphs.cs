@@ -1,4 +1,5 @@
 using System;
+using Match3.Game;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -111,6 +112,58 @@ namespace Match3.LevelEditor
                 Poly(p, k, false, (4, 10), (16, 10));
                 Poly(p, k, false, (4, 15), (16, 15));
             });
+
+        /// <summary>小旗，标记。</summary>
+        public static VisualElement Flag(float size, Color color)
+            => Vector(size, color, 1.6f, (p, k) => Poly(p, k, false, (5, 18), (5, 3), (15, 3), (12, 7), (15, 11), (5, 11)));
+
+        /// <summary>往门外走，出口。</summary>
+        public static VisualElement Exit(float size, Color color)
+            => Vector(size, color, 1.9f, (p, k) =>
+            {
+                Poly(p, k, false, (8, 4), (4, 4), (4, 16), (8, 16));
+                Poly(p, k, false, (9, 10), (17, 10));
+                Poly(p, k, false, (13, 6), (17, 10), (13, 14));
+            });
+
+        /// <summary>加号，出生格。</summary>
+        public static VisualElement Plus(float size, Color color)
+            => Vector(size, color, 1.9f, (p, k) =>
+            {
+                Poly(p, k, false, (10, 4), (10, 16));
+                Poly(p, k, false, (4, 10), (16, 10));
+            });
+
+        /// <summary>水滴，有水。</summary>
+        public static VisualElement Drop(float size, Color color)
+            => Vector(size, color, 1.9f, (p, k) =>
+            {
+                p.BeginPath();
+                p.MoveTo(new Vector2(10, 3) * k);
+                p.BezierCurveTo(new Vector2(7, 8) * k, new Vector2(5, 10) * k, new Vector2(5, 13) * k);
+                for (int i = 1; i < 12; i++)
+                {
+                    float a = Mathf.PI * i / 12f;
+                    p.LineTo(new Vector2(10f - 5f * Mathf.Cos(a), 13f + 5f * Mathf.Sin(a)) * k);
+                }
+                p.LineTo(new Vector2(15, 13) * k);
+                p.BezierCurveTo(new Vector2(15, 10) * k, new Vector2(13, 8) * k, new Vector2(10, 3) * k);
+                p.ClosePath();
+                p.Stroke();
+            });
+
+        /// <summary>指着一边的箭头。</summary>
+        public static VisualElement Arrow(float size, Color color, Directions direction)
+            => Vector(size, color, 2.2f, (p, k) =>
+            {
+                (float, float) Turned(float x, float y) => direction == Directions.Right ? (20 - y, x) : direction == Directions.Down ? (20 - x, 20 - y) : direction == Directions.Left ? (y, 20 - x) : (x, y);
+                Poly(p, k, false, Turned(10, 17), Turned(10, 3));
+                Poly(p, k, false, Turned(4, 9), Turned(10, 3), Turned(16, 9));
+            });
+
+        /// <summary>勾，完成了。</summary>
+        public static VisualElement Tick(float size, Color color)
+            => Vector(size, color, 2.4f, (p, k) => Poly(p, k, false, (4, 10.5f), (8.5f, 15), (16, 6)));
 
         static (float X, float Y)[] Circle(float cx, float cy, float r, int n)
         {

@@ -69,12 +69,16 @@ namespace Match3.LevelEditor
             if (float.IsNaN(room.x)) return;
             float cell = Mathf.Max(SmallestCell, Mathf.Floor(Mathf.Min(room.x / LevelDraft.MostWidth, room.y / LevelDraft.MostHeight)));
             frame.Fit(Draft.Width, Draft.Height, cell);
-            bool cells = !layers.Cells.Hidden;
-            frame.Write(
-                cells ? Draft.Cells(Ground.Hole) : Enumerable.Empty<Vector2Int>(),
-                Draft.Pieces.Where(one => layers.Visible(one.Piece) && layers.Locked(one.Piece)).Select(one => one.Area),
-                layers.Visible(null) && layers.InFocus(null) ? Draft.Cells(Ground.Random) : Enumerable.Empty<Vector2Int>(),
-                Draft.Pieces.Where(one => layers.Visible(one.Piece) && layers.InFocus(one.Piece)).Select(one => (one.Area, stage.BadgeOf(one))).Where(one => one.Item2.Length > 0));
+            var notes = new BoardNotes();
+            if (!layers.Cells.Hidden) notes.Holes = Draft.Cells(Ground.Hole);
+            notes.Locked = Draft.Pieces.Where(one => layers.Visible(one.Piece) && layers.Locked(one.Piece)).Select(one => one.Area);
+            if (layers.Visible(null) && layers.InFocus(null)) notes.Random = Draft.Cells(Ground.Random);
+            if (layers.MarksShown) notes.Marks = CellMarks.All.SelectMany(Draft.Cells, (mark, at) => (at, mark));
+            var clear = Draft.Pieces.Where(one => layers.Visible(one.Piece) && layers.InFocus(one.Piece)).ToList();
+            notes.Groups = clear.Select(one => (one.Area, Group: LevelDraft.GroupOf(one.Settings))).Where(one => one.Group != 0);
+            notes.Counts = clear.SelectMany(one => one.Settings.Select(setting => setting.Value).OfType<ColorCounts>(), (one, counts) => (one.Area, counts));
+            notes.Badges = clear.Select(one => (one.Area, stage.BadgesOf(one).Select(Drawn))).ToList();
+            frame.Write(notes);
             ShowPreview();
         }
 
@@ -130,6 +134,7 @@ namespace Match3.LevelEditor
             var used = held;
             switch (tool)
             {
+                case Tool.Brush when used.Mark is CellMark mark: Edit("标" + used.Name, draft => failed = BoxTools.Paint(draft, layers, mark, area)); break;
                 case Tool.Brush: Edit("画" + used.Name, draft => failed = BoxTools.Paint(draft, layers, used.Piece, heldSettings, area)); break;
                 case Tool.Eraser: Edit("擦", draft => failed = BoxTools.Erase(draft, layers, area)); break;
                 case Tool.Destroy: Edit("销毁", draft => failed = BoxTools.Destroy(draft, layers, area)); break;
@@ -181,7 +186,7 @@ namespace Match3.LevelEditor
                     break;
                 case Tool.Eraser:
                     var gone = BoxTools.ErasedAt(Draft, layers, at).Select(piece => piece.Area).ToList();
-                    if (BoxTools.ErasesRandom(Draft, layers, at)) gone.Add(one);
+                    if (BoxTools.ErasesRandom(Draft, layers, at) || BoxTools.ErasesMarks(Draft, layers, at)) gone.Add(one);
                     if (gone.Count > 0) frame.Mark("tool", gone, BoxYellow, BoxFill);
                     else frame.Mark("tool", new[] { one }, Idle, 0.08f);
                     break;
@@ -190,7 +195,7 @@ namespace Match3.LevelEditor
             }
         }
 
-        string WhyNotHere(Vector2Int at) => BoxTools.WhyNotPaint(Draft, layers, held.Piece, at);
+        string WhyNotHere(Vector2Int at) => held.Mark is CellMark mark ? BoxTools.WhyNotPaint(Draft, layers, mark, at) : BoxTools.WhyNotPaint(Draft, layers, held.Piece, at);
 
         // ---- 软件光标 ----
 
@@ -212,7 +217,7 @@ namespace Match3.LevelEditor
             cursorBody.Clear();
             cursorBody.EnableInClassList("cursor-body--eraser", tool == Tool.Eraser);
             cursorBody.EnableInClassList("cursor-body--destroy", tool == Tool.Destroy);
-            cursorBody.Add(tool == Tool.Brush ? icons.Of(held.Piece, heldSettings, 28) : tool == Tool.Eraser ? Glyphs.Eraser(20, BoxYellow) : Glyphs.Destroy(20, BoxRed));
+            cursorBody.Add(tool == Tool.Brush ? IconOf(held, heldSettings, 28) : tool == Tool.Eraser ? Glyphs.Eraser(20, BoxYellow) : Glyphs.Destroy(20, BoxRed));
         }
 
         string CursorText()
