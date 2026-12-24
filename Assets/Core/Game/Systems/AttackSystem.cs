@@ -27,6 +27,7 @@ namespace Match3.Game
 
         readonly List<Target> targets = new List<Target>();
         readonly List<Entity> made = new List<Entity>();   // 这次攻击里换上来的
+        int[] reached = new int[0];   // 有挡住的时候，还打得到哪几格
 
         /// <summary>结算到队列清空为止，包括途中新排进来的。给了 <paramref name="count"/> 就只结算这么多次。</summary>
         public void Run(GameState state, int count = int.MaxValue)
@@ -34,6 +35,7 @@ namespace Match3.Game
             while (count-- > 0 && state.Attacks.TryDequeue(out var attack, out var cells))
             {
                 state.Events.Add(GameEvent.Attacked(attack));
+                if (BlastLines.AnyStop(state, attack.Area.Shape)) cells = Reached(state, attack, cells);
                 if (attack.UntilEmpty)
                 {
                     targets.Clear();
@@ -125,6 +127,13 @@ namespace Match3.Game
             if (!state.World.Get<Unit>(entity).IsSingleCell && state.World.Has<HitPerCell>(entity)) return false;
             foreach (var target in targets) if (target.Entity == entity && target.Cell != cell) return true;
             return false;
+        }
+
+        ReadOnlySpan<int> Reached(GameState state, in Attack attack, ReadOnlySpan<int> cells)
+        {
+            if (reached.Length < cells.Length) reached = new int[state.Board.CellCount];
+            cells.CopyTo(reached);
+            return new ReadOnlySpan<int>(reached, 0, BlastLines.Trim(state, attack.Area, attack.Origin, attack.Width, attack.Height, attack.Axis, reached.AsSpan(0, cells.Length)));
         }
 
         void FindTargets(GameState state, in Attack attack, ReadOnlySpan<int> cells)

@@ -35,7 +35,7 @@ namespace Match3.Game
                 state.Events.Add(GameEvent.Flew(shot.Source, shot.Piece, shot.Traits, shot.From, to));
                 Span<int> cells = stackalloc int[state.Board.CellCount];
                 int count = shot.Seek.Area.Cells(state.Board, to, 1, 1, shot.Traits.Axis, cells);
-                state.Attacks.Enqueue(new Attack(shot.Source, shot.Seek.Kind, shot.Seek.Damage, to), cells.Slice(0, count));
+                state.Attacks.Enqueue(new Attack(shot.Source, shot.Seek.Kind, shot.Seek.Damage, to, axis: shot.Traits.Axis, area: shot.Seek.Area), cells.Slice(0, count));
                 return true;
             }
             return false;
@@ -51,10 +51,11 @@ namespace Match3.Game
             Span<int> ends = stackalloc int[state.Board.CellCount];
             Span<int> best = stackalloc int[SeekOrder.Length], score = stackalloc int[SeekOrder.Length];
             int count = 0;
+            bool stops = BlastLines.AnyStop(state, seek.Area.Shape);
             for (int cell = 0; cell < state.Board.CellCount; cell++)
             {
                 if (!CanChoose(state, seek, cell)) continue;
-                for (int i = 0; i < score.Length; i++) score[i] = Score(state, shot, seek.Order[i], cell);
+                for (int i = 0; i < score.Length; i++) score[i] = Score(state, shot, seek.Order[i], cell, stops);
                 int order = count == 0 ? 1 : score.SequenceCompareTo(best);
                 if (order < 0) continue;
                 if (order > 0) { score.CopyTo(best); count = 0; }
@@ -71,12 +72,14 @@ namespace Match3.Game
         }
 
         /// <summary>落在这一格，这一项是多少，越大越好。</summary>
-        static int Score(GameState state, in SeekShot shot, SeekRule rule, int end)
+        /// <param name="stops">场上有挡得住这种伤害范围的，被它挡在后面的格不算。</param>
+        static int Score(GameState state, in SeekShot shot, SeekRule rule, int end, bool stops)
         {
             if (rule == SeekRule.None) return 0;
             if (rule == SeekRule.LowestHealth) return -state.World.Get<Health>(state.Board.Top(end)).Current;
             Span<int> cells = stackalloc int[state.Board.CellCount];
             int count = shot.Seek.Area.Cells(state.Board, end, 1, 1, shot.Traits.Axis, cells), fits = 0;
+            if (stops) count = BlastLines.Trim(state, shot.Seek.Area, end, 1, 1, shot.Traits.Axis, cells.Slice(0, count));
             for (int i = 0; i < count; i++)
                 if ((CanChoose(state, shot.Seek, cells[i]) && Fits(state, rule, state.Board.Top(cells[i])))
                     || (rule == SeekRule.Goal && GroundAdvances(state, shot.Seek.Kind, cells[i]))) fits++;

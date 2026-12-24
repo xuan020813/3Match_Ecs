@@ -27,6 +27,7 @@ namespace Match3.Game
             .Add<Shield>()
             .Add<Regen>()
             .Add<ColorHit>()
-            .Add<Container>();
+            .Add<Container>()
+            .Add<BlastStop>();
     }
 }

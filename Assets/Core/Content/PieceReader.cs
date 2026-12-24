@@ -152,6 +152,7 @@ namespace Match3.Content
             {
                 if (color.Matchable == YesNo.Yes) file.Error("地面层的棋子不参与匹配，「颜色」不能勾「可匹配」");
                 if (piece.Components.Has(GameComponents.All.Get<Trigger>())) file.Error("地面层的棋子点不到、也换不动，不能加「触发」");
+                if (piece.Components.Has(GameComponents.All.Get<BlastStop>())) file.Error("地面层的棋子铺在最下面，挡不住爆炸，不能加「阻挡爆炸」");
             }
 
             if (piece.Components.TryGet(out Trigger trigger))

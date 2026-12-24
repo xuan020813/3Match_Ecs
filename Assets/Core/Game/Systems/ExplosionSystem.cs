@@ -14,7 +14,8 @@ namespace Match3.Game
             var traits = Traits.Of(state.World, entity);
             if (explosion.Area.NeedsDirection && GroupIsAhead(state, entity, unit, traits.Direction)) return;
             int count = explosion.Area.Cells(state.Board, unit.Cell, unit.Width, unit.Height, traits.Axis, cells, traits.Direction);
-            var attack = new Attack(entity, DamageKinds.Explosion, explosion.Damage, unit.Cell, axis: traits.Axis, direction: traits.Direction, untilEmpty: explosion.UntilEmpty == YesNo.Yes);
+            var attack = new Attack(entity, DamageKinds.Explosion, explosion.Damage, unit.Cell, axis: traits.Axis, direction: traits.Direction, untilEmpty: explosion.UntilEmpty == YesNo.Yes,
+                area: explosion.Area, width: unit.Width, height: unit.Height);
             // 几遍连着排，被它引爆的都排在后面。
             for (int i = 0; i < explosion.Count; i++) state.Attacks.Enqueue(attack, cells.Slice(0, count));
         }

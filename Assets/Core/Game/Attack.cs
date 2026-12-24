@@ -8,7 +8,7 @@ namespace Match3.Game
     public readonly struct Attack
     {
         public Attack(Entity source, DamageKinds kind, int damage, int origin, Colors color = Colors.None, int splash = 0, PieceRef into = default, Axes axis = Axes.None,
-            Directions direction = Directions.None, bool untilEmpty = false)
+            Directions direction = Directions.None, bool untilEmpty = false, Area area = default, int width = 1, int height = 1)
         {
             Source = source;
             Kind = kind;
@@ -20,6 +20,9 @@ namespace Match3.Game
             Axis = axis;
             Direction = direction;
             UntilEmpty = untilEmpty;
+            Area = area;
+            Width = width;
+            Height = height;
         }
 
         /// <summary>谁发起的。匹配是棋盘发起的，没有来源。</summary>
@@ -40,6 +43,12 @@ namespace Match3.Game
         public readonly Directions Direction;
         /// <summary>照盖住的格子的先后，一格一格地打，每一格都打到再打也没有变化为止。</summary>
         public readonly bool UntilEmpty;
+        /// <summary>
+        /// 盖住的格子是照什么范围、以占几格的棋子为中心算的。轮到它时还要看一眼谁挡在前面，见 <see cref="BlastLines"/>；
+        /// 排队时不看，因为排在前面的攻击可能会把挡着的先打掉。不是爆炸和寻路的不用给。
+        /// </summary>
+        public readonly Area Area;
+        public readonly int Width, Height;
     }
 
     /// <summary>等着结算的攻击，先来先结算。</summary>
