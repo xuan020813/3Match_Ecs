@@ -367,6 +367,7 @@ namespace Match3.Tests
             Assert.Contains("永远打不空", One(GroupBoard.Hard, Makes(ProduceWhen.Emptied, ProduceWhere.Anywhere, 1, Basic("fruit"))));
             Assert.Contains("没法以占 1x1 的棋子为中心", One(health, Spreads(4, Basic("snow"))));
             Assert.Contains("就需要「方向-横竖」", One(health, C(new Producer { Area = new Area(AreaShape.Line), Pieces = PieceSet.Of(new[] { Basic("snow") }) })));
+            Assert.Contains("「产出」的范围不能选「向前一排」", One(health, C(new Producer { Area = new Area(AreaShape.Ahead), Pieces = PieceSet.Of(new[] { Basic("snow") }) })));
             Assert.Contains("就需要「颜色」", One(health, C(new Producer { SameColor = YesNo.Yes, Pieces = PieceSet.Of(new[] { Basic("fruit") }) })));
             Assert.Contains("自己有的颜色勋章都要有", One(health, C(new PieceColor { Options = Colors.Red }), C(new Producer { SameColor = YesNo.Yes, Pieces = PieceSet.Of(new[] { board.Ref("medal") }) })));
             Assert.Contains("不在棋子层的只能占 1x1，大雪不行", One(health, Spreads(3, Basic("wide-snow"))));

@@ -59,7 +59,7 @@ namespace Match3.Game
         void SpreadOutwards(GameState state, in Attack attack)
         {
             var start = attack.Start;
-            foreach (var (first, step, count) in start.Area.Arms(state.Board, attack.Origin, Math.Max(1, start.Width), Math.Max(1, start.Height), start.Axis))
+            foreach (var (first, step, count) in start.Area.Arms(state.Board, attack.Origin, Math.Max(1, start.Width), Math.Max(1, start.Height), start.Axis, start.Direction))
             {
                 bool wet = false;
                 for (int i = 0; i < count; i++)

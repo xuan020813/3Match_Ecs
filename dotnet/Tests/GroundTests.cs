@@ -81,7 +81,7 @@ namespace Match3.Tests
         [Fact]
         public void A_piece_that_sets_itself_off_only_hurts_the_ground_by_its_blast()
         {
-            var state = Open(new[] { "f.S", "SSS" }, new[] { "s..", "..." });   // 只飞、不炸
+            var state = Open(new[] { "f.x", "SSS" }, new[] { "s..", "..." });   // 只飞、不炸，飞去打箱子
             runner.Step(state, PlayerInput.Click(0));
             Assert.Equal(2, TestBoard.GroundAt(state, 0));
 
@@ -98,8 +98,8 @@ namespace Match3.Tests
             runner.Step(state, PlayerInput.Swap(0, 1));
             Assert.Equal(new[] { 1, 1, 2, 2, 2, 2, 2, 1 }, Grounds(state));
 
-            // 变出来的只会飞，不会炸，也没有东西可打：地面一点没少。
-            state = Open(new[] { "@dSS", "SSSR" }, new[] { "ssss", "ssss" }, rules: TestBoard.BallRules);
+            // 变出来的只会飞，不会炸，都飞去打箱子：地面一点没少。
+            state = Open(new[] { "@dxS", "SSSR" }, new[] { "ssss", "ssss" }, rules: TestBoard.BallRules);
             runner.Step(state, PlayerInput.Swap(0, 1));
             Assert.Contains(state.Events, e => e.Kind == EventKind.Flew || e.Kind == EventKind.Left);
             Assert.Equal(new[] { 2, 2, 2, 2, 2, 2, 2, 2 }, Grounds(state));
@@ -138,13 +138,53 @@ namespace Match3.Tests
         }
 
         [Fact]
-        public void The_ground_is_neither_clicked_swapped_nor_flown_to()
+        public void The_ground_is_neither_clicked_nor_swapped()
         {
-            var state = Open(new[] { "R..", "dSx" }, new[] { ".s.", "..." });
+            var state = Open(new[] { "R..", "SSS" }, new[] { ".s.", "..." });
             Assert.Equal(Reject.NotClickable, runner.Step(state, PlayerInput.Click(1)).Reject);
             Assert.Equal(Reject.NotSwappable, runner.Step(state, PlayerInput.Swap(0, 1)).Reject);
-            runner.Step(state, PlayerInput.Click(3));
-            Assert.Equal(5, state.Events.Single(e => e.Kind == EventKind.Flew).To);   // 空格上的雪不会被选
+        }
+
+        /// <summary>空格上的雪也飞得过去。它不算障碍，所以有箱子先打箱子；只比血量时，比的是雪的。</summary>
+        [Theory]
+        [InlineData("..", "s.", false, 1)]
+        [InlineData(".x", "s.", false, 2)]
+        [InlineData(".x", "s.", true, 1)]
+        [InlineData(".R", "s.", true, 2)]
+        [InlineData("..", "..", true, -1)]
+        public void A_flight_may_go_for_bare_ground(string main, string ground, bool healthOnly, int end)
+        {
+            var seeker = TestBoard.Seeker(new Area(AreaShape.Cell), healthOnly ? new[] { SeekRule.LowestHealth } : TestBoard.Usual);
+            var state = runner.NewGame(TestBoard.Config(new[] { "?" + main }, custom: seeker, ground: new[] { "." + ground }), 1);
+            runner.Step(state, PlayerInput.Click(0));
+            Assert.Equal(end, state.Events.Where(e => e.Kind == EventKind.Flew).Select(e => e.To).DefaultIfEmpty(-1).Single());
+            if (end == 1) Assert.Equal(1, TestBoard.GroundAt(state, 1));
+        }
+
+        /// <summary>吃不了这类伤害的地面不选。</summary>
+        [Fact]
+        public void A_flight_never_goes_for_bare_ground_it_cannot_hurt()
+        {
+            var board = new GroupBoard().Add('m', GroupBoard.Piece("moss", "苔藓", Layer.Ground, GameComponents.All.Value(new Health { Max = 1, Takes = DamageKinds.Match })));
+            var state = runner.NewGame(board.Config(new[] { "f." }, ground: new[] { ".m" }), 1);
+            runner.Step(state, PlayerInput.Click(0));
+            Assert.DoesNotContain(state.Events, e => e.Kind == EventKind.Flew);
+        }
+
+        /// <summary>雪是目标时，空格上的和水果底下的一样好；箱子压着的打不到，不算。</summary>
+        [Fact]
+        public void Bare_ground_counts_for_the_goal_like_ground_under_a_fruit()
+        {
+            var seeker = TestBoard.Seeker(new Area(AreaShape.Cell), SeekRule.Goal);
+            var config = TestBoard.Config(new[] { "?.RxG" }, custom: seeker, ground: new[] { ".sss." });
+            config.Level.Goals = new[] { new Goal(TestBoard.IndexOf("snow"), CountKind.Cleared, 3) };
+            var ends = Enumerable.Range(1, 40).Select(seed =>
+            {
+                var state = runner.NewGame(config, (ulong)seed);
+                runner.Step(state, PlayerInput.Click(0));
+                return state.Events.Single(e => e.Kind == EventKind.Flew).To;
+            });
+            Assert.Equal(new[] { 1, 2 }, ends.Distinct().OrderBy(cell => cell));
         }
 
         /// <summary>寻路飞到的那一格，上面的和地面一起挨打。</summary>

@@ -276,11 +276,11 @@ namespace Match3.Tests
         public void A_wet_ball_waters_every_piece_it_clears(string top, string bottom, string wetTop, string wetBottom)
             => Assert.Equal(new[] { wetTop, wetBottom }, Swap(0, 1, new[] { "@R.S", "SS.R" }, new[] { top, bottom }));
 
-        /// <summary>换成别的棋子的格也铺，地面上有东西的不铺，那里的地面也不挨打。</summary>
+        /// <summary>换成别的棋子的格也铺，地面上有东西的不铺，那里的地面也不挨打。换出来的都飞去打箱子。</summary>
         [Fact]
         public void A_conversion_waters_the_cells_it_changes()
         {
-            var state = Open(new[] { "@dSR", "SSSR" }, new[] { "#...", "...." }, ground: new[] { "....", "...s" }, rules: TestBoard.BallRules);
+            var state = Open(new[] { "@dxR", "SSSR" }, new[] { "#...", "...." }, ground: new[] { "....", "...s" }, rules: TestBoard.BallRules);
             Assert.Equal(new[] { "#..#", "...." }, After(state, PlayerInput.Swap(0, 1)));
             Assert.Equal(2, TestBoard.GroundAt(state, 7));
         }
