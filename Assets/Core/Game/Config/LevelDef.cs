@@ -68,6 +68,8 @@ namespace Match3.Game
         public IReadOnlyList<int> BirthCells = new int[0];
         /// <summary>开局时哪几格有水。</summary>
         public IReadOnlyList<int> WaterCells = new int[0];
+        /// <summary>关卡目标，先后就是显示的先后。空的就没有输赢，只有步数用完。</summary>
+        public IReadOnlyList<Goal> Goals = new Goal[0];
         /// <summary>给哪几组写了收集要求。排在前面的优先。</summary>
         public IReadOnlyList<GroupGoal> Groups = new GroupGoal[0];
 
@@ -78,6 +80,7 @@ namespace Match3.Game
             var level = (LevelDef)MemberwiseClone();
             level.Placements = Placements.Select(p => new Placement(to[p.Piece], p.Cell, Replaced(p.Openings, to[p.Piece], to, pieces))).ToArray();
             level.Spawns = Spawns.Select(s => new SpawnWeight(to[s.Piece], s.Weight)).ToArray();
+            level.Goals = Goals.Select(goal => new Goal(to[goal.Piece], goal.Kind, goal.Count, new Traits(goal.Colors).For(pieces[to[goal.Piece]]).Color)).ToArray();
             level.Groups = Groups.Select(group => new GroupGoal(group.Group,
                 group.Collects.Select(c => new Collect(to[c.Piece], c.Count, new Traits(c.Color).For(pieces[to[c.Piece]]).Color)).ToArray())).ToArray();
             return level;

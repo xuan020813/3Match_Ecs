@@ -46,6 +46,7 @@ namespace Match3.Game
             Settle(state);
             state.Events.Clear();
             state.Opened = true;
+            GoalSystem.Open(state);
             return state;
         }
 
@@ -68,7 +69,8 @@ namespace Match3.Game
                 Settle(state, turn: true, landing: input.To, other: input.From);
                 state.StepCount++;
                 state.MovesLeft--;
-                if (state.MovesLeft == 0) state.Outcome = Outcome.OutOfMoves;
+                if (GoalSystem.AllDone(state)) state.Outcome = Outcome.Won;
+                else if (state.MovesLeft == 0) state.Outcome = Outcome.OutOfMoves;
             }
             return new StepResult(reject, state.Events, state.Outcome, state.MovesLeft, state.Checksum());
         }
@@ -105,10 +107,12 @@ namespace Match3.Game
                 bool counted = false;
                 if (state.Attacks.Count == 0 && round > 0)   // 第一轮没有攻击也往下走：开局时可能有空格要落、要补
                 {
-                    if (!turnEnd) return;
                     int before = state.Reports;
-                    if (!reactions.TurnEnd(state)) return;
-                    turnEnd = false;
+                    if (!GoalSystem.Settle(state))   // 有目标刚完成，先把它引起的算完
+                    {
+                        if (!turnEnd || !reactions.TurnEnd(state)) return;
+                        turnEnd = false;
+                    }
                     counted = state.Reports != before;
                 }
                 if (state.Attacks.Count > 0 || counted) Fight(state);
@@ -127,6 +131,7 @@ namespace Match3.Game
         void Fight(GameState state)
         {
             int reports;
+            bool Busy() => state.Attacks.Count > 0 || state.Seeks.Count > 0 || state.Reports != reports;
             attack.Run(state, state.Attacks.Count);   // 只有匹配，和玩家直接触发的那一下；它们引起的爆炸排在后面
             merge.Run(state);
             do
@@ -135,8 +140,9 @@ namespace Match3.Game
                 while (SeekSystem.LaunchNext(state)) attack.Run(state);
                 reports = state.Reports;
                 reactions.AttacksDone(state);
+                if (!Busy()) GoalSystem.Settle(state);
             }
-            while (state.Attacks.Count > 0 || state.Seeks.Count > 0 || state.Reports != reports);
+            while (Busy());
         }
 
         void Drop(GameState state)

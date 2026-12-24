@@ -10,11 +10,12 @@ namespace Match3.Content
     /// 读一个关卡文件。棋盘用文字画：<c>?</c> 随机放「补充」里的棋子，<c>.</c> 是空格，空格字符是没有格子，其他字符查「图例」。
     /// 占多格的棋子写在左上角，其余几格写 <c>.</c>。「覆盖」是盖在上面的另一张，「地面」是铺在下面的另一张，都可以不写。
     /// 「出口」「出生格」「有水」是给格子做的标记，各是一样大的一张，<c>#</c> 是有，<c>.</c> 是没有，也都可以不写。
+    /// 「目标」一行一条：<c>{ "棋子": "a", "颜色": ["红"], "计": "消除", "数量": 20 }</c>，「颜色」可以不写，「数量」可以写 <c>"全部"</c>。
     /// </summary>
     static class LevelReader
     {
         internal const char Random = '?', Empty = '.', NoCell = ' ', Mark = '#';
-        internal const string Exits = "出口", Births = "出生格", Waters = "有水";
+        internal const string Exits = "出口", Births = "出生格", Waters = "有水", All = "全部";
 
         /// <summary>每一颗能单独设的全部几项，文件里照这个先后写。</summary>
         internal static readonly List<OpeningField> Fields = GameComponents.All.Types.SelectMany(type => type.Openings).ToList();
@@ -30,6 +31,7 @@ namespace Match3.Content
             }
             level.Spawns = ReadSpawns(file.Child("补充"), pieces);
             var legend = ReadLegend(file.Child("图例", required: false), pieces);
+            level.Goals = ReadGoals(file.Children("目标", required: false), level, pieces);
             level.Groups = ReadGroups(file.Children("组", required: false), pieces);
             var main = file.Lines("棋盘");
             var cover = file.Lines("覆盖", required: false);
@@ -87,6 +89,61 @@ namespace Match3.Content
                 else if (letter != Empty) file.Error("「" + name + "」" + At(level, cell) + "的 " + letter + " 看不懂，有就写 #，没有就写 .");
             }
             return cells;
+        }
+
+        /// <summary>关卡目标。先后就是显示的先后，所以照原样留着。</summary>
+        static List<Goal> ReadGoals(List<Reader> rows, LevelDef level, IReadOnlyList<PieceDef> pieces)
+        {
+            var goals = new List<Goal>();
+            foreach (var row in rows)
+            {
+                string id = row.Text("棋子");
+                object colors = Colors.None, kind = null;
+                foreach (var (name, type) in new[] { ("颜色", typeof(Colors)), ("计", typeof(CountKind)) })
+                {
+                    var token = row.Take(name, required: type == typeof(CountKind));
+                    if (token == null) continue;
+                    if (!FieldCodec.TryRead(token, type, out object value, out string problem)) row.Error("「" + name + "」" + problem);
+                    if (type == typeof(Colors)) colors = value;
+                    else kind = value;
+                }
+                int count = ReadCount(row), piece = id == null ? -1 : Find(row, pieces, id);
+                row.Done();
+                if (piece < 0 || colors == null || kind == null || count < 0) continue;
+
+                var goal = new Goal(piece, (CountKind)kind, count, (Colors)colors);
+                string wrong = WhyNever(goal, pieces[piece], level);
+                if (wrong != null) row.Error(wrong);
+                if (goals.Any(other => other.Piece == goal.Piece && other.Kind == goal.Kind && other.Colors == goal.Colors)) row.Error("和前面的重复了，留一条就够");
+                goals.Add(goal);
+            }
+            return goals;
+        }
+
+        /// <returns>写错了就是 −1。</returns>
+        static int ReadCount(Reader row)
+        {
+            var token = row.Take("数量");
+            if (token == null) return -1;
+            if (token.Type == JTokenType.String && (string)token == All) return Goal.All;
+            if (FieldCodec.TryReadInt(token, 1, int.MaxValue, out int count)) return count;
+            row.Error("「数量」要写不小于 1 的整数，或者写 \"" + All + "\"");
+            return -1;
+        }
+
+        /// <summary>这条目标为什么永远完不成，或者数不出来；没有问题就是 null。</summary>
+        static string WhyNever(Goal goal, PieceDef piece, LevelDef level)
+        {
+            if (!new Traits(goal.Colors).Suits(piece)) return "「颜色」里有" + piece.Name + "没有的颜色";
+            bool hurts = piece.Components.TryGet(out Health health);
+            if (!hurts && (goal.Kind == CountKind.HealthLost || goal.Kind == CountKind.Struck)) return piece.Name + "没有「血量」，不会挨打，也不会扣血";
+            if (goal.Kind == CountKind.HealthLost && health.KeepsHealth == YesNo.Yes) return piece.Name + "勾了「不扣血」，「计」要改成「挨打」";
+            if (!goal.IsAll) return null;
+            if (goal.Kind == CountKind.Struck || goal.Kind == CountKind.Found) return "这样计的数不出一共有几个，「数量」要写整数，不能写「" + All + "」";
+            // 盘面暂时清空时就会算完成，掉下来又变成没完成。
+            piece.Components.TryGet(out PieceColor color);
+            bool refills = level.Spawns.Any(spawn => spawn.Piece == goal.Piece) && (goal.Colors == Colors.None || (goal.Colors & color.Options & level.Colors) != 0);
+            return refills ? "「补充」里还会掉下来" + piece.Name + "，永远清不完。「数量」改成整数，或者从「补充」里去掉它" : null;
         }
 
         /// <summary>给一组写的收集要求。先后就是优先级，所以照原样留着。</summary>

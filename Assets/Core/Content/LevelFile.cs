@@ -38,6 +38,8 @@ namespace Match3.Content
             text.Append("  \"补充\": ").Append(spawns.Length == 0 ? "{}" : "{ " + string.Join(", ", spawns) + " }").Append(",\n");
             if (legend.Count > 0)
                 text.Append("  \"图例\": {\n").Append(string.Join(",\n", legend.Select((entry, at) => "    " + FieldCodec.Quote(LetterOf(at).ToString()) + ": " + entry))).Append("\n  },\n");
+            if (level.Goals.Count > 0)
+                text.Append("  \"目标\": [\n").Append(string.Join(",\n", level.Goals.Select(goal => "    " + GoalOf(goal, pieces)))).Append("\n  ],\n");
             if (level.Groups.Count > 0)
                 text.Append("  \"组\": [\n").Append(string.Join(",\n", level.Groups.Select(group => "    " + GroupOf(group, pieces)))).Append("\n  ],\n");
             AppendGrid(text, "棋盘", main, level.Width);
@@ -75,6 +77,10 @@ namespace Match3.Content
                 + (opening.Value is PieceRef inside ? EntryOf(inside.Index, opening.Inner, pieces) : FieldCodec.Write(opening.Value, opening.Field.Type, one: true)));
             return "{ \"棋子\": " + id + string.Concat(set) + " }";
         }
+
+        static string GoalOf(Goal goal, IReadOnlyList<PieceDef> pieces)
+            => "{ \"棋子\": " + FieldCodec.Quote(pieces[goal.Piece].Id) + (goal.Colors == Colors.None ? "" : ", \"颜色\": " + FieldCodec.Write(goal.Colors, typeof(Colors)))
+                + ", \"计\": " + FieldCodec.Write(goal.Kind, typeof(CountKind)) + ", \"数量\": " + (goal.IsAll ? FieldCodec.Quote(LevelReader.All) : FieldCodec.Write(goal.Count, typeof(int))) + " }";
 
         static string GroupOf(GroupGoal group, IReadOnlyList<PieceDef> pieces)
         {

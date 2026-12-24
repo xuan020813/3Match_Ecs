@@ -127,6 +127,10 @@ namespace Match3.Tests
 
         [Component("旧")] struct Before { [Field("数")] public int Number; public int Hidden; }
         [Component("新")] struct After { [Field("数")] public int Number; [Field("甲", Optional = true)] public YesNo First; [Field("乙", Optional = true)] public YesNo Second; public int Hidden; }
+        struct Two { public int First, Second; }
+        struct Three { public int First, Second; [AddedLater] public int Third; }
+        [Component("旧结构")] struct WithTwo { [Field("数")] public Two Numbers; public int Hidden; }
+        [Component("新结构")] struct WithThree { [Field("数")] public Three Numbers; public int Hidden; }
 #pragma warning restore CS0649
 
         /// <summary>没有上限的整数、是或否、枚举、自己的结构，都能单独设；限制要和它对得上。</summary>
@@ -151,15 +155,6 @@ namespace Match3.Tests
         [Fact]
         public void An_optional_field_that_is_not_used_does_not_change_the_checksum()
         {
-            ulong Sum<T>(T value) where T : unmanaged
-            {
-                var set = new ComponentSet().Add<T>();
-                var world = new World(set);
-                world.Create(new Blueprint(set.Value(value)));
-                var checksum = new Checksum();
-                world.AddTo(ref checksum);
-                return checksum.Value;
-            }
             ulong before = Sum(new Before { Number = 3, Hidden = 4 });
             Assert.Equal(before, Sum(new After { Number = 3, Hidden = 4 }));
             Assert.Equal(3, new[] { before, Sum(new After { Number = 3, Hidden = 4, First = YesNo.Yes }), Sum(new After { Number = 3, Hidden = 4, Second = YesNo.Yes }) }.Distinct().Count());
@@ -167,6 +162,25 @@ namespace Match3.Tests
 
             var type = new ComponentSet().Add<After>().Types.Single();
             Assert.Equal(new[] { "甲" }, type.Fields.Where(field => field.IsOmitted(new After { Second = YesNo.Yes })).Select(field => field.Name));
+        }
+
+        static ulong Sum<T>(T value) where T : unmanaged
+        {
+            var set = new ComponentSet().Add<T>();
+            var world = new World(set);
+            world.Create(new Blueprint(set.Value(value)));
+            var checksum = new Checksum();
+            world.AddTo(ref checksum);
+            return checksum.Value;
+        }
+
+        /// <summary>给参数用的结构加字段也一样；结构里原来的字段是 0 照样算。</summary>
+        [Fact]
+        public void A_later_part_of_a_value_that_is_not_used_does_not_change_the_checksum()
+        {
+            ulong Now(int first, int second, int third) => Sum(new WithThree { Numbers = new Three { First = first, Second = second, Third = third }, Hidden = 4 });
+            Assert.Equal(Sum(new WithTwo { Numbers = new Two { First = 1 }, Hidden = 4 }), Now(1, 0, 0));
+            Assert.Equal(4, new[] { Now(1, 0, 0), Now(0, 1, 0), Now(1, 1, 0), Now(1, 0, 1) }.Distinct().Count());
         }
 
         /// <summary>单独设过的只改那一份，原来的清单不变；能不能这样设，要先问。</summary>

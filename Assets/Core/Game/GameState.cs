@@ -29,6 +29,10 @@ namespace Match3.Game
         public int StepCount { get; internal set; }
         public Outcome Outcome { get; internal set; }
 
+        /// <summary>每条目标还差几个，先后和关卡里写的一样。开局算完才有；没有写目标的关卡一直是空的。</summary>
+        public IReadOnlyList<GoalProgress> Goals => GoalList;
+        internal GoalProgress[] GoalList = System.Array.Empty<GoalProgress>();
+
         /// <summary>等着结算的攻击。一步走完时总是空的。</summary>
         public AttackQueue Attacks { get; } = new AttackQueue();
         /// <summary>等着出发的寻路，攻击都结算完才轮到它们。一步走完时总是空的。</summary>
@@ -54,6 +58,11 @@ namespace Match3.Game
             checksum.Add((int)Outcome);
             Board.AddTo(ref checksum);
             World.AddTo(ref checksum);
+            foreach (var progress in GoalList)
+            {
+                checksum.Add(progress.Left);
+                checksum.Add(progress.Told ? 1 : 0);
+            }
             return checksum.Value;
         }
     }
