@@ -70,7 +70,8 @@ namespace Match3.Tests.EditMode
             }
             foreach (var id in new[] { "target", "target", "rack" }) Put(id, Take(ref rng), With("组号", number + 1));
             foreach (var id in new[] { "collector", "collector" }) Put(id, Take(ref rng), With("组号", number + 2));
-            foreach (var id in new[] { "chest", "cage", "cart", "cart", "shut", "open", "guest", "hive", "hive", "flowerbed", "den", "painter", "armor", "palette", "chameleon", "turtle", "frog", "bird", "bamboo", "bomb", "rocket", "drone", "rainbow" }) Put(id, Take(ref rng));
+            foreach (var id in new[] { "chest", "cage", "cart", "cart", "shut", "open", "guest", "hive", "hive", "flowerbed", "den", "painter", "armor", "palette", "chameleon", "turtle", "frog", "bird", "bamboo", "bomb", "rocket", "rocket", "drone", "rainbow", "acorn", "acorn", "magic-key" }) Put(id, Take(ref rng));
+            foreach (var facing in new[] { Directions.Left, Directions.Down }) Put("anchor-launcher", Take(ref rng), With("开局朝向", facing));
             Put("machine", Take(ref rng), With("一共能放几个", 3));
             for (int i = 0; i < 4; i++) Put("shrub", Take(ref rng), With("开局血量", 1), With("里面有东西", i == 0 ? YesNo.Yes : YesNo.No));
             Put("cage", Take(ref rng), Holding("chest", Holding("box")));
@@ -82,6 +83,8 @@ namespace Match3.Tests.EditMode
             foreach (int cell in covered) Put("frost-belt", cell, With("开局朝向", Directions.Down));
             Put("frost", covered[0]);
             foreach (int cell in new[] { 40, 41 }) Put("curtain", cell, With("组号", number + 3));
+            foreach (int cell in new[] { 45, 46, 54, 55 }) Put("roller-blind", cell, With("组号", number + 4));
+            foreach (int cell in new[] { 78, 79 }) Put("magic-chain", cell);
             foreach (int cell in new[] { 44, 53, 62 }) Put("snow", cell);
             placements.RemoveAll(one => pieces[one.Piece].Layer == Layer.Main && covered.Contains(one.Cell));   // 只送指定棋子的那几格，棋子层的进不去
             free.RemoveAll(covered.Contains);

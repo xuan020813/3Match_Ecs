@@ -18,7 +18,7 @@ namespace Match3.Authoring
     {
         const float RowHeight = 21f, FooterHeight = 22f, NumberWidth = 16f;
         const string Hint = "前一项分不出才比下一项，都一样就随机";
-        static readonly string[] Slots = { nameof(SeekOrder.First), nameof(SeekOrder.Second), nameof(SeekOrder.Third), nameof(SeekOrder.Fourth), nameof(SeekOrder.Fifth) };
+        static readonly string[] Slots = { nameof(SeekOrder.First), nameof(SeekOrder.Second), nameof(SeekOrder.Third), nameof(SeekOrder.Fourth), nameof(SeekOrder.Fifth), nameof(SeekOrder.Sixth) };
 
         readonly List<SeekRule> rules = new List<SeekRule>();
         readonly ReorderableList list;

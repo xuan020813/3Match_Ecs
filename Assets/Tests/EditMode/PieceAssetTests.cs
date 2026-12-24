@@ -56,6 +56,32 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(Authored.Length, copy.ToDef().Components.Values.Count);
         }
 
+        /// <summary>「打到空」导出时次数总是 1，不管原来填了几；「指定棋子」空着就不写。</summary>
+        [Test]
+        public void Settings_that_do_not_apply_are_left_out_of_the_file()
+        {
+            var piece = ScriptableObject.CreateInstance<PieceAsset>();
+            piece.name = "test-piece";
+            foreach (var type in new[] { typeof(Explosion), typeof(Seek), typeof(PieceDirection) }) piece.Add(Authored.Single(c => c.Type == type));
+            var data = new SerializedObject(piece);
+            SerializedProperty Of(string path) => Enumerable.Range(0, piece.Cards.Count).Select(i => data.FindProperty("cards").GetArrayElementAtIndex(i).FindPropertyRelative(path)).First(found => found != null);
+            Of("value.UntilEmpty").intValue = (int)YesNo.Yes;
+            Of("value.Area.Shape").intValue = (int)AreaShape.Ahead;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            StringAssert.Contains("\"爆炸\": { \"范围\": \"向前一排\", \"伤害\": 1, \"次数\": 1, \"打到空\": true }", PieceExport.TextOf(piece));
+            StringAssert.DoesNotContain("指定棋子", PieceExport.TextOf(piece));
+            StringAssert.DoesNotContain("直接消除", PieceExport.TextOf(piece));
+
+            data.FindProperty("cards").GetArrayElementAtIndex(piece.Cards.ToList().FindIndex(card => card is ExplosionCard)).FindPropertyRelative("value.Count").intValue = 3;
+            var chosen = Of("pieces");
+            chosen.arraySize = 1;
+            chosen.GetArrayElementAtIndex(0).objectReferenceValue = AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("fruit"));
+            Of("value.Destroys").intValue = (int)YesNo.Yes;
+            data.ApplyModifiedPropertiesWithoutUndo();
+            StringAssert.Contains("\"次数\": 1, \"打到空\": true", PieceExport.TextOf(piece));
+            StringAssert.Contains("\"指定棋子\": [\"fruit\"], \"直接消除\": true", PieceExport.TextOf(piece));
+        }
+
         [Component("吃棋子的")]
         struct Eater { [Field("吃哪些")] public PieceSet Food; }
 

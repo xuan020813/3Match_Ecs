@@ -23,6 +23,7 @@ namespace Match3.Client
         [SerializeField, Label("间隔特效"), CanBeEmpty] GameObject between;
 
         GameObject shown;
+        Directions front;   // 只往前面打的，前面是哪边
 
         public override string[] UnusedBy(PieceDef piece)
         {
@@ -32,7 +33,11 @@ namespace Match3.Client
             return unused.ToArray();
         }
 
-        public override void OnShow(PieceDef piece, Traits traits, int health) => shown = fxByAxis.Or(traits.Axis, fx);
+        public override void OnShow(PieceDef piece, Traits traits, int health)
+        {
+            shown = fxByAxis.Or(traits.Axis, fx);
+            front = piece.Components.TryGet(out Explosion explosion) && explosion.Area.NeedsDirection ? traits.Direction : Directions.None;
+        }
 
         public override float SecondsBeforeDying(FxPool pool) => windUp == null ? 0f : pool.SecondsOf(windUp, windUpSpeed);
 
@@ -45,7 +50,7 @@ namespace Match3.Client
 
         public override bool OnDied(FxPool pool)
         {
-            if (shown != null) pool.Play(shown, speed, transform.localPosition);
+            PlayAgain(pool);
             return shown != null || windUp != null;
         }
 
@@ -58,11 +63,15 @@ namespace Match3.Client
             if (between != null) pool.Play(between, 1f, transform.localPosition, interval);
         }
 
-        /// <summary>再炸一遍。这时棋子早就不见了，只有特效。</summary>
+        /// <summary>炸一遍。再炸的时候棋子早就不见了，只有特效。</summary>
         internal void PlayAgain(FxPool pool)
         {
-            if (shown != null) pool.Play(shown, speed, transform.localPosition);
+            Played = shown == null ? null : pool.Play(shown, speed, transform.localPosition);
+            if (Played != null) BlastView.Shoot(Played, front);
         }
+
+        /// <summary>最近炸的那一遍放出来的特效。没有配就是 null。</summary>
+        internal GameObject Played { get; private set; }
 
         public override void PrepareFx(FxPool pool, int each)
         {

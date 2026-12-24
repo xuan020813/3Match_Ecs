@@ -145,6 +145,13 @@ namespace Match3.Authoring
             bool lines = area.Shape == AreaShape.LineCross;
             if (area.HasSize) Number(lines ? new GUIContent("宽", "横竖两条，各有几格宽") : new GUIContent("大小", "宽和高是几格"), size, 1, int.MaxValue);
             if (area.Shape == AreaShape.Cell) return;
+            if (area.Shape == AreaShape.Ahead)
+            {
+                // 照朝上的画。最下面是它自己，不在范围里，画得淡一些。
+                var ahead = EditorGUI.PrefixLabel(EditorGUILayout.GetControlRect(false, Longest * DotStep), new GUIContent(" "));
+                for (int y = 0; y < Longest; y++) EditorGUI.DrawRect(DotAt(ahead, 0, y), y < Longest - 1 ? DotColor : new Color(SelfColor.r, SelfColor.g, SelfColor.b, 0.4f));
+                return;
+            }
 
             // 到头的画得比那一条宽一些，看得出是十字。
             bool all = area.Shape == AreaShape.Board;
@@ -164,13 +171,14 @@ namespace Match3.Authoring
             {
                 for (int y = 0; y < rows; y++)
                     for (int x = 0; x < columns; x++)
-                        if (has(x, y)) EditorGUI.DrawRect(DotAt(space, left + x, y), x == columns / 2 && y == rows / 2 ? new Color(0.95f, 0.60f, 0.20f) : DotColor);
+                        if (has(x, y)) EditorGUI.DrawRect(DotAt(space, left + x, y), x == columns / 2 && y == rows / 2 ? SelfColor : DotColor);
             }
         }
 
         /// <summary>用小格子画形状时，一格占多大。</summary>
         public const float DotStep = 12f;
         public static readonly Color DotColor = new Color(0.35f, 0.58f, 0.88f);
+        static readonly Color SelfColor = new Color(0.95f, 0.60f, 0.20f);
         public static Rect DotAt(Rect space, int x, int y) => new Rect(space.x + x * DotStep, space.y + y * DotStep, DotStep - 2f, DotStep - 2f);
 
         /// <summary>「宽 x 高」一行，至少 1x1。棋子的占格也用它。</summary>

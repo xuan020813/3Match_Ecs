@@ -45,6 +45,11 @@ namespace Match3.Tests.EditMode
             Add("hive", Layer.Main, Health(1, keeps: true), set.Value(new Hides { When = FindWhen.Struck, Next = HideNext.Again }));
             Add("shrub", Layer.Main, Health(3), set.Value(new Hides { When = FindWhen.Cleared, Next = HideNext.Runs }));
             Add("target", Layer.Main, Health(2), Group(), set.Value(new ClearTogether { When = ClearWhen.AllEmptied }));
+            Add("acorn", Layer.Main, Health(1), set.Value(new Swappable()), set.Value(new Fallable()), set.Value(new BlastStop { Shapes = BlastShapes.Line | BlastShapes.LineCross }));
+            Add("anchor-launcher", Layer.Main, Health(1), set.Value(new Trigger { OnClick = YesNo.Yes }), set.Value(new PieceDirection()), set.Value(new Explosion { Area = new Area(AreaShape.Ahead), Damage = 1, Count = 1, UntilEmpty = YesNo.Yes }));
+            Add("roller-blind", Layer.Cover, Health(1, keeps: true), Group(), set.Value(new RollUp()));
+            Add("magic-chain", Layer.Cover);
+            Add("magic-key", Layer.Main, Health(1), set.Value(new Trigger { OnClick = YesNo.Yes }), set.Value(new Seek { Count = 1, Kind = DamageKinds.Explosion, Area = new Area(AreaShape.Cell), Damage = 1, Pieces = Refs("magic-chain"), Destroys = YesNo.Yes }));
             // 下面这些只在什么都有的那一局里用。
             var near = new Area(AreaShape.Square, 3);
             Add("book", Layer.Main, Health(1, keeps: true), Group(), set.Value(new Chain { Kind = ChainKind.BothEnds }));
