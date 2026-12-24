@@ -220,6 +220,8 @@ namespace Match3.Content
                 if (becomes.EachTurn.IsStay && becomes.GoalDone.IsStay && becomes.Spent.IsStay) file.Error("「变成」的「每回合结束时」「目标完成后」「不用再放时」至少要选一个，不然它没有用");
                 if (!becomes.Spent.IsStay && (producer.When != ProduceWhen.Emptied)) file.Error("「变成」选了「不用再放时」，就需要「产出」，而且要选「打空时」");
             }
+            if (piece.Components.TryGet(out Hides hides) && hides.Next == HideNext.Runs && (piece.Width != 1 || piece.Height != 1))
+                file.Error("「藏着东西」选了「跑到相连的」，就只能占 1x1");
             foreach (var (component, area) in new[] { ("爆炸", explosion.Area), ("寻路", seek.Area), ("产出", producer.Area) })
                 if (area.NeedsAxis && !piece.Components.Has(GameComponents.All.Get<PieceAxis>())) file.Error("「" + component + "」的范围选了「" + area + "」，就需要「方向-横竖」");
         }

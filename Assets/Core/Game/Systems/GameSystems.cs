@@ -28,6 +28,7 @@ namespace Match3.Game
             new ContainerSystem(),
             new ProducerSystem(),
             new BecomesSystem(),
+            new HidesSystem(),
         };
     }
 }

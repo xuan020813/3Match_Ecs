@@ -60,6 +60,12 @@ namespace Match3.Game
         Collected,
         /// <summary>To 格的 Entity 挨了这一下，用掉了一次颜色：Traits 是哪种颜色，Value 是这种颜色还剩几次。紧跟在那一条 <see cref="Damaged"/> 后面。</summary>
         ColorSpent,
+        /// <summary>To 格的 Entity 里面藏着的东西被拿出来了。紧跟在它挨打或死亡那一条后面。</summary>
+        Found,
+        /// <summary>回合结束时重新藏：To 格的 Entity 里面，Value 是 1 就是刚藏进去，0 就是清空了。连着的几条同时发生，先清空再藏。</summary>
+        Hid,
+        /// <summary>回合结束时，藏着的东西从 From 格的 Entity 跑到了 To 格的 Other 里。Value 是第几轮，从 1 数，同一轮的同时跑。</summary>
+        Ran,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -110,6 +116,10 @@ namespace Match3.Game
             => new GameEvent(EventKind.Collected, member, cell, from, cleared, left, piece: collect.Piece, traits: new Traits(collect.Color));
         internal static GameEvent ColorSpent(Entity entity, int cell, Colors color, int left) => new GameEvent(EventKind.ColorSpent, entity, cell, value: left, traits: color);
 
+        internal static GameEvent Found(Entity entity, int cell) => new GameEvent(EventKind.Found, entity, cell);
+        internal static GameEvent Hid(Entity entity, int cell, bool has) => new GameEvent(EventKind.Hid, entity, cell, value: has ? 1 : 0);
+        internal static GameEvent Ran(Entity from, Entity to, int fromCell, int toCell, int round) => new GameEvent(EventKind.Ran, from, toCell, fromCell, to, round);
+
         /// <summary>同一件事，只是接着落到了更下面。</summary>
         internal GameEvent Onto(int to) => new GameEvent(Kind, Entity, to, From, Other, Value, Damage, Piece, Traits);
 
@@ -131,6 +141,8 @@ namespace Match3.Game
                 case EventKind.GoalChanged: return "目标 第 " + To + " 条还差 " + Value + "，因为 " + Entity + " @" + From;
                 case EventKind.Collected: return "收集 " + Other + " @" + From + " 给 " + Entity + " @" + To + " 棋子 " + Piece + " " + Traits + " 还差 " + Value;
                 case EventKind.ColorSpent: return "用掉颜色 " + Entity + " @" + To + " " + Traits + " 剩 " + Value;
+                case EventKind.Hid: return (Value == 1 ? "藏进 " : "清空 ") + Entity + " @" + To;
+                case EventKind.Ran: return "跑动 " + Entity + "→" + Other + " " + From + "→" + To + " 第 " + Value + " 轮";
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

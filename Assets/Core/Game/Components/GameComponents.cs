@@ -29,6 +29,7 @@ namespace Match3.Game
             .Add<ColorHit>()
             .Add<Container>()
             .Add<Producer>()
-            .Add<Becomes>();
+            .Add<Becomes>()
+            .Add<Hides>();
     }
 }

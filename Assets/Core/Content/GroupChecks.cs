@@ -22,6 +22,25 @@ namespace Match3.Content
             CheckGoals(level, all, pieces, error);
             CheckChains(level, pieces, error);
             CheckTotals(all, pieces, error);
+            CheckHidden(level, all, pieces, error);
+        }
+
+        /// <summary>「藏着东西」：够不够目标要的，一次藏几颗写得一不一样。</summary>
+        static void CheckHidden(LevelDef level, IReadOnlyList<(int Piece, IReadOnlyList<Opening> Openings)> all, IReadOnlyList<PieceDef> pieces, Action<string> error)
+        {
+            foreach (var kind in all.GroupBy(one => one.Piece).OrderBy(kind => kind.Key))
+            {
+                if (!pieces[kind.Key].Components.TryGet(out Hides hides)) continue;
+                string name = pieces[kind.Key].Name;
+                var counts = kind.Select(one => ValueOf(one.Openings, typeof(Hides), 0)).Distinct().ToList();
+                if (hides.Next != HideNext.Again && counts.Any(count => count > 0)) error(name + "不能写「每回合藏几颗」，它的「藏着东西」要选「重新藏」才行");
+                if (hides.Next == HideNext.Again && counts.Count > 1) error("每一颗" + name + "的「每回合藏几颗」要写得一样，或者都不写");
+            }
+            foreach (var goal in level.Goals.Where(goal => goal.Kind == CountKind.Found && pieces[goal.Piece].Components.TryGet(out Hides hides) && hides.Next != HideNext.Again))
+            {
+                int hidden = all.Count(one => one.Piece == goal.Piece && ValueOf(one.Openings, typeof(Hides), YesNo.No) == YesNo.Yes);
+                if (hidden < Math.Max(1, goal.Count)) error("目标要从" + pieces[goal.Piece].Name + "里拿出" + (goal.IsAll ? "全部" : " " + goal.Count + " 个") + "，写了「里面有东西」的只有 " + hidden + " 颗");
+            }
         }
 
         /// <summary>「产出」的总数：同一组合用，每颗都要写一样的。</summary>
@@ -94,6 +113,6 @@ namespace Match3.Content
         static Directions FacingOf(IReadOnlyList<Opening> openings) => ValueOf(openings, typeof(PieceDirection), Directions.Up);
 
         static T ValueOf<T>(IReadOnlyList<Opening> openings, Type component, T otherwise)
-            => openings.Where(opening => opening.Field.Component.Type == component).Select(opening => (T)opening.Value).DefaultIfEmpty(otherwise).First();
+            => openings.Where(opening => opening.Field.Component.Type == component && opening.Value is T).Select(opening => (T)opening.Value).DefaultIfEmpty(otherwise).First();
     }
 }
