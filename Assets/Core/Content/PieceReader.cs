@@ -163,6 +163,9 @@ namespace Match3.Content
                 file.Error("「爆炸」的范围 " + explosion.Area + " 没法以占 " + piece.Width + "x" + piece.Height + " 的棋子为中心，两边差一格");
             if (piece.Components.TryGet(out Seek seek) && !seek.Area.CanCenterOn(1, 1))
                 file.Error("「寻路」的伤害范围 " + seek.Area + " 没法以一格为中心，大小要是单数");
+            if (explosion.UntilEmpty == YesNo.Yes && explosion.Count != 1) file.Error("「爆炸」勾了「打到空」，「次数」就写 1：每一格本来就会一直打到没有变化为止");
+            if (explosion.Area.NeedsDirection && !piece.Components.Has(GameComponents.All.Get<PieceDirection>())) file.Error("「爆炸」的范围选了「" + explosion.Area + "」，就需要「方向-四向」");
+            if (seek.Area.NeedsDirection) file.Error("「寻路」的伤害范围不能选「" + seek.Area + "」：它是落在一格上再打的，分不出前面");
             if (piece.Components.TryGet(out Chain chain))
             {
                 if (!piece.Components.TryGet(out Health hits) || hits.KeepsHealth == YesNo.No) file.Error("「链条」挨打变的是长短，「血量」要勾「不扣血」");

@@ -34,9 +34,15 @@ namespace Match3.Game
             while (count-- > 0 && state.Attacks.TryDequeue(out var attack, out var cells))
             {
                 state.Events.Add(GameEvent.Attacked(attack));
+                if (attack.UntilEmpty)
+                {
+                    targets.Clear();
+                    foreach (int cell in cells) HitUntilEmpty(state, attack, cell);
+                    continue;
+                }
                 state.HitEnough.Clear();
                 FindTargets(state, attack, cells);
-                int newest = state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
+                int newest = Newest(state);
                 for (int i = 0; i < targets.Count; i++)   // 打的时候后面还会添上
                 {
                     var target = targets[i];
@@ -69,13 +75,56 @@ namespace Match3.Game
         }
 
         /// <summary>
-        /// 打到这一格，铺在地上的跟不跟着挨打：上面空着，或者是可匹配的、能触发的，就打得到；别的都挡住，可匹配的上面盖着东西也算挡住。
+        /// 打到这一格，铺在地上的跟不跟着挨打：上面空着，或者是可匹配的、能触发的、铺给链条吃的，就打得到；别的都挡住，可匹配的上面盖着东西也算挡住。
         /// 只看上面是什么，不看它这一下有没有受伤。
         /// </summary>
         public static bool ReachesGround(GameState state, int cell)
         {
             var top = state.Board.Top(cell);
-            return top.IsNone || state.World.Has<Trigger>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes);
+            return top.IsNone || state.World.Has<Trigger>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes) || ChainSystem.IsPath(state, top);
+        }
+
+        /// <summary>最新的实体编号。编号比它大的，就是以后才出现的。</summary>
+        static int Newest(GameState state) => state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
+
+        /// <summary>
+        /// 停在这一格，打一下看一下：有什么变了就接着打，没有就算打完了。先打上面的，再打它们不挡着的地面。
+        /// 到了以后才出现在这一格的不打；装在壳里的本来就在，露出来接着打。
+        /// </summary>
+        void HitUntilEmpty(GameState state, in Attack attack, int cell)
+        {
+            int newest = Newest(state);
+            while (Changes(state, attack, state.Board.Top(cell), cell, newest)) { }
+            if (!ReachesGround(state, cell)) return;
+            while (Changes(state, attack, state.Board.At(Layer.Ground, cell), cell, newest)) { }
+        }
+
+        /// <summary>
+        /// 打它一下，返回有没有让什么变了。只看结果，不认是哪个组件：它的血少了，它不在这里了，或者有谁因此没了，例如链条短了一节。
+        /// 只是挨了一下不算，打空以后又回满的也不算。每一下都是新的一次，所以整条只算一下的链条，每一下也都短一节。
+        /// </summary>
+        bool Changes(GameState state, in Attack attack, Entity entity, int cell, int newest)
+        {
+            if (entity.IsNone || entity.Id > newest || StruckElsewhere(state, entity, cell) || !Accepts(state, entity, attack.Kind, attack.Color)) return false;
+            targets.Add(new Target { Entity = entity, Cell = cell, Struck = true });
+            state.HitEnough.Clear();
+            int health = state.World.Get<Health>(entity).Current, stood = state.World.Get<Unit>(entity).Cell, events = state.Events.Count;
+            Hit(state, attack, entity, cell, attack.Kind);
+            if (!state.World.IsAlive(entity) || state.World.Get<Health>(entity).Current < health || state.World.Get<Unit>(entity).Cell != stood) return true;
+            for (int i = events; i < state.Events.Count; i++)
+            {
+                var happened = state.Events[i];
+                if ((happened.Kind == EventKind.Died && happened.Value == 0) || happened.Kind == EventKind.Left) return true;   // 被放出来的顶替掉的不算
+            }
+            return false;
+        }
+
+        /// <summary>在前面的格挨过了，又碰到它：走过来的，或者占多格、不按格受伤的。</summary>
+        bool StruckElsewhere(GameState state, Entity entity, int cell)
+        {
+            if (!state.World.Get<Unit>(entity).IsSingleCell && state.World.Has<HitPerCell>(entity)) return false;
+            foreach (var target in targets) if (target.Entity == entity && target.Cell != cell) return true;
+            return false;
         }
 
         void FindTargets(GameState state, in Attack attack, ReadOnlySpan<int> cells)

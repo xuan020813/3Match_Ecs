@@ -7,7 +7,8 @@ namespace Match3.Game
     /// <summary>一次攻击。匹配、爆炸、寻路、彩球都是它，只是伤害类型、颜色和盖住的格子不同。</summary>
     public readonly struct Attack
     {
-        public Attack(Entity source, DamageKinds kind, int damage, int origin, Colors color = Colors.None, int splash = 0, PieceRef into = default, Axes axis = Axes.None)
+        public Attack(Entity source, DamageKinds kind, int damage, int origin, Colors color = Colors.None, int splash = 0, PieceRef into = default, Axes axis = Axes.None,
+            Directions direction = Directions.None, bool untilEmpty = false)
         {
             Source = source;
             Kind = kind;
@@ -17,6 +18,8 @@ namespace Match3.Game
             Splash = splash;
             Into = into;
             Axis = axis;
+            Direction = direction;
+            UntilEmpty = untilEmpty;
         }
 
         /// <summary>谁发起的。匹配是棋盘发起的，没有来源。</summary>
@@ -33,6 +36,10 @@ namespace Match3.Game
         public readonly PieceRef Into;
         /// <summary>发起的棋子是横是竖。要转换时，发起的那一格放上的也是这样，别的都随机。</summary>
         public readonly Axes Axis;
+        /// <summary>发起的棋子朝着哪一边，只给画面看。</summary>
+        public readonly Directions Direction;
+        /// <summary>照盖住的格子的先后，一格一格地打，每一格都打到再打也没有变化为止。</summary>
+        public readonly bool UntilEmpty;
     }
 
     /// <summary>等着结算的攻击，先来先结算。</summary>

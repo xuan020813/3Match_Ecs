@@ -10,7 +10,7 @@ namespace Match3.Game
         Clicked,
         /// <summary>
         /// 开始结算一次攻击：Entity 是来源（匹配没有来源），To 是发起的格子，Damage 是伤害类型，Traits 是匹配或彩球选中的颜色（彩球可以选好几种），和来源的方向。
-        /// 同一个来源可以连着爆炸好几次。
+        /// 同一个来源可以连着爆炸好几次。勾了「打到空」的只有一条，后面的 <see cref="Damaged"/> 照它走过的格子排，同一格可以有好几条。
         /// 有来源又有颜色的，就是彩球。后面紧跟着它的全部结果：挨打、死亡，还有被转换的先离场再出现新的。
         /// </summary>
         Attacked,
@@ -91,7 +91,7 @@ namespace Match3.Game
 
         internal static GameEvent Swapped(Entity a, Entity b, int from, int to) => new GameEvent(EventKind.Swapped, a, to, from, b);
         internal static GameEvent Clicked(Entity entity, int cell) => new GameEvent(EventKind.Clicked, entity, cell);
-        internal static GameEvent Attacked(in Attack attack) => new GameEvent(EventKind.Attacked, attack.Source, attack.Origin, value: attack.Damage, damage: attack.Kind, traits: new Traits(attack.Color, attack.Axis));
+        internal static GameEvent Attacked(in Attack attack) => new GameEvent(EventKind.Attacked, attack.Source, attack.Origin, value: attack.Damage, damage: attack.Kind, traits: new Traits(attack.Color, attack.Axis, attack.Direction));
         internal static GameEvent Damaged(Entity entity, int cell, int left, DamageKinds kind) => new GameEvent(EventKind.Damaged, entity, cell, value: left, damage: kind);
         internal static GameEvent Died(Entity entity, int cell, int batch) => new GameEvent(EventKind.Died, entity, cell, value: batch);
         internal static GameEvent Left(Entity entity, int cell) => new GameEvent(EventKind.Left, entity, cell);
