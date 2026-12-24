@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Match3.Tests
 {
-    /// <summary>寻路的「开路」：帮乌龟清掉要落过的格，帮小鸟打羽毛。还有打不坏的棋子，什么时候算能推进目标。</summary>
+    /// <summary>寻路的「间接推进」：帮乌龟清掉要落过的格，帮小鸟打羽毛。还有打不坏的棋子，什么时候算能推进目标。</summary>
     public class RouteTests
     {
         static ComponentValue Set<T>(T value = default) where T : unmanaged => GameComponents.All.Value(value);
@@ -37,7 +37,7 @@ namespace Match3.Tests
         /// <summary>六十个种子里飞去过的所有终点，从小到大。飞的是第 0 格那个。</summary>
         int[] Ends(string[] main, Goal[] goals, string[] cover = null, string[] ground = null, Area? area = null, params SeekRule[] order)
         {
-            board.Add('?', TestBoard.Seeker(area ?? new Area(AreaShape.Cell), order.Length == 0 ? new[] { SeekRule.Route } : order));
+            board.Add('?', TestBoard.Seeker(area ?? new Area(AreaShape.Cell), order.Length == 0 ? new[] { SeekRule.Indirect } : order));
             var ends = new HashSet<int>();
             for (ulong seed = 0; seed < 60; seed++)
             {
@@ -52,7 +52,7 @@ namespace Match3.Tests
 
         // ---- 要落过的格 ----
 
-        /// <summary>乌龟下面的才算开路。没有它的目标，或者不比这一项，就都一样。</summary>
+        /// <summary>乌龟下面的才算。没有它的目标，或者不比这一项，就都一样。</summary>
         [Fact]
         public void A_flight_clears_the_way_for_a_piece_that_falls_to_its_exit()
         {
@@ -108,8 +108,8 @@ namespace Match3.Tests
         public void A_direct_goal_may_come_first()
         {
             var goals = new[] { Exits("turtle"), new Goal(board.IndexOf("fruit"), CountKind.Cleared, 1, Colors.Green) };
-            Assert.Equal(new[] { 5 }, Ends(new[] { "?T.", "SRG" }, goals, order: new[] { SeekRule.Goal, SeekRule.Route }));
-            Assert.Equal(new[] { 4 }, Ends(new[] { "?T.", "SRG" }, goals, order: new[] { SeekRule.Route, SeekRule.Goal }));
+            Assert.Equal(new[] { 5 }, Ends(new[] { "?T.", "SRG" }, goals, order: new[] { SeekRule.Goal, SeekRule.Indirect }));
+            Assert.Equal(new[] { 4 }, Ends(new[] { "?T.", "SRG" }, goals, order: new[] { SeekRule.Indirect, SeekRule.Goal }));
         }
 
         [Fact]
@@ -136,8 +136,8 @@ namespace Match3.Tests
         {
             Assert.Equal(new[] { 2 }, Ends(new[] { "?SrRG" }, new[] { Exits("bird", 9) }));
             Assert.Equal(new[] { 2, 3, 4 }, Ends(new[] { "?SrRG" }, new Goal[0]));
-            Assert.Equal(new[] { 2 }, Ends(new[] { "?SrRG" }, new[] { Exits("bird", 9) }, order: new[] { SeekRule.Obstacle, SeekRule.Route }));
-            Assert.Equal(new[] { 5 }, Ends(new[] { "?SrRGx" }, new[] { Exits("bird", 9) }, order: new[] { SeekRule.Obstacle, SeekRule.Route }));
+            Assert.Equal(new[] { 2 }, Ends(new[] { "?SrRG" }, new[] { Exits("bird", 9) }, order: new[] { SeekRule.Obstacle, SeekRule.Indirect }));
+            Assert.Equal(new[] { 5 }, Ends(new[] { "?SrRGx" }, new[] { Exits("bird", 9) }, order: new[] { SeekRule.Obstacle, SeekRule.Indirect }));
         }
 
         // ---- 打不坏的，什么时候算能推进目标 ----
