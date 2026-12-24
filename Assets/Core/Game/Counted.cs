@@ -17,6 +17,8 @@ namespace Match3.Game
         [Label("拿出")] Found,
         /// <summary>被别的棋子吃掉。</summary>
         [Label("被吃掉")] Eaten,
+        /// <summary>一格铺上了水。只有它算的是格子，不是棋子：没有 Entity，Piece 是 <see cref="Goal.NoPiece"/>。</summary>
+        [Label("铺满草地")] Watered,
     }
 
     /// <summary>报的一笔数，见 <see cref="IOnCounted"/>。</summary>

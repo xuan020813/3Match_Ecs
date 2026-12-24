@@ -147,6 +147,7 @@ namespace Match3.Game
         void Drop(GameState state)
         {
             state.JustMade.Clear();
+            state.SetOffBySwap.Clear();
             fall.Run(state);
         }
     }

@@ -4,7 +4,7 @@ using Match3.Ecs;
 namespace Match3.Game
 {
     /// <summary>
-    /// 系统对棋盘做的动作：放出、变成、搬动、回血、换色。每种只有这一种写法，自己记事件，画面照着播。
+    /// 系统对棋盘做的动作：放出、变成、搬动、回血、换色、铺水。每种只有这一种写法，自己记事件，画面照着播。
     /// 能不能放、能不能换，由调用的系统先判断，这里只管做对。匹配、攻击、玩家交换、下落、补充是棋盘的固定流程，不在这里。
     /// </summary>
     static class BoardActions
@@ -108,6 +108,23 @@ namespace Match3.Game
             if (own.Value == color) return;
             own.Value = color;
             state.Events.Add(GameEvent.Recolored(entity, state.World.Get<Unit>(entity).Cell, Traits.Of(state.World, entity)));
+        }
+
+        /// <summary>把这几格同时铺上水。没有格子的、上面的棋子挡着地面的，还有 <see cref="Water(GameState, Entity, int)"/> 说的，都跳过。</summary>
+        /// <param name="source">谁铺的，可以已经死了。</param>
+        public static void Water(GameState state, Entity source, ReadOnlySpan<int> cells)
+        {
+            foreach (int cell in cells)
+                if (state.Board.Exists(cell) && AttackSystem.ReachesGround(state, cell)) Water(state, source, cell);
+        }
+
+        /// <summary>把这一格铺上水。已经有水的、地面上有东西的，什么也不发生。上面挡不挡由调用的人先看好。</summary>
+        public static void Water(GameState state, Entity source, int cell)
+        {
+            if (state.Board.HasWater(cell) || !state.Board.At(Layer.Ground, cell).IsNone) return;
+            state.Board.AddWater(cell);
+            state.Events.Add(GameEvent.Watered(source, cell));
+            Counts.Report(state, CountKind.Watered, cell);
         }
     }
 }

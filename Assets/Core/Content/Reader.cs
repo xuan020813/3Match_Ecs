@@ -48,6 +48,9 @@ namespace Match3.Content
             return token;
         }
 
+        /// <summary>只看一眼，还不算认出来了。没有就是 null。</summary>
+        public JToken Peek(string key) => json[key];
+
         public string Text(string key)
         {
             var token = Take(key);

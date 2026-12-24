@@ -80,7 +80,7 @@ namespace Match3.Game
             var level = (LevelDef)MemberwiseClone();
             level.Placements = Placements.Select(p => new Placement(to[p.Piece], p.Cell, Replaced(p.Openings, to[p.Piece], to, pieces))).ToArray();
             level.Spawns = Spawns.Select(s => new SpawnWeight(to[s.Piece], s.Weight)).ToArray();
-            level.Goals = Goals.Select(goal => new Goal(to[goal.Piece], goal.Kind, goal.Count, new Traits(goal.Colors).For(pieces[to[goal.Piece]]).Color)).ToArray();
+            level.Goals = Goals.Select(goal => goal.OfCells ? goal : new Goal(to[goal.Piece], goal.Kind, goal.Count, new Traits(goal.Colors).For(pieces[to[goal.Piece]]).Color)).ToArray();
             level.Groups = Groups.Select(group => new GroupGoal(group.Group,
                 group.Collects.Select(c => new Collect(to[c.Piece], c.Count, new Traits(c.Color).For(pieces[to[c.Piece]]).Color)).ToArray())).ToArray();
             return level;
