@@ -7,6 +7,13 @@ using UnityEngine;
 
 namespace Match3.Client
 {
+    /// <summary>里面有没有藏着东西，见 <see cref="Hides"/>。</summary>
+    public enum Filled
+    {
+        [Label("有东西")] Full = 1,
+        [Label("空的")] Empty = 2,
+    }
+
     /// <summary>
     /// 这种棋子长什么样：一张表，左边是什么时候，右边用哪个外观预制体。每个棋子都有。
     /// <para>几行都合适时用条件最多的那一行；一行都不合适就用「默认」；连「默认」也空着，就显示边框和名字。</para>
@@ -20,19 +27,22 @@ namespace Match3.Client
         {
             [SerializeField] Colors color;
             [SerializeField] Axes axis;
-            [Tooltip("还剩这么多血，或者更少")]
-            [SerializeField, Min(0)] int health;
+            [SerializeField] Directions direction;
+            [Tooltip("还剩这么多血，或者更少；−1 是一点也不剩")]
+            [SerializeField] int health;
+            [SerializeField] Filled filled;
             [SerializeField] PieceLook look;
 
             public PieceLook Look => look;
-            int Conditions => (color != Colors.None ? 1 : 0) + (axis != Axes.None ? 1 : 0) + (health > 0 ? 1 : 0);
+            int Conditions => (color != Colors.None ? 1 : 0) + (axis != Axes.None ? 1 : 0) + (direction != Directions.None ? 1 : 0) + (health != 0 ? 1 : 0) + (filled != 0 ? 1 : 0);
 
-            public bool Suits(Traits traits, int left)
-                => (color == Colors.None || color == traits.Color) && (axis == Axes.None || axis == traits.Axis) && (health <= 0 || (left > 0 && left <= health));
+            public bool Suits(Traits traits, int left, bool full)
+                => (color == Colors.None || color == traits.Color) && (axis == Axes.None || axis == traits.Axis) && (direction == Directions.None || direction == traits.Direction)
+                    && (health == 0 || left <= Mathf.Max(0, health)) && (filled == 0 || (filled == Filled.Full) == full);
 
             /// <summary>两行都合适时，它比 <paramref name="other"/> 说得更具体。</summary>
             public bool Beats(Row other)
-                => Conditions != other.Conditions ? Conditions > other.Conditions : health > 0 && other.health > 0 && health < other.health;
+                => Conditions != other.Conditions ? Conditions > other.Conditions : health != 0 && other.health != 0 && health < other.health;
         }
 
         [SerializeField, Label("默认")] PieceLook common;
@@ -46,25 +56,27 @@ namespace Match3.Client
         PieceLook now;
         Traits traits;
         int health;
+        bool full;
 
         /// <summary>现在用的是哪个外观预制体，没有就是 null。</summary>
         public PieceLook Shown { get; private set; }
 
         public override void OnShow(PieceDef piece, Traits newTraits, int newHealth)
         {
-            (traits, health) = (newTraits, newHealth);
+            (traits, health, full) = (newTraits, piece.Components.TryGet(out Health _) ? newHealth : int.MaxValue, false);   // 没有血量的，不算「剩 0 点」
             Use(Pick());
             if (now != null) now.Rest();
         }
 
-        public override void OnHurt(int left) => Change(traits, left);
-        public override void OnHealed(int newHealth) => Change(traits, newHealth);
-        public override void OnRecolored(Traits newTraits) => Change(newTraits, health);
+        public override void OnHurt(int left) => Change(traits, left, full);
+        public override void OnHealed(int newHealth) => Change(traits, newHealth, full);
+        public override void OnRecolored(Traits newTraits) => Change(newTraits, health, full);
+        public override void OnFilled(bool newFull) => Change(traits, health, newFull);
 
         /// <summary>要用的还是同一个，就不打断它正在播的。</summary>
-        void Change(Traits newTraits, int newHealth)
+        void Change(Traits newTraits, int newHealth, bool newFull)
         {
-            (traits, health) = (newTraits, newHealth);
+            (traits, health, full) = (newTraits, newHealth, newFull);
             var next = Pick();
             if (next == Shown) return;
             Use(next);
@@ -81,7 +93,7 @@ namespace Match3.Client
         {
             Row best = null;
             foreach (var row in rows)
-                if (row.Look != null && row.Suits(traits, health) && (best == null || row.Beats(best))) best = row;
+                if (row.Look != null && row.Suits(traits, health, full) && (best == null || row.Beats(best))) best = row;
             return best != null ? best.Look : common;
         }
 

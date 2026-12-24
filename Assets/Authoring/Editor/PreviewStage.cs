@@ -63,8 +63,8 @@ namespace Match3.Authoring.Editor
             var stage = new GameObject("Stage") { hideFlags = HideFlags.HideAndDontSave };
             view.AddSingleGO(stage);
             root = stage.transform;
-            player = new BoardPlayer(root, AssetDatabase.LoadAssetAtPath<SpriteRenderer>(CellPrefab), BoardPlayer.CellColor, BoardPlayer.CellColorAlternate,
-                timing, pieces.Select(ViewOf).ToList(), preparedFx: 0);
+            player = new BoardPlayer(root, AssetDatabase.LoadAssetAtPath<SpriteRenderer>(CellPrefab), AssetDatabase.LoadAssetAtPath<BoardGround>(GameAssets.Root + LevelAssets.GroundPlace),
+                BoardPlayer.CellColor, BoardPlayer.CellColorAlternate, timing, pieces.Select(ViewOf).ToList(), preparedFx: 0);
             player.Acted += OnActed;
             SetUpCamera();
             Show(before, null);
@@ -163,7 +163,7 @@ namespace Match3.Authoring.Editor
             var events = sandbox.Place(kind, cell, LooksOf(piece).FirstOrDefault());
             var placed = events.First(e => e.Kind == EventKind.Spawned).Entity;
             foreach (var e in events)
-                if (e.Kind == EventKind.Fell && e.Entity == placed) return e.To;
+                if (e.Kind == EventKind.Fell && e.Entity == placed) cell = e.To;   // 可以分好几段掉
             return cell;
         }
 
@@ -345,7 +345,7 @@ namespace Match3.Authoring.Editor
             for (int i = 0; i < state.World.Count; i++)
             {
                 var entity = state.World.At(i);
-                if (entity != focus && player.TryGetView(entity, out var piece)) names[piece] = NameOf(state, entity);
+                if (entity != focus && player.TryGetView(entity, out var piece)) names[piece] = state.World.Get<Unit>(entity).OnBoard ? NameOf(state, entity) : "里面的棋子";
             }
         }
 

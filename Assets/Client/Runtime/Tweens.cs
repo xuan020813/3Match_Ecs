@@ -15,7 +15,8 @@ namespace Match3.Client
             public Transform Target;
             public Vector3 From, To;
             public bool Scale;
-            public bool SpeedUp;
+            public bool Falls;
+            public float Lead;   // 到 Start 为止已经掉了多久，是这一段时长的一半的几倍
             public float Height;
             public float Start, End;
             public Action<Transform> Done;
@@ -25,17 +26,23 @@ namespace Match3.Client
 
         public bool Busy => active.Count > 0;
 
-        /// <param name="speedUp">越来越快，像掉下去；否则匀滑地起步和停下。</param>
+        /// <summary>匀滑地起步和停下。</summary>
         /// <param name="done">到位时调用。</param>
         /// <param name="height">走一条抛物线，最多高出这么多。</param>
-        public void Move(Transform target, Vector3 to, float start, float duration, bool speedUp = false, Action<Transform> done = null, float height = 0f)
-            => active.Add(new Tween { Target = target, From = target.localPosition, To = to, Start = start, End = start + duration, SpeedUp = speedUp, Height = height, Done = done });
+        public void Move(Transform target, Vector3 to, float start, float duration, Action<Transform> done = null, float height = 0f)
+            => active.Add(new Tween { Target = target, From = target.localPosition, To = to, Start = start, End = start + duration, Height = height, Done = done });
+
+        /// <summary>掉下去，越来越快。</summary>
+        /// <param name="already">到 <paramref name="start"/> 为止已经掉了多久，接着那时的速度往下掉。</param>
+        /// <param name="done">到位时调用，可以是 null。</param>
+        public void Fall(Transform target, Vector3 to, float start, float end, float already, Action<Transform> done)
+            => active.Add(new Tween { Target = target, From = target.localPosition, To = to, Start = start, End = end, Falls = true, Lead = 2f * already / (end - start), Done = done });
 
         /// <summary>从看不见变到现在这么大。</summary>
-        public void Grow(Transform target, float start, float duration)
-            => active.Add(new Tween { Target = target, From = Vector3.zero, To = target.localScale, Scale = true, Start = start, End = start + duration });
+        public void Grow(Transform target, float start, float duration, Action<Transform> done = null)
+            => active.Add(new Tween { Target = target, From = Vector3.zero, To = target.localScale, Scale = true, Start = start, End = start + duration, Done = done });
 
-        public void Shrink(Transform target, float start, float duration, Action<Transform> done)
+        public void Shrink(Transform target, float start, float duration, Action<Transform> done = null)
             => active.Add(new Tween { Target = target, From = target.localScale, To = Vector3.zero, Scale = true, Start = start, End = start + duration, Done = done });
 
         public void Clear() => active.Clear();
@@ -46,7 +53,7 @@ namespace Match3.Client
             {
                 var tween = active[i];
                 float t = now >= tween.End ? 1f : Mathf.InverseLerp(tween.Start, tween.End, now);
-                float way = tween.SpeedUp ? t * t : t * t * (3f - 2f * t);
+                float way = tween.Falls ? t * (t + tween.Lead) / (1f + tween.Lead) : t * t * (3f - 2f * t);
                 var value = Vector3.LerpUnclamped(tween.From, tween.To, way) + Vector3.up * (tween.Height * 4f * way * (1f - way));
                 if (tween.Scale) tween.Target.localScale = value;
                 else tween.Target.localPosition = value;

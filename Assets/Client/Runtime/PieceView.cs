@@ -77,12 +77,15 @@ namespace Match3.Client
         public void PlayBlocked(Vector3 direction) { foreach (var part in acting) part.OnBlocked(direction); }
         public void PlayDrop() { foreach (var part in acting) part.OnDrop(); }
         public void PlayLand() { foreach (var part in acting) part.OnLand(); }
-        /// <param name="left">还剩几点血，不会是 0。</param>
+        /// <param name="left">还剩几点血。是 0 的，打空了还留着。</param>
         public void PlayHurt(int left) { foreach (var part in acting) part.OnHurt(left); }
         /// <param name="health">回完以后有几点血。</param>
         public void PlayHealed(int health) { foreach (var part in acting) part.OnHealed(health); }
         /// <param name="traits">换完以后的颜色和方向。</param>
         public void PlayRecolored(Traits traits) { foreach (var part in acting) part.OnRecolored(traits); }
+
+        /// <param name="full">里面藏着东西。</param>
+        public void PlayFilled(bool full) { foreach (var part in acting) part.OnFilled(full); }
 
         /// <summary>死亡之前要先演多久，没有要演的就是 0。还没有上场的，问它的预制体。</summary>
         public float SecondsBeforeDying(FxPool fx, PieceDef piece)
@@ -122,6 +125,9 @@ namespace Match3.Client
 
         /// <summary>整个盖到别的棋子上面，直到 <see cref="Lower"/>，或者下一次上场。</summary>
         internal void Raise() => Draw(TopLayer, short.MaxValue);
+
+        /// <summary>装在壳里的：画在棋子层下面，直到 <see cref="Lower"/>。</summary>
+        internal void Tuck() => Draw(GroundLayer, 1);
 
         /// <summary>放回自己平常的那一层。</summary>
         internal void Lower()

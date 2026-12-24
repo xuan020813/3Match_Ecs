@@ -21,7 +21,7 @@ namespace Match3.Tests.EditMode
     /// 谁等谁：一件事只等引起它的，和它要碰的；不相干的同时演。
     /// 盘面用文字摆：大写字母是水果，<c>d</c> 无人机，<c>@</c> 彩球，<c>*</c> 炸弹，<c>x</c> 吃溅射的箱子（只在测试里有）。不补充，水果上面空了也没有新的掉下来。
     /// </summary>
-    public class BoardPlayerTests
+    public partial class BoardPlayerTests
     {
         const float Frame = 1f / 60f;
 
@@ -41,6 +41,9 @@ namespace Match3.Tests.EditMode
         readonly List<(PieceView Piece, PieceAct Act, float Time, float Seconds)> all = new List<(PieceView, PieceAct, float, float)>();
         float now;
 
+        static SpriteRenderer Cell => AssetDatabase.LoadAssetAtPath<SpriteRenderer>("Assets/Client/Cell.prefab");
+        static BoardGround Ground => AssetDatabase.LoadAssetAtPath<BoardGround>(GameAssets.Root + LevelAssets.GroundPlace);
+
         [SetUp]
         public void SetUp()
         {
@@ -51,14 +54,17 @@ namespace Match3.Tests.EditMode
             pieces = content.Pieces.Append(new PieceDef("box", "箱子", new Blueprint(GameComponents.All.Value(health))))
                 .Append(new PieceDef("wide-box", "大箱子", new Blueprint(GameComponents.All.Value(health)), width: 3, height: 2))
                 .Append(new PieceDef("snow", "雪", new Blueprint(GameComponents.All.Value(new Health { Max = 2, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Ground))
-                .Append(new PieceDef("ice", "冰", new Blueprint(GameComponents.All.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Cover)).ToList();
+                .Append(new PieceDef("ice", "冰", new Blueprint(GameComponents.All.Value(new Health { Max = 1, Takes = DamageKinds.Match | DamageKinds.Explosion })), Layer.Cover)).Concat(Obstacles()).ToList();
+            pieces.AddRange(Kinds(pieces));
+            legend.Clear();
+            tweak = null;
             var fallback = AssetDatabase.LoadAssetAtPath<GameObject>(GameAssets.Root + LevelAssets.Fallback);
             views = content.Pieces.Select(piece => AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf(piece.Id)).Prefab)
-                .Concat(Enumerable.Repeat(fallback, 4)).Select(prefab => prefab.GetComponent<PieceView>()).ToList();
+                .Concat(Enumerable.Repeat(fallback, pieces.Count - content.Pieces.Count)).Select(prefab => prefab.GetComponent<PieceView>()).ToList();
             scene = EditorSceneManager.NewPreviewScene();
             root = new GameObject("Board").transform;
             SceneManager.MoveGameObjectToScene(root.gameObject, scene);
-            player = new BoardPlayer(root, AssetDatabase.LoadAssetAtPath<SpriteRenderer>("Assets/Client/Cell.prefab"), Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
+            player = new BoardPlayer(root, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
             player.Acted += (piece, act, seconds) =>
             {
                 all.Add((piece, act, now, seconds));
@@ -74,6 +80,9 @@ namespace Match3.Tests.EditMode
         }
 
         int KindOf(string id) => pieces.FindIndex(piece => piece.Id == id);
+
+        /// <summary>棋盘上的，装在别的里面的不算。</summary>
+        static IEnumerable<Entity> OnBoard(GameState state) => Enumerable.Range(0, state.World.Count).Select(state.World.At).Where(one => state.World.Get<Unit>(one).OnBoard);
 
         /// <summary>点这一格，一帧一帧播完。</summary>
         void Click(int x, int y, params string[] rows) => Click(x, y, new int[0], rows);
@@ -93,7 +102,7 @@ namespace Match3.Tests.EditMode
                 Id = "test", Width = width, Height = rows.Length, Moves = 9, Colors = (Colors)63,
                 Exists = Enumerable.Repeat(true, width * rows.Length).ToArray(), Placements = placements.Concat(snow.Select(cell => new Placement(KindOf("snow"), cell))).ToArray(), Goals = goals,
             }), 1);
-            Assert.AreEqual(width * rows.Length + snow.Length, state.World.Count, "盘面一开局就消掉了一些");
+            Assert.AreEqual(width * rows.Length + snow.Length, OnBoard(state).Count(), "盘面一开局就消掉了一些");
             player.Show(state);
             places.Clear();
             acts.Clear();
@@ -237,6 +246,7 @@ namespace Match3.Tests.EditMode
             var usual = special.Where(id => !id.StartsWith("super-")).Append("fruit").ToList();
             Check(new string[0], new string[0], usual);
             Check(new[] { "vase" }, new string[0], usual.Append("vase"));
+            Check(new[] { "nest" }, new string[0], usual.Append("vase").Append("haystack"));   // 放出来的，变成的
             Check(new[] { "super-rainbow" }, new string[0], usual.Concat(special.Where(id => id.StartsWith("super-"))));
             Check(new string[0], new[] { "super_ball" }, special.Where(id => !id.StartsWith("rainbow")).Append("fruit"));   // 彩球全换成了超级彩球
 
@@ -251,7 +261,7 @@ namespace Match3.Tests.EditMode
                 var other = new GameObject("Expected").transform;
                 try
                 {
-                    var one = new BoardPlayer(board, AssetDatabase.LoadAssetAtPath<SpriteRenderer>("Assets/Client/Cell.prefab"), Color.white, Color.white, new BoardTiming(), views, preparedFx: 2);
+                    var one = new BoardPlayer(board, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 2);
                     var state = new BoardRunner().NewGame(new GameConfig(pieces, content.Rules, level), 1, keys);
                     one.Show(state);
                     one.Show(state);
@@ -476,15 +486,20 @@ namespace Match3.Tests.EditMode
             if (stir) CollectionAssert.IsSubsetOf(new[] { EventKind.Released, EventKind.Moved, EventKind.Healed, EventKind.Recolored, EventKind.GoalChanged }, seen);
         }
 
+        /// <summary>画面上的每一颗：在哪里，多大，什么样子，哪一层。</summary>
         List<string> Looks(GameState state)
         {
             var looks = new List<string>();
             for (int i = 0; i < state.World.Count; i++)
             {
-                Assert.IsTrue(player.TryGetView(state.World.At(i), out var view));
+                var entity = state.World.At(i);
+                bool seen = player.TryGetView(entity, out var view);
+                if (!seen) Assert.IsFalse(state.World.Get<Unit>(entity).OnBoard);   // 装在不透明的壳里
+                if (!seen) continue;
                 bool grouped = view.TryGetComponent(out SortingGroup group) && group.enabled;
-                looks.Add(view.transform.localPosition + " " + view.transform.localScale + " " + (view.Look.Shown == null ? "" : view.Look.Shown.name) + " " + (grouped ? group.sortingLayerName + group.sortingOrder : ""));
+                looks.Add(entity + " " + pieces[state.World.Get<Unit>(entity).Piece].Id + " " + view.transform.localPosition + " " + view.transform.localScale + " " + (view.Look.Shown == null ? "" : view.Look.Shown.name) + " " + (grouped ? group.sortingLayerName + group.sortingOrder : ""));
             }
+            Assert.AreEqual(looks.Count, player.Pieces.Count());
             return looks;
         }
 

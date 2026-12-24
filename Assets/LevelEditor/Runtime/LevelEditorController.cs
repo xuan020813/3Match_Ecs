@@ -70,7 +70,9 @@ namespace Match3.LevelEditor
                 memory = EditorMemory.Load();
                 assets = await GameAssets.OpenAsync(AssetSource.Editor);
                 var views = await LevelAssets.LoadViewsAsync(assets, files.Pieces);
+                var ground = await LevelAssets.LoadGroundAsync(assets);
                 if (this == null) { assets.Dispose(); return; }   // 载入途中退出了
+                board.Ground = ground;
                 stage = new BoardStage(files, board, views);
                 icons = new PieceIcons(files, views, transform);
                 StartCoroutine(icons.Run());
