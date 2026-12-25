@@ -5,6 +5,6 @@
   "组件": {
     "血量": { "最大值": 3, "吃哪类伤害": ["溅射", "爆炸"] },
     "颜色": { "哪几种": ["红", "黄", "绿", "蓝", "紫", "粉"], "可匹配": false },
-    "内含物": { "能装哪几种": ["armored-crab", "bomb", "drone", "fruit", "rainbow", "rocket"], "里面的参与匹配": false }
+    "内含物": { "能装哪几种": ["acorn", "armored-crab", "bird-feather", "bomb", "drone", "fruit", "haystack", "rainbow", "rocket", "stacked-big", "stacked-medium", "stacked-small", "turtle", "vase"], "里面的参与匹配": false }
   }
 }

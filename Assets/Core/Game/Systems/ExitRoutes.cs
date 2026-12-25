@@ -46,21 +46,24 @@ namespace Match3.Game
         {
             var board = state.Board;
             int below = cell + board.Width;
-            while (below < board.CellCount && IsGap(state, below)) below += board.Width;
-            if (below < board.CellCount && !Bars(state, kind, below)) return below;
+            while (IsWay(board, below) && IsPassage(state, below)) below += board.Width;
+            if (IsWay(board, below) && !Bars(state, kind, below)) return below;
             for (int side = -1; side <= 1; side += 2)
             {
                 int x = board.X(cell) + side, y = board.Y(cell) + 1;
-                if (board.Inside(x, y) && !IsGap(state, board.Cell(x, y)) && !Bars(state, kind, board.Cell(x, y))) return board.Cell(x, y);
+                if (board.Inside(x, y) && IsWay(board, board.Cell(x, y)) && !IsPassage(state, board.Cell(x, y)) && !Bars(state, kind, board.Cell(x, y))) return board.Cell(x, y);
             }
             return -1;
         }
 
+        /// <summary>从上面进得来：有格子，也不是补充口，那里一空出来就补上了。</summary>
+        static bool IsWay(Board board, int cell) => board.Exists(cell) && !board.IsEntrance(cell);
+
         /// <summary>直落时穿过去，不停在这里。</summary>
-        static bool IsGap(GameState state, int cell)
+        static bool IsPassage(GameState state, int cell)
         {
             var main = state.Board.At(Layer.Main, cell);
-            return !state.Board.Exists(cell) || (!main.IsNone && state.World.Has<Passage>(main));
+            return !main.IsNone && state.World.Has<Passage>(main);
         }
 
         /// <summary>永远落不进去：占着这一格的，或者压在上面的，自己不会让开，也打不开。</summary>

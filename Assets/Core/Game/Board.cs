@@ -4,13 +4,14 @@ using Match3.Ecs;
 namespace Match3.Game
 {
     /// <summary>
-    /// 棋盘的格子：哪些格子存在，有没有水，每一格每一层是谁。格子编号是 行 × 宽 + 列，第 0 行在最上面。
+    /// 棋盘的格子：哪些格子存在，从哪几格补充，有没有水，每一格每一层是谁。格子编号是 行 × 宽 + 列，第 0 行在最上面。
     /// </summary>
     public sealed class Board
     {
         public const int LayerCount = 3;
 
         readonly bool[] exists;
+        readonly bool[] entrances;
         readonly bool[] water;
         readonly Entity[] units;   // 第几层 × 格数 + 格，最下面的地面层是第 0 层
 
@@ -20,6 +21,7 @@ namespace Match3.Game
             Height = level.Height;
             CellCount = Width * Height;
             exists = (bool[])level.Exists.Clone();
+            entrances = EntrancesOf(level);
             water = new bool[CellCount];
             foreach (int cell in level.WaterCells) AddWater(cell);
             units = new Entity[CellCount * LayerCount];
@@ -34,6 +36,26 @@ namespace Match3.Game
         public int Y(int cell) => cell / Width;
         public bool Inside(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
         public bool Exists(int cell) => cell >= 0 && cell < CellCount && exists[cell];
+
+        /// <summary>
+        /// 这一格是补充口：空了就从正上方补一颗进来。它把这一列在自己上面断开，上面的掉不进来。没有「补充」的关卡一格也没有。
+        /// </summary>
+        public bool IsEntrance(int cell) => entrances[cell];
+
+        /// <summary>关卡没有写，就是每一列最上面那一格。</summary>
+        bool[] EntrancesOf(LevelDef level)
+        {
+            var marks = new bool[CellCount];
+            if (level.Spawns.Count == 0) return marks;
+            foreach (var entrance in level.Entrances ?? Array.Empty<Entrance>()) marks[entrance.Cell] = true;
+            for (int x = 0; level.Entrances == null && x < Width; x++)
+            {
+                int top = x;
+                while (top < CellCount && !exists[top]) top += Width;
+                if (top < CellCount) marks[top] = true;
+            }
+            return marks;
+        }
 
         /// <summary>有几格有水。只会变多，不会变少。一格都没有的关卡，凡是和水有关的都不用算。</summary>
         public int WaterCount { get; private set; }

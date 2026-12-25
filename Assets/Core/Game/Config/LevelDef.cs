@@ -55,13 +55,19 @@ namespace Match3.Game
         public int Moves;
         /// <summary>这一关开放的颜色。</summary>
         public Colors Colors;
+        /// <summary>抽颜色时各占多少份。一种都没有写就是一样多，写了就是开放的每种都有。</summary>
+        public ColorCounts ColorShares;
         /// <summary>每一格在不在棋盘里。</summary>
         public bool[] Exists;
         public IReadOnlyList<Placement> Placements = new Placement[0];
         /// <summary>开局时随机放棋子的格子，按「补充」的份数抽。</summary>
         public IReadOnlyList<int> RandomCells = new int[0];
-        /// <summary>从顶上补充什么。空的就不补充。</summary>
+        /// <summary>补充口补什么。空的就不补充。</summary>
         public IReadOnlyList<SpawnWeight> Spawns = new SpawnWeight[0];
+        /// <summary>从哪几格补充，照格子的先后。null 是没有写：每一列最上面那一格。</summary>
+        public IReadOnlyList<Entrance> Entrances;
+        /// <summary>补充口用的表。</summary>
+        public IReadOnlyList<RefillTable> Tables = new RefillTable[0];
         /// <summary>出口在哪几格。</summary>
         public IReadOnlyList<int> ExitCells = new int[0];
         /// <summary>出生格是哪几格。</summary>
@@ -80,6 +86,8 @@ namespace Match3.Game
             var level = (LevelDef)MemberwiseClone();
             level.Placements = Placements.Select(p => new Placement(to[p.Piece], p.Cell, Replaced(p.Openings, to[p.Piece], to, pieces))).ToArray();
             level.Spawns = Spawns.Select(s => new SpawnWeight(to[s.Piece], s.Weight)).ToArray();
+            level.Tables = Tables.Select(table => new RefillTable(table.Letter, table.Pick,
+                table.Items.Select(item => item.Replaced(to[item.Piece], Replaced(item.Openings, to[item.Piece], to, pieces))).ToArray(), table.Rounds)).ToArray();
             level.Goals = Goals.Select(goal => goal.OfCells ? goal : new Goal(to[goal.Piece], goal.Kind, goal.Count, new Traits(goal.Colors).For(pieces[to[goal.Piece]]).Color)).ToArray();
             level.Groups = Groups.Select(group => new GroupGoal(group.Group,
                 group.Collects.Select(c => new Collect(to[c.Piece], c.Count, new Traits(c.Color).For(pieces[to[c.Piece]]).Color)).ToArray())).ToArray();

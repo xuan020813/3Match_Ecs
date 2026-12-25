@@ -9,6 +9,7 @@ namespace Match3.Client
     /// 排一批下落。整批照同一个时钟走，核心说走完第几步，就查 <see cref="BoardTiming.Fall"/> 是多久：一路直落的越来越快，一前一后的始终隔着一格。
     /// <para>要经过的格子还被占着，这一段就推迟到它空出来；走进别人让出来的格子的，至少和那一颗推迟得一样多，自己后面的几段也是。
     /// 所以谁也不会撞上谁，没有关系的照常掉。</para>
+    /// <para>从顶上补进来的，还没进棋盘就看得见。补充口在棋盘中间的，上面有别的棋子、有洞，所以只画补充口上边以下的那一截。</para>
     /// </summary>
     public sealed partial class BoardPlayer
     {
@@ -20,6 +21,8 @@ namespace Match3.Client
             public (int Width, int Height) Size;
             /// <summary>走完第几步时动身，走完第几步时到。</summary>
             public int From, To;
+            /// <summary>从第几行起才算进了棋盘。只有从棋盘中间的补充口进来的不是 0。</summary>
+            public int Entry;
             /// <summary>比时钟晚多久。</summary>
             public float Delay;
             /// <summary>推迟是在等哪一格空出来。跟着别的一起推迟的，等的是同一格。</summary>
@@ -65,8 +68,13 @@ namespace Match3.Client
 
         Leg LegOf(in GameEvent e)
         {
-            int rows = state.Board.Y(e.To) - (e.Kind == EventKind.Fell ? state.Board.Y(e.From) : e.From);   // 从顶上进来的，From 就是第几行，是负数
-            return new Leg { Event = e, Piece = state.Config.Pieces[KindOf(e.Entity)], Size = SizeOf(e.Entity), From = e.Value - 1, To = e.Value - 1 + rows };
+            bool enters = e.Kind == EventKind.Spawned;
+            int row = enters ? e.From : state.Board.Y(e.From);   // 补进来的，From 就是从第几行来，在棋盘上面的是负数
+            return new Leg
+            {
+                Event = e, Piece = state.Config.Pieces[KindOf(e.Entity)], Size = SizeOf(e.Entity), From = e.Value - 1, To = e.Value - 1 + state.Board.Y(e.To) - row,
+                Entry = enters ? Mathf.Max(0, row + 1) : 0,   // 从棋盘中间进来的，补充口就在它动身的那一行下面
+            };
         }
 
         /// <summary>前一段到的时间和后一段动身的时间要算得分毫不差，所以都从这里来。</summary>
@@ -107,7 +115,7 @@ namespace Match3.Client
             }
         }
 
-        /// <summary>这一段经过哪几格，走完第几步时在那里，从动身的那一格算起。占两格的，每一格各走各的；还在棋盘上面的不算。</summary>
+        /// <summary>这一段经过哪几格，走完第几步时在那里，从动身的那一格算起。占两格的，每一格各走各的；还没进棋盘的不算。</summary>
         IEnumerable<(int Cell, int Step)> PathOf(Leg leg)
         {
             var board = state.Board;
@@ -117,7 +125,7 @@ namespace Match3.Client
                 int x = board.X(step == leg.From && e.Kind == EventKind.Fell ? e.From : e.To), y = board.Y(e.To) - (leg.To - step);
                 for (int dy = 0; dy < leg.Size.Height; dy++)
                     for (int dx = 0; dx < leg.Size.Width; dx++)
-                        if (y + dy >= 0) yield return (board.Cell(x + dx, y + dy), step);
+                        if (y + dy >= leg.Entry) yield return (board.Cell(x + dx, y + dy), step);
             }
         }
 
@@ -128,11 +136,24 @@ namespace Match3.Client
             var to = CenterOf(leg.Size, e.To);
             if (e.Kind == EventKind.Spawned) Appear(e, to + Vector3.up * (leg.To - leg.From), made: false);
             var piece = pieces[e.Entity.Id];
+            if (leg.Entry > 0) entering.Add((piece, 0.5f - leg.Entry));
             if (leg.Before == null) piece.PlayDrop();
             if (e.Kind == EventKind.Fell) Quiver(e.From);
             Quiver(e.To);
             tweens.Fall(piece.transform, to, start, end, timing.Fall(leg.From), leg.Last ? land : null);
             Acted?.Invoke(piece, PieceAct.Drop, end - start);
+        }
+
+        /// <summary>进来的每动一下，都只画补充口上边以下的，整个进了那一格就不用了。</summary>
+        void ShowEntering()
+        {
+            for (int i = entering.Count - 1; i >= 0; i--)
+            {
+                var (piece, top) = entering[i];
+                if (piece.transform.localPosition.y > top - 0.499f) { piece.ShowBelow(top); continue; }
+                piece.ShowWhole();
+                entering.RemoveAt(i);
+            }
         }
     }
 }

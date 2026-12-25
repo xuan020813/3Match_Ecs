@@ -669,8 +669,8 @@ namespace Match3.Client
 
         SeekView SeekOf(in GameEvent flight) => prefabs[flight.Piece].TryGetComponent(out SeekView seek) ? seek : null;
 
-        /// <summary>要从上面掉下来的：原来就在的往下掉，和从顶上补充的。直接出现在格子里的不算。</summary>
-        static bool Falls(in GameEvent e) => e.Kind == EventKind.Fell || (e.Kind == EventKind.Spawned && e.From < 0);
+        /// <summary>要从上面掉下来的：原来就在的往下掉，和从补充口进来的。直接出现在格子里的不算，它没有从第几步开始走。</summary>
+        static bool Falls(in GameEvent e) => e.Kind == EventKind.Fell || (e.Kind == EventKind.Spawned && e.Value > 0);
 
         /// <summary>彩球的攻击：有来源，又选了颜色。</summary>
         static bool IsVolley(in GameEvent e) => e.Kind == EventKind.Attacked && !e.Entity.IsNone && e.Traits.Color != Colors.None;

@@ -33,9 +33,10 @@ namespace Match3.Content
             var text = new StringBuilder("{\n");
             text.Append("  \"名字\": ").Append(FieldCodec.Quote(level.Name)).Append(",\n");
             text.Append("  \"步数\": ").Append(FieldCodec.Write(level.Moves, typeof(int))).Append(",\n");
-            text.Append("  \"颜色\": ").Append(FieldCodec.Write(level.Colors, typeof(Colors))).Append(",\n");
+            text.Append("  \"颜色\": ").Append(RefillFile.ColorsOf(level)).Append(",\n");
             var spawns = level.Spawns.Select(spawn => FieldCodec.Quote(pieces[spawn.Piece].Id) + ": " + FieldCodec.Write(spawn.Weight, typeof(int))).ToArray();
             text.Append("  \"补充\": ").Append(spawns.Length == 0 ? "{}" : "{ " + string.Join(", ", spawns) + " }").Append(",\n");
+            RefillFile.AppendTables(text, level, pieces);
             if (legend.Count > 0)
                 text.Append("  \"图例\": {\n").Append(string.Join(",\n", legend.Select((entry, at) => "    " + FieldCodec.Quote(LetterOf(at).ToString()) + ": " + entry))).Append("\n  },\n");
             if (level.Goals.Count > 0)
@@ -52,6 +53,7 @@ namespace Match3.Content
                 foreach (int cell in cells) marks[cell] = LevelReader.Mark;
                 AppendGrid(text.Append(",\n"), name, marks, level.Width);
             }
+            if (RefillFile.GridOf(level) is char[] entrances) AppendGrid(text.Append(",\n"), RefillFile.Entrances, entrances, level.Width);
             return text.Append("\n}\n").ToString();
         }
 
@@ -69,7 +71,7 @@ namespace Match3.Content
         static char LetterOf(int at) => at < Letters.Length ? Letters[at] : (char)(MoreLetters + at - Letters.Length);
 
         /// <summary>什么都没有单独设的只写编号。里面装着另一颗的，那一颗也这样写。</summary>
-        static string EntryOf(int piece, IReadOnlyList<Opening> openings, IReadOnlyList<PieceDef> pieces)
+        internal static string EntryOf(int piece, IReadOnlyList<Opening> openings, IReadOnlyList<PieceDef> pieces)
         {
             string id = FieldCodec.Quote(pieces[piece].Id);
             if (openings.Count == 0) return id;

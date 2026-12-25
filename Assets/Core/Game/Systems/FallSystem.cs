@@ -7,8 +7,9 @@ namespace Match3.Game
     /// 下落和补充，一步一步推到不再变。每一步从最下面一行往上、每行从右往左看一遍空格，每颗棋子最多走一格：
     /// <para>1. 先直后斜：正上方那一列还有能来的就等它，旁边的不许抢；上面被挡住了，才从左上、再从右上滑进来一颗。</para>
     /// <para>2. 要斜着滑的那颗，自己下面还空着就先直落。</para>
-    /// <para>3. 每一列最上面那一格空了就补一颗，补进来的接着照上面两条走。</para>
-    /// 直落时中间没有格子的地方、有「下落通道」的地方直接穿过去，斜着滑不行。掉不了的棋子、被盖住的棋子会挡住上面的；
+    /// <para>3. 补充口空了就补一颗，补进来的接着照上面两条走。补什么见 <see cref="RefillSystem"/>。</para>
+    /// 有「下落通道」的地方，直落时直接穿过去，斜着滑不行。没有格子的地方穿不过去，补充口也把上面的挡在外面：一列在这些地方断成几段，
+    /// 不是从补充口开始的那几段，最上面一格就只能从旁边滑进来。掉不了的棋子、被盖住的棋子也会挡住上面的；
     /// 覆盖物带「盖着也能落」的不算盖住，跟着走的那种，一格只容得下一个，所以带着它的落不进已经有覆盖物的格子。
     /// 占两格的，下面整条都空了才一起落，不斜着滑。
     /// </summary>
@@ -16,7 +17,7 @@ namespace Match3.Game
     {
         enum Spot : byte
         {
-            /// <summary>没有格子，或者是下落通道：直落时穿过去，不停在这里。</summary>
+            /// <summary>停不住棋子：下落通道，直落时穿过去；或者没有格子，那里一列就断开了。</summary>
             Gap,
             /// <summary>空着，等着落进来。可能还盖着东西。</summary>
             Free,
@@ -29,15 +30,22 @@ namespace Match3.Game
         /// <summary>带「盖着也能落」的覆盖物，和它自己怎么办。</summary>
         enum Lid : byte { None, Stays, Follows }
 
+        // 一段最上面那一格，above 里写的是上面怎样。
+        /// <summary>补充从这里进来。</summary>
+        const int Refill = -1;
+        /// <summary>一直到棋盘顶上都没有挡着，只有没有「补充」的关卡才有：空着就空着，旁边的不滑进来。</summary>
+        const int Open = -2;
+        /// <summary>过不来，算挡住了。</summary>
+        const int Shut = -3;
+
         // 都是每格一个，每次下落开始时重填。
         Spot[] spots = Array.Empty<Spot>();
         Lid[] lids;
         int[] mates;          // 占两格的棋子，另外那一格；别的就是这一格自己
-        int[] above, below;   // 同一列里上面、下面最近的一格，没有就是 −1
+        int[] above, below;   // 同一段里上面、下面最近的一格。上面没有了就是 Refill、Open、Shut 里的一种，下面没有了就是 −1
         int[] since;          // 从第几步走完起是现在这样：有棋子的是它到了，空着的是原来那颗走了
         int[] segments;       // 这里的棋子刚走完的直落是第几个事件，接着直落就把它延长；没有就是 −1
         int[] lidSegments;    // 同上，跟着走的覆盖物的
-        bool refills;
 
         public void Run(GameState state)
         {
@@ -60,7 +68,7 @@ namespace Match3.Game
             if (IsEntrance(cell)) { Enter(state, cell, step); return true; }
             int from = above[cell];
             if (from >= 0 && CanDrop(from)) { Move(state, from, cell, step); return true; }
-            if (IsComing(state.Board, cell, false) || (!refills && IsOpen(cell))) return false;   // 没有补充的关卡，上面没有挡着就让它空着
+            if (IsComing(state.Board, cell, false) || IsOpen(cell)) return false;
             for (int side = -1; side <= 1; side += 2)
             {
                 from = Beside(state.Board, cell, side);
@@ -106,8 +114,9 @@ namespace Match3.Game
                 if (lids[top] != Lid.None) lid = top;
             }
             int roof = above[top];
-            if (roof < 0) return refills && top != cell;
-            if (spots[roof] == Spot.Loose)
+            if (roof == Refill) return top != cell;
+            if (roof == Open) return false;
+            if (roof >= 0 && spots[roof] == Spot.Loose)
             {
                 if (mates[roof] != roof)
                 {
@@ -125,15 +134,15 @@ namespace Match3.Game
             return false;
         }
 
-        /// <summary>这个空格上面什么都没有。</summary>
+        /// <summary>这个空格上面什么都没有，也不会补充。</summary>
         bool IsOpen(int cell)
         {
             do cell = above[cell]; while (cell >= 0 && spots[cell] == Spot.Free);
-            return cell < 0;
+            return cell == Open;
         }
 
-        /// <summary>补充从这里进来：一列里最上面的那一格。</summary>
-        bool IsEntrance(int cell) => refills && above[cell] < 0;
+        /// <summary>补充从这里进来：就是补充口，补充口上是下落通道的，是它下面能停的那一格。</summary>
+        bool IsEntrance(int cell) => above[cell] == Refill;
 
         /// <summary>左上（−1）或右上（1）那一格，停不住棋子的就是 −1。</summary>
         int Beside(Board board, int cell, int side)
@@ -194,13 +203,20 @@ namespace Match3.Game
 
         void Enter(GameState state, int cell, int step)
         {
-            int y = state.Board.Y(cell), arrival = Math.Max(Math.Max(y, since[cell]) + 1, step);
-            Lifecycle.Spawn(state, BecomesSystem.Refilled(state, PickPiece(state)), cell, entrance: y - arrival);
+            var board = state.Board;
+            int entrance = cell;
+            while (!board.IsEntrance(entrance)) entrance -= board.Width;
+            // 补充口上面没有格子了，就从棋盘顶上下来，几颗排着队一起动身，后面的排得高一些；上面还有格子的，都从补充口正上方那一行进来，后面的晚一些动身。
+            bool top = true;
+            for (int up = entrance - board.Width; up >= 0; up -= board.Width) top &= !board.Exists(up);
+            int from = top ? -1 : board.Y(entrance) - 1, rows = board.Y(cell) - from;
+            int arrival = Math.Max(Math.Max(rows, since[cell] + 1), step);
+            RefillSystem.Spawn(state, entrance, cell, top ? board.Y(cell) - arrival : from, top ? 1 : arrival - rows + 1);
             since[cell] = arrival;
             segments[cell] = state.Events.Count - 1;
             Look(state, cell);
             if (spots[cell] != Spot.Gap || below[cell] < 0) return;
-            above[below[cell]] = -1;   // 补进来的就是通道：改从它下面那一格补，等它停好了再穿过去
+            above[below[cell]] = Refill;   // 补进来的就是通道：改从它下面那一格补，等它停好了再穿过去
             since[below[cell]] = Math.Max(since[below[cell]], arrival + 1);
         }
 
@@ -221,13 +237,14 @@ namespace Match3.Game
             Array.Clear(since, 0, since.Length);
             Array.Fill(segments, -1);
             Array.Fill(lidSegments, -1);
-            refills = state.Config.Level.Spawns.Count > 0;
             for (int cell = 0; cell < spots.Length; cell++) Look(state, cell);
             for (int x = 0; x < board.Width; x++)
             {
-                int last = -1;
+                int last = state.Config.Level.Spawns.Count > 0 ? Shut : Open;
                 for (int cell = x; cell < spots.Length; cell += board.Width)
                 {
+                    if (!board.Exists(cell)) last = Shut;
+                    else if (board.IsEntrance(cell)) last = Refill;
                     if (spots[cell] == Spot.Gap) continue;
                     above[cell] = last;
                     below[cell] = -1;
@@ -251,21 +268,6 @@ namespace Match3.Game
                 : piece.IsNone ? Spot.Free
                 : state.World.Has<Passage>(piece) ? Spot.Gap
                 : falls ? Spot.Loose : Spot.Stuck;
-        }
-
-        /// <summary>按份数抽一种棋子。</summary>
-        public static int PickPiece(GameState state)
-        {
-            var spawns = state.Config.Level.Spawns;
-            if (spawns.Count == 1) return spawns[0].Piece;
-            int total = 0;
-            for (int i = 0; i < spawns.Count; i++) total += spawns[i].Weight;
-            int at = state.Rng.Range(total);
-            for (int i = 0; ; i++)
-            {
-                at -= spawns[i].Weight;
-                if (at < 0) return spawns[i].Piece;
-            }
         }
     }
 }

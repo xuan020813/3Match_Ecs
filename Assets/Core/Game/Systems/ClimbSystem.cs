@@ -52,12 +52,12 @@ namespace Match3.Game
             return Entity.None;
         }
 
-        /// <summary>走一格。上面盖着东西的、只容得下指定棋子的，空着也不进去。</summary>
+        /// <summary>走一格。上面没有格子就停在这里；盖着东西的、只容得下指定棋子的，空着也不进去。</summary>
         static void Step(GameState state, Entity entity)
         {
             int to = state.World.Get<Unit>(entity).Cell - state.Board.Width;
-            while (to >= 0 && FallsThrough(state, to)) to -= state.Board.Width;
-            if (to < 0) return;
+            while (to >= 0 && GoesPast(state, to)) to -= state.Board.Width;
+            if (to < 0 || !state.Board.Exists(to)) return;
             var above = state.Board.Top(to);
             if (above.IsNone)
             {
@@ -66,10 +66,9 @@ namespace Match3.Game
             else if (ActionSystem.CanSwap(state, above)) BoardActions.Exchange(state, entity, above);
         }
 
-        /// <summary>直落时会从这一格穿过去，见 <see cref="FallSystem"/>。</summary>
-        static bool FallsThrough(GameState state, int cell)
+        /// <summary>往上走时一次越过去的：直落时也穿得过去的下落通道。</summary>
+        static bool GoesPast(GameState state, int cell)
         {
-            if (!state.Board.Exists(cell)) return true;
             Entity cover = state.Board.At(Layer.Cover, cell), piece = state.Board.At(Layer.Main, cell);
             return !piece.IsNone && state.World.Has<Passage>(piece) && (cover.IsNone || state.World.Has<LooseCover>(cover));
         }

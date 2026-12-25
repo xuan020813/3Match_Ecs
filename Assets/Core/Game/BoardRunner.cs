@@ -12,7 +12,7 @@ namespace Match3.Game
     public sealed class BoardRunner
     {
         /// <summary>规则代码的版本。改动会让同样的操作算出不同结果时加一，旧录像就不再拿来校验。</summary>
-        public const int RulesVersion = 10;
+        public const int RulesVersion = 11;
 
         /// <summary>一步里最多消几轮。正常玩不会到，只防配置错误造成停不下来。</summary>
         const int MaxRounds = 1000;
@@ -44,6 +44,7 @@ namespace Match3.Game
             opening.Run(state);
             Settle(state);
             state.Events.Clear();
+            state.ColorsSet.Clear();
             state.Opened = true;
             GoalSystem.Open(state);
             return state;

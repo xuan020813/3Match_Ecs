@@ -148,10 +148,10 @@ namespace Match3.Tests
         }
 
         [Fact]
-        public void Fruit_falls_past_holes_but_not_past_fixed_pieces()
+        public void Fruit_goes_around_holes_and_fixed_pieces()
         {
             var state = runner.NewGame(TestBoard.Config(new[] { "RG", "YS", " .", ".." }), 1);
-            Assert.Equal(new[] { ".G", ".S", " .", "YR" }, TestBoard.Draw(state));   // G 被石头挡住；石头底下由 R 滑过来补
+            Assert.Equal(new[] { ".G", ".S", " .", "RY" }, TestBoard.Draw(state));   // G 被石头挡住，左边一列在没有格子的地方断开：Y 和 R 都从石头底下绕过去
         }
 
         [Fact]

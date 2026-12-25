@@ -14,7 +14,6 @@ namespace Match3.Game
 
         readonly FallSystem fall;
         readonly ActionSystem action;
-        readonly HashSet<Entity> chosen = new HashSet<Entity>();   // 关卡指定了颜色的
         readonly List<(Entity Entity, Entity Shell)> loose = new List<(Entity, Entity)>();   // 颜色可以换的；装在壳里的，看壳在哪一格，不然就是它自己
 
         public OpeningSystem(FallSystem fall, ActionSystem action)
@@ -26,7 +25,7 @@ namespace Match3.Game
         public void Run(GameState state)
         {
             Lay(state);
-            foreach (int cell in state.Config.Level.RandomCells) Lifecycle.Spawn(state, FallSystem.PickPiece(state), cell);
+            foreach (int cell in state.Config.Level.RandomCells) Lifecycle.Spawn(state, RefillSystem.PickPiece(state), cell);
             fall.Run(state);
 
             FindLoose(state);
@@ -37,26 +36,7 @@ namespace Match3.Game
         /// <summary>只放关卡指定的。</summary>
         public void Lay(GameState state)
         {
-            chosen.Clear();
-            foreach (var placement in state.Config.Level.Placements)
-            {
-                var components = state.Config.Pieces[placement.Piece].Components.With(placement.Openings);
-                var entity = Lifecycle.Spawn(state, placement.Piece, placement.Cell, components: components);
-                Arrange(state, entity, components, placement.Openings);
-            }
-        }
-
-        /// <summary>记下它的颜色是不是指定的，再把里面的照关卡写的装进去，里面的里面也一样。</summary>
-        void Arrange(GameState state, Entity entity, Blueprint components, IReadOnlyList<Opening> openings)
-        {
-            if (components.TryGet(out PieceColor color) && color.Value != Colors.None) chosen.Add(entity);
-            foreach (var opening in openings)
-            {
-                if (opening.Field.Component.Type != typeof(Container) || !state.World.Has<Container>(entity)) continue;
-                int piece = ((PieceRef)opening.Value).Index;
-                var inside = state.Config.Pieces[piece].Components.With(opening.Inner);
-                Arrange(state, ContainerSystem.Fill(state, entity, piece, inside), inside, opening.Inner);
-            }
+            foreach (var placement in state.Config.Level.Placements) Lifecycle.SpawnAs(state, placement.Piece, placement.Cell, placement.Openings);
         }
 
         /// <summary>颜色没有指定，这一关里又不止一种可选。</summary>
@@ -76,7 +56,7 @@ namespace Match3.Game
 
         bool IsLoose(GameState state, Entity entity)
         {
-            if (chosen.Contains(entity) || !state.World.TryGet(entity, out PieceColor color)) return false;
+            if (state.ColorsSet.Contains(entity) || !state.World.TryGet(entity, out PieceColor color)) return false;
             if (state.World.Has<ColorHit>(entity)) return false;   // 它的颜色要和次数对得上，已经定好了
             return (ColorSystem.Allowed(state, color) & ~color.Value) != Colors.None;
         }
@@ -106,10 +86,10 @@ namespace Match3.Game
             var others = ColorSystem.Allowed(state, color) & ~color.Value;
             for (var left = others; left != Colors.None; left &= ~color.Value)
             {
-                color.Value = (Colors)state.Rng.PickBit((int)left);
+                color.Value = ColorSystem.Pick(state, left);
                 if (!MatchSystem.MatchesAt(state, cell)) return;
             }
-            color.Value = (Colors)state.Rng.PickBit((int)others);
+            color.Value = ColorSystem.Pick(state, others);
         }
     }
 }

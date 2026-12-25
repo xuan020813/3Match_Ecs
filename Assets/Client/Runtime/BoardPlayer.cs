@@ -80,6 +80,7 @@ namespace Match3.Client
         readonly Dictionary<int, int> inside = new Dictionary<int, int>();               // 壳 → 里面看得见的那一颗，都是实体编号
         readonly Dictionary<int, (int Health, bool Full, ColorCounts? Colors)> openings = new Dictionary<int, (int, bool, ColorCounts?)>();   // 开局就装在壳里的实体 → 几点血，里面有没有东西，每种颜色还剩几次：露出来的事件里不写
         readonly List<Flight> flights = new List<Flight>();
+        readonly List<(PieceView Piece, float Top)> entering = new List<(PieceView, float)>();   // 正从棋盘中间的补充口进来的，和那一格的上边有多高
         GameState state;
         CellHolds holds;
         Transform cells;
@@ -134,6 +135,7 @@ namespace Match3.Client
             reveals.Clear();
             cleared.Clear();
             mixes.Clear();
+            entering.Clear();
             Release();
             foreach (var piece in kinds.Keys)
                 if (piece.gameObject.activeSelf) Retire(piece);
@@ -147,7 +149,7 @@ namespace Match3.Client
             ground.Show(state);
             if (preparedFx > 0 && state.Board.WaterCount > 0) Fx.Prepare(ground.Laid, 1f, preparedFx);
             if (preparedFx > 0)
-                foreach (int piece in UsedIn(state.Config))
+                foreach (int piece in PiecesInPlay.Of(state.Config))
                     if (prepared.Add(piece)) prefabs[piece].PrepareFx(Fx, preparedFx);
             for (int i = 0; i < state.World.Count; i++)
             {
@@ -159,45 +161,6 @@ namespace Match3.Client
             }
             ShowGoals();
             ShowLines();
-        }
-
-        /// <summary>这一关会出现哪几种棋子：摆的、装在里面的、补充的、匹配生成的，和由它们组合、转换、放出、变成的。</summary>
-        static HashSet<int> UsedIn(GameConfig config)
-        {
-            var used = new HashSet<int>(config.Level.Spawns.Select(spawn => spawn.Piece));
-            foreach (var placement in config.Level.Placements)
-            {
-                used.Add(placement.Piece);
-                AddInside(placement.Openings, used);
-            }
-            foreach (var rule in config.Rules.Matches) if (rule.Product != MatchRule.Nothing) used.Add(rule.Product);
-            for (int before = 0; before != used.Count;)   // 组合、放出来的还能再组合、再放，找到不再变多为止
-            {
-                before = used.Count;
-                foreach (var rule in config.Rules.Combines) if (used.Contains(rule.A) && used.Contains(rule.B)) used.Add(rule.Product);
-                foreach (int piece in used.ToList()) used.UnionWith(MadeBy(config.Pieces[piece].Components));
-            }
-            return used;
-        }
-
-        /// <summary>它能变出哪几种来。</summary>
-        static IEnumerable<int> MadeBy(Blueprint piece)
-        {
-            var made = new List<PieceRef>();
-            if (piece.TryGet(out ColorBall ball)) made.Add(ball.Into);
-            if (piece.TryGet(out Becomes becomes)) made.AddRange(new[] { becomes.EachTurn.Into, becomes.GoalDone.Into, becomes.Spent.Into });
-            var many = piece.TryGet(out Producer producer) ? producer.Pieces.ToList() : new List<int>();
-            if (piece.TryGet(out Container container) && container.Random == YesNo.Yes) many.AddRange(container.Allowed.ToList());
-            return made.Where(one => !one.IsNone).Select(one => one.Index).Concat(many);
-        }
-
-        static void AddInside(IReadOnlyList<Opening> openings, HashSet<int> used)
-        {
-            foreach (var opening in openings)
-            {
-                if (opening.Value is PieceRef inside && !inside.IsNone) used.Add(inside.Index);
-                AddInside(opening.Inner, used);
-            }
         }
 
         public void Advance(float deltaTime)
@@ -220,6 +183,7 @@ namespace Match3.Client
             }
             tweens.Advance(now);
             foreach (var one in inside) Follow(pieces[one.Value], pieces[one.Key]);
+            ShowEntering();
             Fx.Follow();
             Join();
             if (!Busy || !agenda.Empty || now < last || tweens.Busy) return;

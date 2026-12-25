@@ -3,7 +3,7 @@ using Match3.Ecs;
 
 namespace Match3.Game
 {
-    /// <summary>「内含物」：上场时没设就随机装的抽一种，壳死亡时把里面的放出来。关卡里设了装什么的，由 <see cref="OpeningSystem"/> 照那一颗自己的设置装。</summary>
+    /// <summary>「内含物」：上场时没设就随机装的抽一种，壳死亡时把里面的放出来。关卡里设了装什么的，由 <see cref="Lifecycle.SpawnAs"/> 照那一颗自己的设置装。</summary>
     sealed class ContainerSystem : IOnSpawned, IOnDied
     {
         /// <summary>随机的只抽自己不带「内含物」的，不然抽到的又要随机装，可能没有个完。</summary>

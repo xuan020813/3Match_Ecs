@@ -116,13 +116,13 @@ namespace Match3.Tests
             Assert.Equal(new[] { "GS", "FZ" }, MovingBoard.Draw(state));
         }
 
-        /// <summary>下落能穿过去的，往上也一次越过去：连着几个桥洞，或者中间没有格子。压住了的桥洞穿不过去。</summary>
+        /// <summary>下落能穿过去的，往上也一次越过去，连着几个桥洞也行。压住了的桥洞、没有格子的地方都过不去。</summary>
         [Fact]
         public void It_goes_through_whatever_a_fall_goes_through()
         {
-            var state = Open(new[] { "GS", "HS", "HS", " S", "FZ" });
+            var state = Open(new[] { "GS", "HS", "HS", "FZ" });
             Press(state);
-            Assert.Equal(new[] { "FS", "HS", "HS", " S", "GZ" }, MovingBoard.Draw(state));
+            Assert.Equal(new[] { "FS", "HS", "HS", "GZ" }, MovingBoard.Draw(state));
 
             state = Open(new[] { "GS", "HS", "FZ" }, cover: new[] { "..", "l.", ".." });
             Press(state);
@@ -131,6 +131,10 @@ namespace Match3.Tests
             state = Open(new[] { "GS", "HS", "FZ" }, cover: new[] { "..", "i.", ".." });
             Press(state);
             Assert.Equal(new[] { "GS", "HS", "FZ" }, MovingBoard.Draw(state));
+
+            state = Open(new[] { "GS", " S", "HS", "FZ" });
+            Press(state);
+            Assert.Equal(new[] { "GS", " S", "HS", "FZ" }, MovingBoard.Draw(state));
 
             state = Open(new[] { "HS", "FZ" });   // 上面全是桥洞，没有地方去
             Press(state);

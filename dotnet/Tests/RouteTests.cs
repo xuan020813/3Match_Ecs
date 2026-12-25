@@ -35,14 +35,16 @@ namespace Match3.Tests
         Goal Exits(string id, int count = 1) => new Goal(board.IndexOf(id), CountKind.Exited, count);
 
         /// <summary>六十个种子里飞去过的所有终点，从小到大。飞的是第 0 格那个。</summary>
-        int[] Ends(string[] main, Goal[] goals, string[] cover = null, string[] ground = null, Area? area = null, params SeekRule[] order)
+        /// <param name="entrances">给了就有补充，从这几格来。</param>
+        int[] Ends(string[] main, Goal[] goals, string[] cover = null, string[] ground = null, Area? area = null, int[] entrances = null, params SeekRule[] order)
         {
             board.Add('?', TestBoard.Seeker(area ?? new Area(AreaShape.Cell), order.Length == 0 ? new[] { SeekRule.Indirect } : order));
             var ends = new HashSet<int>();
             for (ulong seed = 0; seed < 60; seed++)
             {
-                var config = board.Config(main, cover, ground);
+                var config = board.Config(main, cover, ground, refill: entrances != null);
                 config.Level.Goals = goals;
+                config.Level.Entrances = entrances?.Select(cell => new Entrance(cell)).ToArray();
                 var state = runner.NewGame(config, seed);
                 runner.Step(state, PlayerInput.Click(0));
                 ends.UnionWith(state.Events.Where(e => e.Kind == EventKind.Flew).Select(e => e.To));
@@ -68,6 +70,14 @@ namespace Match3.Tests
         [Fact]
         public void The_way_goes_all_the_way_down()
             => Assert.Equal(new[] { 4, 10 }, Ends(new[] { "?TS", "SRY", "SHS", "SGB" }, new[] { Exits("turtle") }));
+
+        /// <summary>没有格子的地方、补充口都落不进去，从旁边斜着下。</summary>
+        [Fact]
+        public void A_hole_or_an_entrance_turns_the_way_aside()
+        {
+            Assert.Equal(new[] { 4, 8, 11 }, Ends(new[] { "?TS", "SRY", "S G", "SPB" }, new[] { Exits("turtle") }));
+            Assert.Equal(new[] { 4, 8 }, Ends(new[] { "?TS", "SRY", "SGB" }, new[] { Exits("turtle") }, entrances: new[] { 7 }));
+        }
 
         /// <summary>打得开的不改道；永远挡着的，从它旁边斜着下去，先左后右。</summary>
         [Theory]

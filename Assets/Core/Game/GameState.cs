@@ -15,6 +15,10 @@ namespace Match3.Game
             Rng = new Rng(seed);
             MovesLeft = config.Level.Moves;
             Cleared = new int[config.Pieces.Count];
+            var tables = config.Level.Tables;
+            Placed = new int[tables.Count == 0 || config.Level.Entrances == null ? 0 : config.Level.Entrances.Count];
+            Used = new int[tables.Count][];
+            for (int i = 0; i < Used.Length; i++) Used[i] = new int[tables[i].Items.Count];
         }
 
         public GameConfig Config { get; }
@@ -55,6 +59,12 @@ namespace Match3.Game
         internal List<int> Owed { get; } = new List<int>();
         /// <summary>收走过一只、而且不用再补了的是哪几种，不重复。见 <see cref="ExitSystem"/> 和 <see cref="BecomesSystem.Refilled"/>。</summary>
         internal List<int> Enough { get; } = new List<int>();
+        /// <summary>每个补充口照「顺序」的补充表放了几颗，先后和 <see cref="LevelDef.Entrances"/> 一样。关卡没有补充表就是空的。见 <see cref="RefillSystem"/>。</summary>
+        internal int[] Placed { get; }
+        /// <summary>每张「份数」的补充表，每样一共放了几颗。先后和 <see cref="LevelDef.Tables"/> 一样。</summary>
+        internal int[][] Used { get; }
+        /// <summary>开局时颜色不能动的：关卡里单独设了颜色的，连同照补充表补下来的。只有 <see cref="OpeningSystem"/> 要看，开局算完就清空。</summary>
+        internal HashSet<Entity> ColorsSet { get; } = new HashSet<Entity>();
         /// <summary>开局已经算完。在那以前发生的不报数，见 <see cref="Counts"/>。不算局面。</summary>
         internal bool Opened { get; set; }
         /// <summary>已经开始过几批动作，见 <see cref="BoardActions.NewBatch"/>。只给画面认哪些是同时的，不算局面。</summary>
@@ -88,6 +98,8 @@ namespace Match3.Game
             }
             foreach (int piece in Owed) checksum.Add(piece);
             foreach (int piece in Enough) checksum.Add(~piece);   // 取反，和上面的分开
+            foreach (int count in Placed) checksum.Add(count);
+            foreach (var table in Used) foreach (int count in table) checksum.Add(count);
             return checksum.Value;
         }
     }

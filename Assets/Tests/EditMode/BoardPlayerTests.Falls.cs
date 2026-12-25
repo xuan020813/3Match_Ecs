@@ -6,6 +6,9 @@ using Match3.Ecs;
 using Match3.Game;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace Match3.Tests.EditMode
 {
@@ -35,6 +38,8 @@ namespace Match3.Tests.EditMode
         readonly List<(float Time, Dictionary<Entity, Vector2> At)> frames = new List<(float, Dictionary<Entity, Vector2>)>();
         // 死亡的占着哪几格，到什么时候为止至少还占着。
         readonly List<(float Time, float Until, Vector2 At)> held = new List<(float, float, Vector2)>();
+        // 哪一刻，正从棋盘中间的补充口进来的，这一行以上的不画。
+        readonly Dictionary<(float Time, Entity Entity), float> hidden = new Dictionary<(float, Entity), float>();
         readonly Dictionary<Entity, PieceDef> cast = new Dictionary<Entity, PieceDef>();
 
         readonly Dictionary<char, Placement> legend = new Dictionary<char, Placement>();
@@ -91,10 +96,12 @@ namespace Match3.Tests.EditMode
             for (int i = 0; i < falling.World.Count; i++) cast.Add(falling.World.At(i), pieces[falling.World.Get<Unit>(falling.World.At(i)).Piece]);
         }
 
-        void Watch(IReadOnlyList<GameEvent> events, float frame)
+        /// <param name="each">每一帧播完看一眼。</param>
+        void Watch(IReadOnlyList<GameEvent> events, float frame, Action each = null)
         {
             frames.Clear();
             held.Clear();
+            hidden.Clear();
             all.Clear();
             var seen = new Dictionary<PieceView, Entity>();
             foreach (var e in events) if (e.Kind == EventKind.Spawned || e.Kind == EventKind.Released) cast[e.Entity] = pieces[e.Piece];
@@ -119,8 +126,10 @@ namespace Match3.Tests.EditMode
                     if (!player.TryGetView(entity, out var view)) continue;
                     at.Add(entity, PlaceOf(view, cast[entity]));
                     seen[view] = entity;
+                    if (MaskOf(view) is SpriteMask mask) hidden.Add((now, entity), -root.InverseTransformPoint(mask.transform.position).y);
                 }
                 frames.Add((now, at));
+                each?.Invoke();
             }
 
             void Mourn(PieceView piece, PieceAct act, float _)
@@ -129,6 +138,9 @@ namespace Match3.Tests.EditMode
                 foreach (var offset in CellsOf(cast[entity])) held.Add((now, now - frame + Hold, PlaceOf(piece, cast[entity]) + offset));
             }
         }
+
+        /// <summary>只画一部分的，它用的遮罩；整个都画的是 null。</summary>
+        static SpriteMask MaskOf(PieceView view) => view.GetComponentsInChildren<SpriteMask>().FirstOrDefault(mask => mask.enabled);
 
         static Vector2 PlaceOf(PieceView view, PieceDef piece)
         {
@@ -237,11 +249,133 @@ namespace Match3.Tests.EditMode
             foreach (var (time, at) in frames) Assert.AreEqual(Mathf.Max(3f, at[piece].y), at[frost].y, 0.001f, "第 " + time + " 秒");
         }
 
-        /// <summary>随便摆的盘面、随便玩：每一帧都没有两颗撞在一起，没有穿过还没消失的，覆盖物不离开它盖着的，播完和局面一样。</summary>
-        [Test]
-        public void Falling_pieces_never_run_into_anything([Values(Frame, 0.07f)] float frame)
+        /// <summary>打一颗炸弹，空出三格，从中间的补充口一颗跟着一颗补进来。补充口上面是洞，或者是别的棋子。</summary>
+        /// <param name="each">每一帧，看每一颗补进来的。</param>
+        /// <returns>补充口在第几行。</returns>
+        int EnterInTheMiddle(bool hole, Action<PieceView> each)
         {
-            int slides = 0, waits = 0;
+            var main = hole ? new[] { "#", " ", "R", "*", "Y", "#" } : new[] { "#", "R", "*", "Y", "#" };
+            int first = hole ? 2 : 1;
+            tweak = level => level.Entrances = new[] { new Entrance(first) };
+            var sandbox = Set(Laid(main, refill: true));
+            var result = sandbox.Destroy(first + 1);
+            Assert.IsTrue(result.Legal);
+            var entered = result.Events.Where(e => e.Kind == EventKind.Spawned && e.Value > 0).Select(e => e.Entity).ToList();
+            Assert.GreaterOrEqual(entered.Count, 3);
+            Watch(result.Events, Frame, () => { foreach (var entity in entered) if (player.TryGetView(entity, out var view)) each(view); });
+            CheckFrames();
+            return first;
+        }
+
+        /// <summary>从棋盘中间的补充口进来的，整个到了补充口里以前，只画补充口上边以下的；以后和平常一样。</summary>
+        [Test]
+        public void A_new_piece_shows_only_what_is_through_an_entrance_in_the_middle([Values] bool hole)
+        {
+            var rows = new List<(float Row, float? Line)>();
+            int first = EnterInTheMiddle(hole, view =>
+            {
+                var mask = MaskOf(view);
+                rows.Add((-view.transform.localPosition.y, mask == null ? (float?)null : -root.InverseTransformPoint(mask.transform.position).y));
+                bool grouped = view.TryGetComponent(out SortingGroup group) && group.enabled;
+                Assert.AreEqual(mask != null, grouped, "遮罩只管同一组里的");
+                foreach (var one in view.GetComponentsInChildren<Renderer>().Where(one => one != mask))
+                {
+                    var how = one is SpriteRenderer sprite ? sprite.maskInteraction : one is ParticleSystemRenderer particles ? particles.maskInteraction : SpriteMaskInteraction.None;
+                    Assert.AreEqual(mask != null, one.forceRenderingOff || how == SpriteMaskInteraction.VisibleInsideMask, one.name);
+                }
+            });
+            Assert.IsTrue(rows.Exists(one => one.Row > first - 0.9f && one.Row < first - 0.1f), "要看得到进来的半路上");
+            foreach (var (row, line) in rows)
+                if (row < first - 0.01f) Assert.AreEqual(first - 0.5f, line.Value, 0.001f, "在第 " + row + " 行");
+                else if (row >= first) Assert.IsNull(line, "在第 " + row + " 行");
+        }
+
+        /// <summary>真的画出来看：还没进补充口的那一截，在上面的洞里一点也没有画。有它没有它，画出来的一样。</summary>
+        [Test]
+        public void Nothing_of_a_new_piece_is_drawn_above_an_entrance_in_the_middle()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) Assert.Ignore("没有显卡，画不出来");
+            var camera = new GameObject("Camera").AddComponent<Camera>();
+            SceneManager.MoveGameObjectToScene(camera.gameObject, scene);
+            camera.scene = scene;
+            camera.cameraType = CameraType.Preview;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.orthographic = true;
+            camera.orthographicSize = 0.45f;   // 只看洞那一格
+            camera.nearClipPlane = 0.1f;
+            camera.farClipPlane = 20f;
+            var target = camera.targetTexture = RenderTexture.GetTemporary(64, 64, 24);
+            var picture = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            try
+            {
+                PieceView last = null;
+                int looked = 0;
+                EnterInTheMiddle(hole: true, view =>
+                {
+                    last = view;
+                    if (MaskOf(view) == null) return;
+                    looked++;
+                    Assert.AreEqual(0, PixelsOf(view), "棋子在第 " + -view.transform.localPosition.y + " 行");
+                });
+                Assert.Greater(looked, 3);
+                last.transform.localPosition = new Vector3(0f, -1f);
+                Assert.Greater(PixelsOf(last), 400, "不遮的话，放在洞里是看得见的");
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                RenderTexture.ReleaseTemporary(target);
+                Object.DestroyImmediate(picture);
+            }
+
+            // 这一颗在洞里画了多少点。
+            int PixelsOf(PieceView view)
+            {
+                var with = Draw();
+                var shown = view.GetComponentsInChildren<Renderer>().Where(one => !one.forceRenderingOff).ToList();
+                foreach (var one in shown) one.forceRenderingOff = true;
+                var without = Draw();
+                foreach (var one in shown) one.forceRenderingOff = false;
+                return with.Zip(without, (a, b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b)).Count(far => far > 6);
+            }
+
+            Color32[] Draw()
+            {
+                SortingGroup.UpdateAllSortingGroups();   // 不等 Unity 下一帧自己更新
+                camera.transform.position = root.TransformPoint(new Vector3(0f, -1f, -10f));   // 开局时棋盘才居中，所以这时才对准
+                camera.Render();
+                var before = RenderTexture.active;
+                RenderTexture.active = target;
+                picture.ReadPixels(new Rect(0f, 0f, 64f, 64f), 0, 0);
+                RenderTexture.active = before;
+                return picture.GetPixels32();
+            }
+        }
+
+        /// <summary>补充口写在一列的最上面，和没有写一样：从棋盘外面掉进来，一直都看得见。</summary>
+        [Test]
+        public void An_entrance_at_the_top_of_a_column_looks_as_it_always_did()
+        {
+            var main = new[] { " x", "R.", ".#" };
+            Destroy(1, main, refill: true);
+            var before = Seen();
+            tweak = level => level.Entrances = new[] { new Entrance(1), new Entrance(2) };
+            Destroy(1, main, refill: true);
+            CollectionAssert.AreEqual(before, Seen());
+            Assert.IsEmpty(hidden);
+            Assert.IsTrue(frames.Exists(frame => frame.At.Values.Any(at => at.y < 0f)));
+
+            List<string> Seen() => frames.Select(frame => frame.Time + " " + string.Join(" ", frame.At.Select(one => one.Key + "" + one.Value))).ToList();
+        }
+
+        /// <summary>随便摆的盘面、随便玩：每一帧都没有两颗撞在一起，没有穿过还没消失的，覆盖物不离开它盖着的，播完和局面一样。</summary>
+        /// <param name="middle">洞下面的几格也是补充口。</param>
+        [Test]
+        public void Falling_pieces_never_run_into_anything([Values(Frame, 0.07f)] float frame, [Values] bool middle)
+        {
+            int slides = 0, waits = 0, entered = 0;
+            if (middle) tweak = level => level.Entrances = Enumerable.Range(0, level.Exists.Length).Where(cell => level.Exists[cell] && (cell < level.Width || !level.Exists[cell - level.Width])).Select(cell => new Entrance(cell)).ToArray();
             for (ulong seed = 1; seed <= 25; seed++)
             {
                 var picker = new Rng(seed);
@@ -255,6 +389,7 @@ namespace Match3.Tests.EditMode
                     Watch(result.Events, frame);
                     slides += result.Events.Count(e => e.Kind == EventKind.Fell && falling.Board.X(e.From) != falling.Board.X(e.To));
                     waits += result.Events.Count(e => e.Kind == EventKind.Fell && e.Value > 1);
+                    entered += hidden.Keys.Select(one => one.Entity).Distinct().Count();
                     try { CheckFrames(); }
                     catch (Exception) { Debug.Log("种子 " + seed + " 第 " + step + " 步\n" + string.Join("\n", main) + "\n" + string.Join("\n", cover) + "\n" + string.Join("\n", result.Events)); throw; }
                 }
@@ -263,6 +398,7 @@ namespace Match3.Tests.EditMode
             }
             Assert.Greater(slides, 300);
             Assert.Greater(waits, 300);
+            Assert.That(entered, middle ? Is.GreaterThan(100) : Is.Zero);
         }
 
         /// <summary>挖掉固定的几格。</summary>
@@ -285,7 +421,8 @@ namespace Match3.Tests.EditMode
         }
 
         /// <summary>
-        /// 棋子层的两颗，中心最近是斜着擦过去的 0.707 格，再近就是撞上了；下落通道除外。死亡的格子，占用的时间里谁也不能过。
+        /// 棋子层的两颗，中心最近是斜着擦过去的 0.707 格，再近就是撞上了；下落通道除外，正从棋盘中间进来的和补充口上面的也除外，那一截不画。
+        /// 死亡的格子，占用的时间里谁也不能过。
         /// 覆盖物动的时候，下面总有一颗和它在一起。
         /// </summary>
         void CheckFrames()
@@ -299,12 +436,15 @@ namespace Match3.Tests.EditMode
                     .SelectMany(one => CellsOf(cast[one.Key]).Select(offset => (Entity: one.Key, At: one.Value + offset))).ToList();
                 for (int i = 0; i < cells.Count; i++)
                     for (int j = i + 1; j < cells.Count; j++)
-                        if (cells[i].Entity != cells[j].Entity && Vector2.Distance(cells[i].At, cells[j].At) < Closest)
+                        if (cells[i].Entity != cells[j].Entity && Vector2.Distance(cells[i].At, cells[j].At) < Closest && !Behind(cells[i], cells[j]) && !Behind(cells[j], cells[i]))
                             Assert.Fail("第 " + time + " 秒，" + cells[i] + " 和 " + cells[j] + " 撞上了");
                 foreach (var one in cells.Where(cell => cell.At != Vector2Int.RoundToInt(cell.At)))
-                    Assert.IsFalse(held.Any(dead => time >= dead.Time && time < dead.Until && Vector2.Distance(one.At, dead.At) < Closest), "第 " + time + " 秒，" + one + " 穿过了刚死亡的");
+                    Assert.IsFalse(held.Any(dead => time >= dead.Time && time < dead.Until && Vector2.Distance(one.At, dead.At) < Closest && !Behind(one, (default, dead.At))), "第 " + time + " 秒，" + one + " 穿过了刚死亡的");
                 foreach (var one in at.Where(one => cast[one.Key].Id == "frost" && one.Value != Vector2Int.RoundToInt(one.Value)))
                     Assert.IsTrue(cells.Any(cell => Vector2.Distance(cell.At, one.Value) < 0.001f), "第 " + time + " 秒，" + one.Key + " 在 " + one.Value + " 离开了它盖着的");
+
+                // 一颗正在进来，另一颗在它的补充口上面。
+                bool Behind((Entity Entity, Vector2 At) one, (Entity, Vector2 At) other) => hidden.TryGetValue((time, one.Entity), out float line) && other.At.y < line;
             }
         }
 

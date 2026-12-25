@@ -9,6 +9,7 @@ namespace Match3.Content
     /// <summary>
     /// 读一个关卡文件。棋盘用文字画：<c>?</c> 随机放「补充」里的棋子，<c>.</c> 是空格，空格字符是没有格子，其他字符查「图例」。
     /// 占多格的棋子写在左上角，其余几格写 <c>.</c>。「覆盖」是盖在上面的另一张，「地面」是铺在下面的另一张，都可以不写。
+    /// 从哪几格补充、补什么，见 <see cref="RefillFile"/>。
     /// 「出口」「出生格」「有水」是给格子做的标记，各是一样大的一张，<c>#</c> 是有，<c>.</c> 是没有，也都可以不写。
     /// 「目标」一行一条：<c>{ "棋子": "a", "颜色": ["红"], "计": "消除", "数量": 20 }</c>，「颜色」可以不写，「数量」可以写 <c>"全部"</c>。
     /// 铺满草地的不看棋子，只有一种写法：<c>{ "计": "铺满草地", "数量": "全部" }</c>。
@@ -24,13 +25,9 @@ namespace Match3.Content
         public static LevelDef Read(Reader file, string id, IReadOnlyList<PieceDef> pieces)
         {
             var level = new LevelDef { Id = id, Name = file.Text("名字"), Moves = file.Int("步数", 1) };
-            var colors = file.Take("颜色");
-            if (colors != null)
-            {
-                if (FieldCodec.TryRead(colors, typeof(Colors), out object value, out string problem)) level.Colors = (Colors)value;
-                else file.Error("「颜色」" + problem);
-            }
+            RefillFile.ReadColors(file, level);
             level.Spawns = ReadSpawns(file.Child("补充"), pieces);
+            level.Tables = RefillFile.ReadTables(file.Child(RefillFile.Tables, required: false), pieces);
             var legend = ReadLegend(file.Child("图例", required: false), pieces);
             level.Goals = ReadGoals(file.Children("目标", required: false), level, pieces);
             level.Groups = ReadGroups(file.Children("组", required: false), pieces);
@@ -40,15 +37,16 @@ namespace Match3.Content
             var exits = file.Lines(Exits, required: false);
             var births = file.Lines(Births, required: false);
             var waters = file.Lines(Waters, required: false);
+            var entrances = file.Lines(RefillFile.Entrances, required: false);
             file.Done();
             if (main == null) return level;
 
             level.Height = main.Length;
             level.Width = main[0].Length;
-            foreach (var grid in new[] { main, cover, ground, exits, births, waters })
+            foreach (var grid in new[] { main, cover, ground, exits, births, waters, entrances })
                 if (grid != null && (grid.Length != level.Height || grid.Any(row => row.Length != level.Width)))
                 {
-                    file.Error("棋盘每一行要一样长，「覆盖」「地面」要和「棋盘」一样大，「出口」「出生格」「有水」也是");
+                    file.Error("棋盘每一行要一样长，「覆盖」「地面」要和「棋盘」一样大，「出口」「出生格」「有水」「补充口」也是");
                     return level;
                 }
 
@@ -61,7 +59,7 @@ namespace Match3.Content
             foreach (int cell in random) if (taken[cell]) file.Error(At(level, cell) + "被占多格的棋子盖住了，要写成 .");
             if (random.Count > 0 && level.Spawns.Count == 0) file.Error("棋盘里有 ?，「补充」就不能是空的");
             var all = placements.SelectMany(p => WithInside(p.Piece, p.Openings)).ToList();
-            foreach (int piece in all.Where(p => p.Openings.All(opening => opening.Field.Component.Type != typeof(PieceColor))).Select(p => p.Piece).Concat(level.Spawns.Select(s => s.Piece)).Distinct())
+            foreach (int piece in all.Concat(level.Tables.SelectMany(table => table.Items).SelectMany(item => WithInside(item.Piece, item.Openings))).Where(p => p.Openings.All(opening => opening.Field.Component.Type != typeof(PieceColor))).Select(p => p.Piece).Concat(level.Spawns.Select(s => s.Piece)).Distinct())
                 if (pieces[piece].Components.TryGet(out PieceColor color) && (color.Options & level.Colors) == 0)
                     file.Error("这一关开放的颜色里，没有一种是" + pieces[piece].Name + "能用的");
             level.Placements = placements;
@@ -69,6 +67,7 @@ namespace Match3.Content
             level.ExitCells = ReadMarks(file, level, Exits, exits);
             level.BirthCells = ReadMarks(file, level, Births, births);
             level.WaterCells = ReadMarks(file, level, Waters, waters);
+            RefillFile.ReadEntrances(file, level, entrances);
             foreach (int cell in level.WaterCells)
                 if (floored != null && floored[cell]) file.Error("「" + Waters + "」标在了" + At(level, cell) + "，那里地面上已经铺了棋子，两样只能留一样");
             CheckExits(file, level, pieces);
@@ -165,8 +164,14 @@ namespace Match3.Content
             // 盘面暂时清空时就会算完成，掉下来又变成没完成。
             piece.Components.TryGet(out PieceColor color);
             bool refills = level.Spawns.Any(spawn => spawn.Piece == goal.Piece) && (goal.Colors == Colors.None || (goal.Colors & color.Options & level.Colors) != 0);
-            return refills ? "「补充」里还会掉下来" + piece.Name + "，永远清不完。「数量」改成整数，或者从「补充」里去掉它" : null;
+            if (refills) return "「补充」里还会掉下来" + piece.Name + "，永远清不完。「数量」改成整数，或者从「补充」里去掉它";
+            bool listed = level.Tables.SelectMany(table => table.Items).Any(item => item.Piece == goal.Piece && (goal.Colors == Colors.None || (goal.Colors & ColorsOf(item, piece) & level.Colors) != 0));
+            return listed ? "「" + RefillFile.Tables + "」里还会掉下来" + piece.Name + "，数不准一共有几个，「数量」要写整数" : null;
         }
+
+        /// <summary>补下来的这一颗可能是什么颜色。</summary>
+        static Colors ColorsOf(RefillItem item, PieceDef piece)
+            => !piece.Components.With(item.Openings.ToArray()).TryGet(out PieceColor color) ? Colors.None : color.Value != Colors.None ? color.Value : color.Options;
 
         /// <summary>要走到出口的目标，出口和出生格标了没有。</summary>
         static void CheckExits(Reader file, LevelDef level, IReadOnlyList<PieceDef> pieces)
@@ -276,6 +281,8 @@ namespace Match3.Content
 
         internal static string At(LevelDef level, int cell) => "第 " + (cell / level.Width + 1) + " 行第 " + (cell % level.Width + 1) + " 格";
 
+        internal static string CannotRefill(PieceDef piece) => "只能补充棋子层上占 1x1 的棋子，" + piece.Name + "不行";
+
         static List<SpawnWeight> ReadSpawns(Reader list, IReadOnlyList<PieceDef> pieces)
         {
             var spawns = new List<SpawnWeight>();
@@ -286,7 +293,7 @@ namespace Match3.Content
                 int weight = list.Int(id, 1), piece = Find(list, pieces, id);
                 if (piece < 0) continue;
                 if (pieces[piece].Layer != Layer.Main || pieces[piece].Width != 1 || pieces[piece].Height != 1)
-                    list.Error("只能补充棋子层上占 1x1 的棋子，" + pieces[piece].Name + "不行");
+                    list.Error(CannotRefill(pieces[piece]));
                 else spawns.Add(new SpawnWeight(piece, weight));
                 total += weight;
             }
@@ -318,7 +325,7 @@ namespace Match3.Content
         /// 一颗棋子：<c>"bomb"</c>，或者单独设几项 <c>{ "棋子": "fruit", "开局颜色": "红" }</c>。选一种棋子的那几项，里面也是这样写。
         /// 能设哪些，看它的组件上标了哪些 <see cref="OpeningAttribute"/>。
         /// </summary>
-        static bool TryReadPiece(Reader where, string key, IReadOnlyList<PieceDef> pieces, out int piece, out Opening[] openings)
+        internal static bool TryReadPiece(Reader where, string key, IReadOnlyList<PieceDef> pieces, out int piece, out Opening[] openings)
         {
             var set = new List<Opening>();
             var token = where.Take(key);

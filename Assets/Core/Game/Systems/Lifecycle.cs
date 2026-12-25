@@ -10,12 +10,35 @@ namespace Match3.Game
     {
         /// <param name="traits">指定它的颜色、方向；没有指定的随机。</param>
         /// <param name="components">照这张清单来，关卡里单独设过的用它；不给就是这种棋子平常的样子。</param>
-        /// <param name="entrance">从顶上进来时排第几个（−1、−2……）；直接出现在格子里就是 0。</param>
-        public static Entity Spawn(GameState state, int piece, int cell, Traits traits = default, int entrance = 0, Blueprint components = null)
+        /// <param name="from">从补充口进来的，从第几行、第 <paramref name="step"/> 步起往下走，见 <see cref="EventKind.Spawned"/>；直接出现在格子里就都是 0。</param>
+        public static Entity Spawn(GameState state, int piece, int cell, Traits traits = default, int from = 0, int step = 0, Blueprint components = null)
         {
             var entity = Create(state, piece, cell, traits, components);
-            state.Events.Add(GameEvent.Spawned(entity, entrance, cell, piece, Traits.Of(state.World, entity)));
+            state.Events.Add(GameEvent.Spawned(entity, from, cell, step, piece, Traits.Of(state.World, entity)));
             return entity;
+        }
+
+        /// <summary>照关卡里单独设的几项上场，里面装着的也照着装好。</summary>
+        public static Entity SpawnAs(GameState state, int piece, int cell, IReadOnlyList<Opening> openings, int from = 0, int step = 0)
+        {
+            var components = state.Config.Pieces[piece].Components.With(openings);
+            var entity = Spawn(state, piece, cell, from: from, step: step, components: components);
+            Arrange(state, entity, components, openings);
+            return entity;
+        }
+
+        /// <summary>里面的照单独设的装进去，里面的里面也一样。开局时顺便记下颜色是不是指定的。</summary>
+        static void Arrange(GameState state, Entity entity, Blueprint components, IReadOnlyList<Opening> openings)
+        {
+            if (!state.Opened && components.TryGet(out PieceColor color) && color.Value != Colors.None) state.ColorsSet.Add(entity);
+            for (int i = 0; i < openings.Count; i++)
+            {
+                var opening = openings[i];
+                if (opening.Field.Component.Type != typeof(Container) || !state.World.Has<Container>(entity)) continue;
+                int piece = ((PieceRef)opening.Value).Index;
+                var inside = state.Config.Pieces[piece].Components.With(opening.Inner);
+                Arrange(state, ContainerSystem.Fill(state, entity, piece, inside), inside, opening.Inner);
+            }
         }
 
         /// <summary>摆上棋盘，还没有记事件：怎么来的由调用的人记。</summary>

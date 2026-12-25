@@ -20,6 +20,11 @@ namespace Match3.Client
         const string TopLayer = "Window", OverLayer = "SuperGem";
         /// <summary>地面层画在格子上面、棋子下面，覆盖层画在棋子上面。</summary>
         const string GroundLayer = "Tile", CoverLayer = "Chain";
+        /// <summary>普通的棋子在这一层。</summary>
+        const string PieceLayer = "Gems";
+        /// <summary>遮罩多宽多高，比一颗棋子连同它的特效大就行。</summary>
+        const float MaskSize = 6f;
+        static Sprite block;
 
         [SerializeField, Label("动画动的那一层")] Transform gem;
         [SerializeField, Label("动画播放器")] Animation anim;
@@ -39,6 +44,8 @@ namespace Match3.Client
         LookView look;
         Transform stand;                 // 外观放在这里面
         SortingGroup group;              // 整个并成一组来排画的先后；棋子层平常用不着，各种图和特效各有各的先后
+        SpriteMask mask;                 // 只画一部分时才开着，用到时才建
+        readonly List<Renderer> clipped = new List<Renderer>();   // 这时只在遮罩里画的
         readonly Dictionary<(AnimationClip, float), string> guests = new Dictionary<(AnimationClip, float), string>();   // 别的棋子让它播的，登记以后叫什么
 
         public Transform Gem => gem;
@@ -93,6 +100,7 @@ namespace Match3.Client
             Size = piece.SizeFacing(traits.Direction);
             Front = Facing.StepOf(traits.Direction) * ((piece.Height - 1) / 2f);
             Life++;
+            ShowWhole();
             Lower();
             Rest();
             gem.gameObject.SetActive(true);   // 上次死亡之前可能藏起来过
@@ -203,6 +211,63 @@ namespace Match3.Client
         {
             if (shown.Layer != Layer.Main) Draw(shown.Layer == Layer.Ground ? GroundLayer : CoverLayer, 0);
             else if (group != null) group.enabled = false;
+        }
+
+        /// <summary>
+        /// 只画 <paramref name="top"/> 以下的，直到 <see cref="ShowWhole"/>，或者下一次上场。这条线不跟着棋子动，所以棋子动了要再调用一次。
+        /// 遮罩只管同一组里的，免得别的棋子从这里露出来，所以先并成一组。遮不住的那几样，这时整个不画。
+        /// </summary>
+        /// <param name="top">在父物体里有多高。</param>
+        internal void ShowBelow(float top)
+        {
+            if (mask == null) mask = MakeMask();
+            if (!mask.enabled)
+            {
+                mask.enabled = true;
+                if (group == null || !group.enabled) Draw(PieceLayer, 0);
+                foreach (var one in GetComponentsInChildren<Renderer>(true)) if (one != mask) Clip(one);
+            }
+            mask.transform.position = transform.parent.TransformPoint(new Vector3(transform.localPosition.x, top));
+        }
+
+        /// <summary>整个都画。</summary>
+        internal void ShowWhole()
+        {
+            if (mask == null || !mask.enabled) return;
+            mask.enabled = false;
+            foreach (var one in clipped)
+                if (one.forceRenderingOff) one.forceRenderingOff = false;
+                else if (one is SpriteRenderer sprite) sprite.maskInteraction = SpriteMaskInteraction.None;
+                else ((ParticleSystemRenderer)one).maskInteraction = SpriteMaskInteraction.None;
+            clipped.Clear();
+            if (group.sortingLayerName == PieceLayer) group.enabled = false;   // 是为了遮才并的
+        }
+
+        void Clip(Renderer one)
+        {
+            bool reached = one.GetComponentInParent<SortingGroup>(true) == group;   // 里面自己又并了一组的，遮罩管不到
+            if (reached && one is SpriteRenderer sprite && sprite.maskInteraction == SpriteMaskInteraction.None) sprite.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
+            else if (reached && one is ParticleSystemRenderer particles && particles.maskInteraction == SpriteMaskInteraction.None) particles.maskInteraction = SpriteMaskInteraction.VisibleInsideMask;
+            else one.forceRenderingOff = true;
+            clipped.Add(one);
+        }
+
+        SpriteMask MakeMask()
+        {
+            var made = new GameObject("Mask").AddComponent<SpriteMask>();
+            made.transform.SetParent(transform, false);
+            made.transform.localScale = new Vector3(MaskSize, MaskSize, 1f);
+            made.sprite = block != null ? block : block = MakeBlock();
+            made.enabled = false;
+            return made;
+        }
+
+        /// <summary>一格大小的一整块，原点在上边的正中。</summary>
+        static Sprite MakeBlock()
+        {
+            var made = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 1f), 1f, 0, SpriteMeshType.FullRect);
+            made.hideFlags = HideFlags.HideAndDontSave;   // 大家合用，换场景也留着
+            return made;
         }
 
         /// <summary>整个并成一组，画在这一层。</summary>

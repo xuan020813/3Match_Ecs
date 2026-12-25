@@ -5,14 +5,14 @@ namespace Match3.Game
     /// <summary>「颜色受击」：上场时发好次数，颜色没有剩的打不动，打动一次用掉一次，要变换的在回合结束时换下一种。</summary>
     sealed class ColorHitSystem : IOnSpawned, IGuard, IOnHurt, IOnTurnEnd
     {
-        /// <summary>固定颜色的没有写次数，就照血量随机发，一点血一次，正好够打完。</summary>
+        /// <summary>固定颜色的没有写次数，就照血量随机发，一点血一次，正好够打完。照颜色的份数抽，少见的颜色就不会要得太多。</summary>
         public void OnSpawned(GameState state, Entity entity)
         {
             if (!state.World.Has<ColorHit>(entity)) return;
             ref var hit = ref state.World.Get<ColorHit>(entity);
             var open = state.Config.Level.Colors;
             if (hit.Kind == ColorHitKind.Fixed && hit.Counts.Left == Colors.None && open != Colors.None)
-                for (int left = state.World.Get<Health>(entity).Current; left > 0; left--) hit.Counts[(Colors)state.Rng.PickBit((int)open)]++;
+                for (int left = state.World.Get<Health>(entity).Current; left > 0; left--) hit.Counts[ColorSystem.Pick(state, open)]++;
             hit.Limited = hit.Counts.Left != Colors.None ? YesNo.Yes : YesNo.No;
             if (hit.Kind == ColorHitKind.Fixed || hit.Limited == YesNo.No) return;
             ref var color = ref state.World.Get<PieceColor>(entity);

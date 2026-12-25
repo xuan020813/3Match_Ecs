@@ -18,22 +18,24 @@ namespace Match3.Game
         Damaged,
         /// <summary>To 格的 Entity 死亡，随即从棋盘上拿走。Value 平常是 0；被放出来的棋子顶替时是那一批的批号，后面有同一批的 <see cref="Released"/> 落在它占的格上。</summary>
         Died,
-        /// <summary>To 格的 Entity 离场，但不是死亡。紧接着就是同一格的 <see cref="Spawned"/>，又没有 <see cref="Merged"/> 的，是原地变成了那一种；紧接着是别的 <see cref="Moved"/> 到这一格的，是被它吃掉了；都不是的，就是自己走了，后面从顶上补到这一格的 <see cref="Spawned"/>（From 是负数）和它无关。</summary>
+        /// <summary>To 格的 Entity 离场，但不是死亡。紧接着就是同一格的 <see cref="Spawned"/>，又没有 <see cref="Merged"/> 的，是原地变成了那一种；紧接着是别的 <see cref="Moved"/> 到这一格的，是被它吃掉了；都不是的，就是自己走了，后面从补充口补到这一格的 <see cref="Spawned"/>（Value 大于 0）和它无关。</summary>
         Left,
         /// <summary>From 格的 Entity 合成到了 To 格，它自己已经死亡或马上离场。同一批都记完以后，To 格出现新棋子。</summary>
         Merged,
         /// <summary>寻路：已经死亡的 Entity 从 From 飞到 To，紧接着在那里结算一次攻击。Piece 是它的种类，Traits 是它的颜色和方向。</summary>
         Flew,
         /// <summary>
-        /// Entity 从 From 掉到 To，这是它这次下落里的一段：同一列的是一路直落，中间没有格子的地方也穿过去；差一列的是往斜下方滑一格。
+        /// Entity 从 From 掉到 To，这是它这次下落里的一段：同一列的是一路直落，中间有下落通道就穿过去；差一列的是往斜下方滑一格。
         /// Value 是从第几步开始走，一步走一行，走完就到。占两格的，From 和 To 都是左上角那一格。跟着走的覆盖物有它自己的，走法和下面那一颗一样。
-        /// <para>一次下落是连着的一批：全部的 <see cref="Fell"/>，和从顶上进来的 <see cref="Spawned"/>。步数每一批从 1 数起，
+        /// <para>一次下落是连着的一批：全部的 <see cref="Fell"/>，和从补充口进来的 <see cref="Spawned"/>。步数每一批从 1 数起，
         /// 照同一个时钟播，同一层里什么时候都不会有两颗在同一格，只有下落通道那一格会有别的穿过去。一颗棋子可以有好几段，先发生的记在前面，中间可以停。</para>
         /// </summary>
         Fell,
         /// <summary>
-        /// 新棋子 Entity 出现在 To 格，Piece 是它的种类，Traits 是它的颜色和方向。直接出现在格子里的，From 是 0。
-        /// 从顶上进来的，From 是负数：这次下落开始时，它排在棋盘上面第几行，−1 紧挨着第 0 行；从第 1 步起（Value 是 1）一步走一行，直落到 To。之后还可以有它的 <see cref="Fell"/>。
+        /// 新棋子 Entity 出现在 To 格，Piece 是它的种类，Traits 是它的颜色和方向。直接出现在格子里的，From 和 Value 都是 0。
+        /// <para>从补充口进来的，Value 大于 0：从第 Value 步起，由第 From 行（是行，不是格）一步走一行，直落到 To。之后还可以有它的 <see cref="Fell"/>。
+        /// 补充口是这一列最上面那一格的，都从第 1 步起一起往下走，From 是负数，就是它排在棋盘上面第几行，−1 紧挨着第 0 行。
+        /// 上面还有格子的补充口，From 是补充口正上方那一行，不是负数；后面的一颗等前面的走开了才动身，Value 就大一些。那一行上可能还停着别的棋子，走进补充口以前不该看得见它。</para>
         /// </summary>
         Spawned,
         /// <summary>
@@ -108,8 +110,8 @@ namespace Match3.Game
         internal static GameEvent Merged(Entity entity, int from, int to) => new GameEvent(EventKind.Merged, entity, to, from);
         internal static GameEvent Flew(Entity entity, int piece, Traits traits, int from, int to) => new GameEvent(EventKind.Flew, entity, to, from, piece: piece, traits: traits);
         internal static GameEvent Fell(Entity entity, int from, int to, int step) => new GameEvent(EventKind.Fell, entity, to, from, value: step);
-        internal static GameEvent Spawned(Entity entity, int from, int to, int piece, Traits traits)
-            => new GameEvent(EventKind.Spawned, entity, to, from, value: from < 0 ? 1 : 0, piece: piece, traits: traits);
+        internal static GameEvent Spawned(Entity entity, int from, int to, int step, int piece, Traits traits)
+            => new GameEvent(EventKind.Spawned, entity, to, from, value: step, piece: piece, traits: traits);
         internal static GameEvent Released(Entity entity, Entity source, int from, int to, int piece, Traits traits, int batch)
             => new GameEvent(EventKind.Released, entity, to, from, source, batch, piece: piece, traits: traits);
         internal static GameEvent Moved(Entity entity, int from, int to, int batch) => new GameEvent(EventKind.Moved, entity, to, from, value: batch);
