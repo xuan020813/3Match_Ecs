@@ -14,6 +14,10 @@ namespace Match3.LevelEditor
         /// <summary>锁着的棋子，画淡一点。</summary>
         public IEnumerable<RectInt> Locked = Enumerable.Empty<RectInt>();
         public IEnumerable<(Vector2Int At, CellMark Mark)> Marks = Enumerable.Empty<(Vector2Int, CellMark)>();
+        /// <summary>补充口用哪张表，照「补充」来的是空的。</summary>
+        public IEnumerable<(Vector2Int At, string Table)> Entrances = Enumerable.Empty<(Vector2Int, string)>();
+        /// <summary>补充口不是自己指定的，画淡一点。</summary>
+        public bool UsualEntrances;
         /// <summary>编了组的棋子各盖住哪一片。</summary>
         public IEnumerable<(RectInt Area, int Group)> Groups = Enumerable.Empty<(RectInt, int)>();
         /// <summary>写了颜色次数的棋子。</summary>
@@ -111,20 +115,27 @@ namespace Match3.LevelEditor
                 var place = RectOf(new RectInt(at, Vector2Int.one));
                 (label.style.left, label.style.top, label.style.width, label.style.height) = (place.x, place.y, place.width, place.height);
             }
+            var under = new HashSet<Vector2Int>();   // 上边有一条的，别的字往下让
+            foreach (var (at, table) in notes.Entrances)
+            {
+                under.Add(at);
+                Bar(RectOf(new RectInt(at, Vector2Int.one)), table).style.opacity = notes.UsualEntrances ? 0.55f : 1f;
+            }
+            float Below(Vector2Int at) => under.Contains(at) ? Cell * 0.22f : 0f;
             foreach (var (at, mark) in notes.Marks.OrderBy(one => one.Mark))
             {
                 int nth = marked.Count(one => one.At == at);
                 marked.Add((at, mark, nth));
                 var tag = Tag(CellMarks.TagOf(mark), MarkLooks.LineOf(mark));
                 var place = RectOf(new RectInt(at, Vector2Int.one));
-                (tag.style.right, tag.style.top) = (layout.width - place.xMax + Cell * 0.04f, place.yMin + Cell * (0.03f + 0.24f * nth));
+                (tag.style.right, tag.style.top) = (layout.width - place.xMax + Cell * 0.04f, place.yMin + Below(at) + Cell * (0.03f + 0.24f * nth));
             }
             foreach (var (area, group) in notes.Groups)
             {
                 foreach (var cell in area.allPositionsWithin) grouped[cell] = group;
                 var tag = Tag(group + " 组", MarkLooks.OfGroup(group));
                 var place = RectOf(area);
-                (tag.style.left, tag.style.top) = (place.xMin + Cell * 0.03f, place.yMin + Cell * 0.03f);
+                (tag.style.left, tag.style.top) = (place.xMin + Cell * 0.03f, place.yMin + Below(area.position) + Cell * 0.03f);
             }
             foreach (var (area, counts) in notes.Counts) Dots(RectOf(area), counts);
             foreach (var (area, badges) in notes.Badges)
@@ -148,6 +159,27 @@ namespace Match3.LevelEditor
             tag.style.backgroundColor = back;
             tag.style.color = MarkLooks.Ink;
             return tag;
+        }
+
+        /// <summary>补充口：贴着格子上边的一条，三角后面是用哪张表。</summary>
+        VisualElement Bar(Rect place, string table)
+        {
+            var bar = new VisualElement { pickingMode = PickingMode.Ignore };
+            bar.AddToClassList("mark-entrance");
+            float edge = Cell * 0.035f, height = Mathf.Max(10f, Cell * 0.2f);
+            (bar.style.left, bar.style.top, bar.style.width, bar.style.height) = (place.x + edge, place.y + edge, place.width - edge * 2f, height);
+            bar.style.backgroundColor = MarkLooks.LineOf(CellMark.Entrance);
+            bar.Add(Glyphs.Down(Mathf.Round(height * 0.72f), MarkLooks.Ink));
+            if (table.Length > 0)
+            {
+                var letter = new Label(table) { pickingMode = PickingMode.Ignore };
+                letter.AddToClassList("mark-entrance-table");
+                letter.style.fontSize = Mathf.Max(8f, Mathf.Round(height * 0.86f));
+                letter.style.color = MarkLooks.Ink;
+                bar.Add(letter);
+            }
+            marks.Add(bar);
+            return bar;
         }
 
         /// <summary>一种颜色一个小圆点，照颜色的先后排成一行，挤不下就小一点。让出右下角的那一行。</summary>

@@ -457,6 +457,369 @@ namespace Match3.Tests.EditMode
             Assert.IsNull(LevelSession.Restore(files, kept, problems));
         }
 
+        // ---- 工程外面的文件 ----
+
+        /// <summary>放在工程外面的一个文件。</summary>
+        string Outside(string name, string text)
+        {
+            Directory.CreateDirectory(root + "/elsewhere");
+            File.WriteAllText(root + "/elsewhere/" + name, text);
+            return root + "/elsewhere/" + name;
+        }
+
+        [Test]
+        public void Only_a_level_of_the_project_is_opened_as_one()
+        {
+            LevelSession.New(files, "a", draft).Save();
+            string there = Path.GetFullPath(files.PathOf("a"));
+            Assert.AreEqual("a", files.IdAt(there));
+            Assert.AreEqual("A", files.IdAt(there.Replace('\\', '/').Replace("a.json", "A.JSON")), "大小写、斜杠不同也是同一个文件");
+            Assert.IsNull(files.IdAt(there.Replace("a.json", "a.txt")));
+            Assert.IsNull(files.IdAt(Outside("a.json", Text)));
+        }
+
+        /// <summary>编号已经有了也打得开，只是存的时候要换一个。原来的文件和工程里同名的都不动。</summary>
+        [Test]
+        public void Our_own_file_from_elsewhere_is_a_level_not_saved_yet()
+        {
+            LevelSession.New(files, "a", draft).Save();
+            string mine = files.TextOf("a");
+            draft.Put(box, At(0, 0));
+            string path = Outside("a.json", Text);
+
+            var opened = OutsideLevel.Open(files, path);
+            Assert.IsNull(opened.Why);
+            Assert.AreEqual((false, 0), (opened.Converted, opened.Problems.Count));
+            var session = opened.Session;
+            Assert.AreEqual(("", "a", false, true, Text), (session.Id, session.Suggested, session.HasFile, session.Dirty, session.Text));
+            StringAssert.StartsWith("已经有编号是 a", files.ProblemWithId(session.Suggested));
+            session.Edit("步数", level => level.Moves = 7);
+            session.Undo();
+            Assert.IsTrue(session.Dirty, "撤销回去也还是没有存过");
+            session.Redo();
+            session.SaveAs("b", "拿来的");
+            Assert.AreEqual((Text, mine), (File.ReadAllText(path), files.TextOf("a")));
+            Assert.AreEqual(("b", true, false), (session.Id, session.HasFile, session.Dirty));
+            Assert.AreEqual(session.Text, files.TextOf("b"));
+
+            Assert.AreEqual("", OutsideLevel.Open(files, Outside("第三关.json", Text)).Session.Suggested, "不能当编号的不填");
+        }
+
+        [Test]
+        public void What_cannot_be_read_from_elsewhere_is_listed()
+        {
+            draft.Put(box, At(0, 0));
+            draft.Put(ice, At(1, 0));
+            var opened = OutsideLevel.Open(files, Outside("a.json", Text.Replace("\"box\"", "\"gone\"")));
+            StringAssert.Contains("没有「gone」这个棋子", opened.Problems.First());
+            CollectionAssert.AreEqual(new[] { ice }, opened.Session.Draft.Pieces.Select(one => one.Piece), "读得出来的都在");
+
+            opened = OutsideLevel.Open(files, Outside("broken.json", Text.Replace("],", "")));
+            Assert.IsNull(opened.Session);
+            StringAssert.Contains("读不了", opened.Why);
+            opened = OutsideLevel.Open(files, Outside("wide.json", "{ \"名字\": \"\", \"步数\": 1, \"颜色\": [\"红\"], \"补充\": {}, \"棋盘\": [\"............\"] }"));
+            Assert.IsNull(opened.Session);
+            StringAssert.Contains("编辑器放不下", opened.Why);
+        }
+
+        /// <summary>一关 3 × 3 的 Legacy 关卡，左上角是石像。74 是格子，17 是石像。</summary>
+        const string Legacy = "{ \"data\": { \"moves\": 12, \"gems\": [{ \"type\": \"1\", \"amount\": 20 }, { \"type\": \"2\", \"amount\": 20 }, { \"type\": \"4\", \"amount\": 20 }], \"objectives\": [], \"itemObjectives\": [], "
+            + "\"spawnRatios_V2\": [], \"emitterSpawns_V2\": [], \"customPieceConfigs\": [] }, \"layout\": { \"fieldInfoList\": [CELLS] }, \"cv\": 81, \"sv\": 46 }";
+
+        static string LegacyText => Legacy.Replace("CELLS", string.Join(", ", Enumerable.Range(0, 9).Select(cell => "{ \"pos\": { \"x\": " + cell % 3 + ", \"y\": " + cell / 3 + " }, \"buildingInfoList\": [{ \"serializableCustomDataList\": [74, 1] }"
+            + (cell == 0 ? ", { \"serializableCustomDataList\": [17, 1] }" : "") + "] }")));
+
+        [Test]
+        public void A_legacy_file_is_converted_and_says_what_was_lost()
+        {
+            string path = Outside("Level_91.txt", LegacyText);
+            var opened = OutsideLevel.Open(files, path);
+            Assert.IsNull(opened.Why);
+            Assert.IsTrue(opened.Converted);
+            var session = opened.Session;
+            Assert.AreEqual(("", "Level_91", false, true), (session.Id, session.Suggested, session.HasFile, session.Dirty));
+            Assert.AreEqual((3, 3, 12), (session.Draft.Width, session.Draft.Height, session.Draft.Moves));
+            Assert.Greater(opened.Lost.Count, 0, "这份内容里没有石像");
+            Assert.AreEqual(opened.Lost.Count + 1, opened.LostText.Split('\n').Length);
+            StringAssert.Contains(opened.Lost[0].Title + "：" + opened.Lost[0].Detail, opened.LostText);
+            session.SaveAs("b", "");
+            Assert.AreEqual(LegacyText, File.ReadAllText(path));
+
+            opened = OutsideLevel.Open(files, Outside("Level_0.txt", Legacy.Replace("CELLS", "")));
+            Assert.IsNull(opened.Session, "一格都没有");
+            Assert.IsNotEmpty(opened.Why);
+        }
+
+        [Test]
+        public void A_next_file_is_turned_down_by_name()
+        {
+            var opened = OutsideLevel.Open(files, Outside("formal-91.json", "{ \"id\": \"level.formal-91\", \"cells\": [\"##\"], \"legend\": {}, \"board\": [\"..\"], \"spawners\": [] }"));
+            Assert.IsNull(opened.Session);
+            StringAssert.StartsWith("这是 Next 的关卡", opened.Why);
+        }
+
+        [Test]
+        public void Anything_else_is_not_a_level()
+        {
+            string[] others = { "", "你好", "[]", "{ \"a\": 1 }", "{ \"Last\": \"b\" ", File.ReadAllText(root + "/pieces/box.json") };
+            foreach (var text in others)
+            {
+                var opened = OutsideLevel.Open(files, Outside("other.json", text));
+                Assert.IsNull(opened.Session, text);
+                StringAssert.StartsWith("这不是关卡文件", opened.Why, text);
+            }
+        }
+
+        [Test]
+        public void A_file_that_cannot_be_read_only_says_why()
+        {
+            string Why(string path)
+            {
+                var opened = OutsideLevel.Open(files, path);
+                Assert.IsNull(opened.Session);
+                return opened.Why;
+            }
+            string big = Outside("big.txt", "");
+            using (var file = File.OpenWrite(big)) file.SetLength(5 << 20);
+            StringAssert.Contains("5 MB，太大了", Why(big));
+            string picture = Outside("picture.txt", "");
+            File.WriteAllBytes(picture, new byte[] { 0x89, 0x50, 0x4E, 0x47, 0, 1, 2 });
+            StringAssert.Contains("不是文字", Why(picture));
+            File.WriteAllBytes(picture, new byte[16]);
+            StringAssert.Contains("不是文字", Why(picture));
+            StringAssert.StartsWith("读不了这个文件", Why(root + "/elsewhere/gone.txt"));
+            using (File.Open(big, FileMode.Create, FileAccess.Write, FileShare.None)) StringAssert.StartsWith("读不了这个文件", Why(big), "别的程序占着");
+        }
+
+        /// <summary>一处没改就退出，也要留着，恢复出来还是没有文件的。</summary>
+        [Test]
+        public void A_level_from_elsewhere_comes_back_too()
+        {
+            string kept = root + "/kept/draft.json";
+            LevelSession.New(files, "a", draft).Save();
+            OutsideLevel.Open(files, Outside("a.json", Text)).Session.Keep(kept);
+            for (int i = 0; i < 2; i++)
+            {
+                var problems = new List<string>();
+                var back = LevelSession.Restore(files, kept, problems);
+                CollectionAssert.IsEmpty(problems);
+                Assert.AreEqual(("", "a", false, true, Text), (back.Id, back.Suggested, back.HasFile, back.Dirty, back.Text));
+                back.Keep(kept);
+            }
+            File.WriteAllText(kept, File.ReadAllText(kept).Replace("\"suggested\"", "\"before\""));
+            Assert.AreEqual("", LevelSession.Restore(files, kept, new List<string>()).Suggested, "以前留下的草稿没有这一项");
+        }
+
+        [Test]
+        public void The_folder_picked_last_is_remembered()
+        {
+            string usual = EditorMemory.Folder;
+            try
+            {
+                EditorMemory.Folder = root + "/memory";
+                Directory.CreateDirectory(EditorMemory.Folder);
+                File.WriteAllText(EditorMemory.Folder + "/memory.json", "{ \"Last\": \"b\" }");
+                var memory = EditorMemory.Load();
+                Assert.AreEqual("b", memory.Last, "以前的文件照样读得进");
+                Assert.IsFalse(Directory.Exists(memory.PickedFrom));
+                memory.PickedFrom = root;
+                memory.Save();
+                Assert.AreEqual(("b", root), (EditorMemory.Load().Last, EditorMemory.Load().PickedFrom));
+            }
+            finally { EditorMemory.Folder = usual; }
+        }
+
+        // ---- 颜色的份数、补充口、补充表 ----
+
+        [Test]
+        public void Shares_follow_the_colors()
+        {
+            draft.Colors = Colors.Red | Colors.Green | Colors.Blue;
+            draft.ColorShares = new ColorCounts { Red = 20, Green = 10, Blue = 10 };
+            var session = LevelSession.New(files, "a", draft);
+            void Turn(Colors color) => session.Edit("颜色", level => level.Colors ^= color);
+
+            Turn(Colors.Pink);
+            Assert.AreEqual(new ColorCounts { Red = 20, Green = 10, Blue = 10, Pink = 20 }, session.Draft.ColorShares, "新加的和最多的一样");
+            Turn(Colors.Blue);
+            Assert.AreEqual(new ColorCounts { Red = 20, Green = 10, Pink = 20 }, session.Draft.ColorShares);
+            SavesAsItIs(session);
+            Turn(Colors.Green);
+            Assert.AreEqual(new ColorCounts(), session.Draft.ColorShares, "剩下的一样多，等于没有写");
+            Turn(Colors.Green);
+            Assert.AreEqual(new ColorCounts(), session.Draft.ColorShares);
+            for (int i = 0; i < 4; i++) session.Undo();
+            Assert.AreEqual(new ColorCounts { Red = 20, Green = 10, Blue = 10 }, session.Draft.ColorShares);
+        }
+
+        /// <summary>两个补充口，左边的照「补充」，右边的用一张只放 box 的表。</summary>
+        void AddEntrances()
+        {
+            draft.Entrances = new Dictionary<Vector2Int, int> { [At(0, 0)] = Entrance.NoTable, [At(3, 0)] = 0 };
+            draft.Tables.Add(new RefillTable('1', RefillPick.ByShare, new[] { new RefillItem(files.IndexOf(box), count: 3, share: 1, most: 2) }));
+        }
+
+        [Test]
+        public void Entrances_go_with_their_cells_and_never_turn_into_the_usual_ones()
+        {
+            AddEntrances();
+            var session = LevelSession.New(files, "a", draft);
+            Vector2Int[] Now() => session.Draft.Entrances.Keys.OrderBy(at => at.x).ToArray();
+            session.Edit("变窄", level => level.Resize(3, 4));
+            CollectionAssert.AreEqual(new[] { At(0, 0) }, Now());
+            SavesAsItIs(session);
+            session.Edit("挖", level => level.SetHole(At(0, 0), true));
+            CollectionAssert.IsEmpty(Now());
+            Assert.IsNotNull(session.Draft.ToDef().Entrances);
+            StringAssert.StartsWith("一个补充口都没有", files.Check(session.Draft, session.Text).Single(issue => issue.Text.Contains("补充口")).Text);
+            SavesAsItIs(session);
+            session.Edit("填回来", level => level.SetHole(At(0, 0), false));
+            CollectionAssert.IsEmpty(Now());
+            for (int i = 0; i < 3; i++) session.Undo();
+            CollectionAssert.AreEqual(new[] { At(0, 0), At(3, 0) }, Now());
+            session.Redo();
+            CollectionAssert.AreEqual(new[] { At(0, 0) }, Now());
+        }
+
+        [Test]
+        public void Entrances_and_tables_are_kept_with_the_draft_and_under_a_new_id()
+        {
+            AddEntrances();
+            draft.ColorShares = new ColorCounts { Red = 2, Yellow = 1, Green = 1, Blue = 1, Purple = 1, Pink = 1 };
+            string kept = root + "/kept/draft.json";
+            var session = LevelSession.New(files, "a", draft);
+            session.Edit("步数", level => level.Moves = 7);
+            session.Keep(kept);
+            var back = LevelSession.Restore(files, kept, new List<string>());
+            Assert.AreEqual(session.Text, back.Text);
+            back.SaveAs("b", "第二关");
+            var level = files.ConfigOf("b", files.TextOf("b")).Level;
+            CollectionAssert.AreEqual(new[] { (0, Entrance.NoTable), (3, 0) }, level.Entrances.Select(one => (one.Cell, one.Table)));
+            Assert.AreEqual((files.IndexOf(box), 3, 1, 2), (level.Tables[0].Items[0].Piece, level.Tables[0].Items[0].Count, level.Tables[0].Items[0].Share, level.Tables[0].Items[0].Most));
+            Assert.AreEqual(draft.ColorShares, level.ColorShares);
+        }
+
+        /// <summary>平常的几格要留着，不然标上一格，别的列就都不补了。</summary>
+        [Test]
+        public void Marking_an_entrance_keeps_the_usual_ones()
+        {
+            draft.SetHole(At(1, 0), true);
+            var session = LevelSession.New(files, "a", draft);
+            Vector2Int[] Now() => session.Draft.Cells(CellMark.Entrance).OrderBy(at => at.y * 4 + at.x).ToArray();
+            List<string> Paint(RectInt box)
+            {
+                List<string> failed = null;
+                session.Edit("标", level => failed = BoxTools.Paint(level, layers, CellMark.Entrance, box));
+                return failed;
+            }
+
+            CollectionAssert.IsEmpty(Now());
+            CollectionAssert.AreEqual(new[] { At(0, 0), At(1, 1), At(2, 0), At(3, 0) }, session.Draft.UsualEntrances);
+            CollectionAssert.IsEmpty(Paint(new RectInt(2, 2, 1, 1)));
+            CollectionAssert.AreEqual(new[] { At(0, 0), At(2, 0), At(3, 0), At(1, 1), At(2, 2) }, Now());
+            SavesAsItIs(session);
+            CollectionAssert.AreEqual(new[] { "这里是洞" }, Paint(new RectInt(1, 0, 1, 1)));
+
+            session.Edit("擦", level => BoxTools.Erase(level, layers, new RectInt(0, 0, 4, 1)));
+            CollectionAssert.AreEqual(new[] { At(1, 1), At(2, 2) }, Now(), "橡皮擦得掉");
+            session.Undo();
+            session.Undo();
+            Assert.IsNull(session.Draft.Entrances, "撤销以后又是每列最上面");
+            session.Redo();
+            session.Edit("每列最上面", level => level.UseUsualEntrances());
+            Assert.IsNull(session.Draft.Entrances);
+            SavesAsItIs(session);
+        }
+
+        [Test]
+        public void A_new_table_starts_as_the_usual_refill_and_removing_one_leaves_the_others_in_place()
+        {
+            draft.Spawns.Add(new Spawn { Piece = box, Weight = 3 });
+            var session = LevelSession.New(files, "a", draft);
+            string Used() => string.Concat(session.Draft.Entrances.OrderBy(one => one.Key.x).Select(one => one.Value == Entrance.NoTable ? '#' : session.Draft.Tables[one.Value].Letter));
+
+            for (int i = 0; i < 3; i++) session.Edit("新建", level => level.AddTable());
+            Assert.AreEqual("####", Used(), "补充口改成自己指定，还没有谁用表");
+            CollectionAssert.AreEqual(new[] { (files.IndexOf(fruit), 1), (files.IndexOf(box), 3) }, session.Draft.Tables[2].Items.Select(item => (item.Piece, item.Share)));
+            session.Edit("标", level => { for (int x = 0; x < 3; x++) BoxTools.Paint(level, layers, CellMark.Entrance, new RectInt(x + 1, 0, 1, 1), x); });
+            Assert.AreEqual("#123", Used());
+            Assert.AreEqual((1, 1), (session.Draft.CountUsing(1), session.Draft.CountUsing(Entrance.NoTable)));
+            SavesAsItIs(session);
+
+            session.Edit("去掉", level => level.RemoveTable(1));
+            Assert.AreEqual("#1#3", Used(), "用它的改成照「补充」");
+            SavesAsItIs(session);
+            session.Edit("新建", level => Assert.AreEqual('2', level.AddTable()));
+            CollectionAssert.AreEqual(new[] { '1', '2', '3' }, session.Draft.Tables.Select(table => table.Letter), "没有人用的字符先用，照字符排");
+            Assert.AreEqual("#1#3", Used());
+            SavesAsItIs(session);
+            session.Undo();
+            session.Undo();
+            Assert.AreEqual("#123", Used());
+        }
+
+        /// <summary>用不到的数关卡文件里不能写，非写不可的不能少，所以怎么换都要读得进。</summary>
+        [Test]
+        public void A_table_can_be_read_whichever_way_it_picks()
+        {
+            var picks = new[] { RefillPick.InOrder, RefillPick.ByShare, RefillPick.ByChance };
+            draft.ChooseEntrances();
+            foreach (var first in picks)
+                foreach (var second in picks)
+                    foreach (var third in picks)
+                    {
+                        var table = new RefillTable('1', first, new[] { TableTools.NewItem(files.IndexOf(box), first), TableTools.NewItem(files.IndexOf(fruit), first) });
+                        foreach (var column in TableTools.ColumnsOf(first)) table = TableTools.With(table, new[] { column.With(table.Items[0], 40), table.Items[1] });
+                        draft.Tables = new List<RefillTable> { TableTools.Picking(TableTools.Picking(table, second), third) };
+                        SavesAsItIs(LevelSession.New(files, "a", draft));
+                    }
+
+            RefillItem Item(int share) => new RefillItem(files.IndexOf(box), count: 5, share: share, fewest: 2, most: 9);
+            var shares = new RefillTable('1', RefillPick.ByShare, new[] { Item(1), Item(3) });
+            CollectionAssert.AreEqual(new[] { (25, 0, 2, 9), (75, 0, 2, 9) }, TableTools.Picking(shares, RefillPick.ByChance).Items.Select(item => (item.Share, item.Count, item.Fewest, item.Most)), "照占的比例变成百分之几");
+        }
+
+        [Test]
+        public void The_fewest_is_never_more_than_the_most()
+        {
+            var columns = TableTools.ColumnsOf(RefillPick.ByChance);
+            TableColumn fewest = columns.Single(column => column.Name == "最少"), most = columns.Single(column => column.Name == "最多");
+            var item = most.With(TableTools.NewItem(files.IndexOf(box), RefillPick.ByChance), 4);
+            item = fewest.With(item, 6);
+            Assert.AreEqual((6, 6), (item.Fewest, item.Most));
+            item = most.With(item, 3);
+            Assert.AreEqual((3, 3), (item.Fewest, item.Most));
+            item = most.With(item, most.Unlimited.Value);
+            Assert.AreEqual((3, int.MaxValue), (item.Fewest, item.Most));
+        }
+
+        [Test]
+        public void Changing_one_share_starts_from_one_each()
+        {
+            draft.Colors = Colors.Red | Colors.Green | Colors.Blue;
+            var session = LevelSession.New(files, "a", draft);
+            session.Edit("份数", level => level.SetShare(Colors.Green, 2));
+            Assert.AreEqual(new ColorCounts { Red = 1, Green = 2, Blue = 1 }, session.Draft.ColorShares);
+            SavesAsItIs(session);
+            session.Edit("份数", level => level.SetShare(Colors.Green, 1));
+            Assert.AreEqual(new ColorCounts(), session.Draft.ColorShares);
+        }
+
+        [Test]
+        public void Only_what_takes_one_cell_can_be_refilled()
+            => CollectionAssert.AreEquivalent(new[] { fruit, box, arrow, vault, machine, hole, stick }, files.Pieces.Where(TableTools.CanRefill));
+
+        /// <summary>从表里补下来的也算会再掉下来，目标不能写「全部」。</summary>
+        [Test]
+        public void What_a_table_drops_cannot_all_be_cleared()
+        {
+            var all = new Goal(files.IndexOf(box), CountKind.Cleared, Goal.All);
+            Assert.IsNull(files.WhyNot(all, draft));
+            AddEntrances();
+            StringAssert.Contains("补充表", files.WhyNot(all, draft));
+            Assert.AreEqual(new Goal(files.IndexOf(box), CountKind.Cleared, 20), files.Fit(all, draft, 20));
+        }
+
         // ---- 目标 ----
 
         /// <summary>存一遍再打开，什么都没少，而且读得进。</summary>
@@ -792,7 +1155,7 @@ namespace Match3.Tests.EditMode
 
             var many = Enumerable.Range(1, 7).Select(i => new PaletteItem { Piece = box, Folder = "目录" + i }).Append(new PaletteItem { Mark = CellMark.Water });
             CollectionAssert.AreEqual(new[] { "1", "2", "3", "4", "5", "6", "7", "", "8", "9" }, Palette.Groups(many.ToList(), new string[0]).Select(group => group.Key), "8 留给标记，目录多了就没有键");
-            CollectionAssert.AreEqual(new[] { "出口", "出生格", "有水" }, Palette.Items(new PieceDef[0], new Dictionary<string, (Match3.Authoring.PieceAsset, string)>()).Where(item => item.Mark != null).Select(item => item.Name));
+            CollectionAssert.AreEqual(new[] { "出口", "出生格", "有水", "补充口" }, Palette.Items(new PieceDef[0], new Dictionary<string, (Match3.Authoring.PieceAsset, string)>()).Where(item => item.Mark != null).Select(item => item.Name));
         }
     }
 }

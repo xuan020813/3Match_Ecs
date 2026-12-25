@@ -125,7 +125,7 @@ namespace Match3.LevelEditor
 
         VisualElement Tile(PaletteItem item)
         {
-            var tile = new VisualElement { tooltip = item.Mark != null ? "拖框标在格子上，同一格的棋子不动" : item.IsRandom ? "开局时照「全局配置」里「补充」的份数，随机放一个" : item.Id };
+            var tile = new VisualElement { tooltip = item.Mark == CellMark.Entrance ? "拖框标在格子上，新的棋子从这几格进来" : item.Mark != null ? "拖框标在格子上，同一格的棋子不动" : item.IsRandom ? "开局时照「全局配置」里「补充」的份数，随机放一个" : item.Id };
             tile.AddToClassList("tile");
             tile.EnableInClassList("tile--on", tool == Tool.Brush && held.Id == item.Id);
             if (item.Piece != null && item.Piece.Width * item.Piece.Height > 1) tile.Add(Small(item.Piece.Width + "×" + item.Piece.Height, "corner"));
@@ -212,6 +212,7 @@ namespace Match3.LevelEditor
                     if (wrong != null) Say(piece.Name + "转不过去：" + wrong);
                 }
             });
+            if (HoldsEntrance) AddEntranceChoices(card);
             if (settable == 0) card.Add(Small(marking ? "画上去，同一格的棋子不动。橡皮能擦掉。" : "没有可以单独设的", "brush-empty"));
             if (piece == null) return;
             var link = new Button(() =>

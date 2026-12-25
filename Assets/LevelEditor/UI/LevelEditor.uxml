@@ -107,9 +107,15 @@
                         </ui:VisualElement>
                         <ui:Label text="颜色" tooltip="这一关会出现哪些颜色" class="drawer-subtitle" />
                         <ui:VisualElement name="color-row" class="choices" />
+                        <ui:VisualElement name="share-rows" />
                         <ui:Label text="补充" tooltip="从顶上掉什么，随机的格子也从这里抽，份数越多越常见" class="drawer-subtitle" />
                         <ui:VisualElement name="spawn-rows" />
                         <ui:DropdownField name="add-spawn" label="加一种" />
+                        <ui:Label text="补充口" tooltip="新的棋子从哪几格进来。用「标记」里的「补充口」笔刷画，橡皮能擦" class="drawer-subtitle" />
+                        <ui:VisualElement name="entrance-row" class="choices" />
+                        <ui:Label text="补充表" tooltip="补充口可以各用各的表：放什么、放几颗、盘面上最少最多几颗。表里挑不出来，就照上面的「补充」" class="drawer-subtitle" />
+                        <ui:VisualElement name="table-rows" />
+                        <ui:Button name="new-table" text="新建一张" class="choice table-new" />
                         <!-- 盘面上有「棋子目标」的组才有这一段 -->
                         <ui:VisualElement name="collect-section" class="collect-section">
                             <ui:VisualElement class="collect-title">

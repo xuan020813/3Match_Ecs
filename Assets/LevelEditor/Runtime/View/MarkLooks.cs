@@ -13,8 +13,8 @@ namespace Match3.LevelEditor
         static readonly Color[] Groups = { Hex(0x4fd1c5), Hex(0xffb870), Hex(0xb79cff), Hex(0x9be564), Hex(0xf0e46a) };
 
         /// <summary>描边和写字的底色。</summary>
-        public static Color LineOf(CellMark mark) => mark == CellMark.Exit ? Hex(0xb8e35a) : mark == CellMark.Birth ? Hex(0xc9a7ff) : Hex(0x4cc9f0);
-        /// <summary>格子的底色。</summary>
+        public static Color LineOf(CellMark mark) => mark == CellMark.Exit ? Hex(0xb8e35a) : mark == CellMark.Birth ? Hex(0xc9a7ff) : mark == CellMark.Water ? Hex(0x4cc9f0) : Hex(0xffa61a);
+        /// <summary>格子的底色，补充口没有。</summary>
         public static Color CellOf(CellMark mark) => mark == CellMark.Exit ? Hex(0x5b7331) : mark == CellMark.Birth ? Hex(0x5d4c8c) : Hex(0x1c7fa3);
 
         /// <summary>五种轮着用，不够分的看写着的组号。</summary>
@@ -42,7 +42,7 @@ namespace Match3.LevelEditor
             box.style.width = box.style.height = size;
             box.style.backgroundColor = LineOf(mark);
             float inside = Mathf.Round(size * 0.68f);
-            box.Add(mark == CellMark.Exit ? Glyphs.Exit(inside, Ink) : mark == CellMark.Birth ? Glyphs.Plus(inside, Ink) : Glyphs.Drop(inside, Ink));
+            box.Add(mark == CellMark.Exit ? Glyphs.Exit(inside, Ink) : mark == CellMark.Birth ? Glyphs.Plus(inside, Ink) : mark == CellMark.Water ? Glyphs.Drop(inside, Ink) : Glyphs.Down(inside, Ink));
             return box;
         }
 

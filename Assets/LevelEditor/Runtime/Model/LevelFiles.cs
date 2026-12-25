@@ -55,9 +55,19 @@ namespace Match3.LevelEditor
             => !Directory.Exists(root + "/" + Levels) ? new List<string>()
                 : Directory.GetFiles(root + "/" + Levels, "*.json").Select(Path.GetFileNameWithoutExtension).OrderBy(id => id, Comparer<string>.Create(EditorUtility.NaturalCompare)).ToList();
 
+        /// <summary>这个文件是工程里的哪一关；在别处的就是 null。</summary>
+        public string IdAt(string path)
+        {
+            string id = Path.GetFileNameWithoutExtension(path);
+            return string.Equals(Path.GetFullPath(path), Path.GetFullPath(PathOf(id)), StringComparison.OrdinalIgnoreCase) ? id : null;
+        }
+
+        /// <summary>合不合编号的写法，不管有没有人用。</summary>
+        public static bool IsId(string id) => Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9_-]*$");
+
         /// <summary>这个编号为什么不能给新的关卡；能用就是 null。</summary>
         public string ProblemWithId(string id)
-            => !Regex.IsMatch(id, "^[A-Za-z0-9][A-Za-z0-9_-]*$") ? "编号只能用英文字母、数字、下划线和减号"
+            => !IsId(id) ? "编号只能用英文字母、数字、下划线和减号"
                 : File.Exists(PathOf(id)) ? "已经有编号是 " + id + " 的关卡" : null;
 
         /// <summary>硬盘上现在的内容，没有这个文件就是 null。</summary>
@@ -84,7 +94,8 @@ namespace Match3.LevelEditor
         public string WhyNot(Goal goal, LevelDraft draft)
         {
             const string About = "关卡 的「目标」第 1 个：";
-            var level = new LevelDef { Width = 1, Height = 1, Moves = 1, Colors = draft.Colors, Exists = new[] { true }, Spawns = draft.ToDef().Spawns, Goals = new[] { goal } };
+            var now = draft.ToDef();
+            var level = new LevelDef { Width = 1, Height = 1, Moves = 1, Colors = now.Colors, Exists = new[] { true }, Spawns = now.Spawns, Tables = now.Tables, Goals = new[] { goal } };
             var problems = new List<string>();
             LevelFile.Read(LevelFile.Write(level, Pieces), "关卡", Pieces, problems);
             return problems.Where(problem => problem.StartsWith(About, StringComparison.Ordinal)).Select(problem => problem.Substring(About.Length)).FirstOrDefault();
@@ -134,6 +145,7 @@ namespace Match3.LevelEditor
                 found.Add(new Issue { Stops = true, Text = e.Message });
             }
             if (draft.Spawns.Count == 0) found.Add(new Issue { Text = "没有「补充」：消掉的地方会一直空着。" });
+            else if (draft.Entrances?.Count == 0) found.Add(new Issue { Text = "一个补充口都没有了：消掉的地方会一直空着。" });
             return found;
 
             static Entity On(Board board, Placed one) => board.At(one.Piece.Layer, board.Cell(one.At.x, one.At.y));

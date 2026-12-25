@@ -30,16 +30,13 @@ namespace Match3.LevelEditor
 
         /// <param name="onCancel">点「取消」或按 Esc。</param>
         /// <param name="actions">按钮。返回 false 就先不关，例如填的东西不对。</param>
-        public void Open(string heading, VisualElement content, Action onCancel, params (string Label, Func<bool> Do)[] actions)
+        public void Open(string heading, VisualElement content, Action onCancel, params (string Label, Func<bool> Do)[] actions) => Show(heading, content, onCancel, "取消", actions);
+
+        /// <summary>打开以后，左下角再加一个。点了不会自己关。</summary>
+        public void AddLeft(string label, Action click)
         {
-            title.text = heading;
-            body.Clear();
-            body.Add(content);
-            buttons.Clear();
-            canceled = onCancel;
-            foreach (var (label, action) in actions) AddButton(label, () => { if (action()) Close(); });
-            AddButton("取消", Cancel);
-            Show();
+            AddButton(label, click, 0);
+            buttons[0].AddToClassList("modal-button--left");
         }
 
         /// <summary>一句话加几个选择，最后总有一个「取消」。</summary>
@@ -53,12 +50,10 @@ namespace Match3.LevelEditor
             }
         }
 
-        public void Alert(string heading, string message)
-        {
-            Open(heading, Text(message), null);
-            buttons.Clear();
-            AddButton("知道了", Cancel);
-        }
+        public void Alert(string heading, string message) => Alert(heading, Text(message));
+
+        /// <summary>给人看的，最后一个按钮是「知道了」。</summary>
+        public void Alert(string heading, VisualElement content, params (string Label, Func<bool> Do)[] actions) => Show(heading, content, null, "知道了", actions);
 
         void AddButton(string label, Action click, int at = -1)
         {
@@ -67,15 +62,31 @@ namespace Match3.LevelEditor
             buttons.Insert(at < 0 ? buttons.childCount : at, button);
         }
 
-        static Label Text(string message)
+        /// <summary>可能很长的一段，多了在里面滚。</summary>
+        public static ScrollView Scrolling(params VisualElement[] lines)
+        {
+            var list = new ScrollView();
+            list.AddToClassList("modal-list");
+            foreach (var line in lines) list.Add(line);
+            return list;
+        }
+
+        public static Label Text(string message)
         {
             var text = new Label(message);
             text.AddToClassList("modal-text");
             return text;
         }
 
-        void Show()
+        void Show(string heading, VisualElement content, Action onCancel, string leave, (string Label, Func<bool> Do)[] actions)
         {
+            title.text = heading;
+            body.Clear();
+            body.Add(content);
+            buttons.Clear();
+            canceled = onCancel;
+            foreach (var (label, action) in actions) AddButton(label, () => { if (action()) Close(); });
+            AddButton(leave, Cancel);
             IsOpen = true;
             style.display = DisplayStyle.Flex;
             BringToFront();

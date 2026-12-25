@@ -44,7 +44,7 @@ namespace Match3.LevelEditor
 
         readonly IReadOnlyList<PieceDef> all;
         readonly List<Placed> pieces = new List<Placed>();
-        readonly HashSet<Vector2Int>[] marks = CellMarks.All.Select(_ => new HashSet<Vector2Int>()).ToArray();   // 照 CellMark 排
+        readonly HashSet<Vector2Int>[] marks = CellMarks.Tinted.Select(_ => new HashSet<Vector2Int>()).ToArray();   // 照 CellMark 排，补充口另外记
         Ground[] ground = new Ground[0];
 
         /// <param name="all">全部棋子，和关卡文件里说的一样。</param>
@@ -62,9 +62,10 @@ namespace Match3.LevelEditor
 
         public LevelDraft Clone()
         {
-            var copy = new LevelDraft(all) { Name = Name, Moves = Moves, Colors = Colors, Spawns = Spawns.ToList(), Width = Width, Height = Height, ground = (Ground[])ground.Clone(), Goals = Goals.ToList(), groups = groups.ToList() };
+            var copy = new LevelDraft(all) { Name = Name, Moves = Moves, Colors = Colors, Spawns = Spawns.ToList(), Width = Width, Height = Height, ground = (Ground[])ground.Clone(), Goals = Goals.ToList(), groups = groups.ToList(),
+                ColorShares = ColorShares, Entrances = Entrances == null ? null : new Dictionary<Vector2Int, int>(Entrances), Tables = Tables.ToList() };
             copy.pieces.AddRange(pieces.Select(one => one.Clone()));
-            foreach (var mark in CellMarks.All) copy.marks[(int)mark].UnionWith(marks[(int)mark]);
+            foreach (var mark in CellMarks.Tinted) copy.marks[(int)mark].UnionWith(marks[(int)mark]);
             return copy;
         }
 
@@ -84,8 +85,9 @@ namespace Match3.LevelEditor
         public IEnumerable<Vector2Int> Cells(Ground which)
             => Enumerable.Range(0, ground.Length).Where(cell => ground[cell] == which).Select(cell => new Vector2Int(cell % Width, cell / Width));
 
-        public IEnumerable<Vector2Int> Cells(CellMark which) => marks[(int)which];
-        public bool Has(CellMark mark, Vector2Int at) => marks[(int)mark].Contains(at);
+        /// <summary>没有自己指定补充口时，补充口是空的。</summary>
+        public IEnumerable<Vector2Int> Cells(CellMark which) => which != CellMark.Entrance ? marks[(int)which] : Entrances == null ? Enumerable.Empty<Vector2Int>() : Entrances.Keys;
+        public bool Has(CellMark mark, Vector2Int at) => mark != CellMark.Entrance ? marks[(int)mark].Contains(at) : Entrances != null && Entrances.ContainsKey(at);
 
         /// <summary>这一格上面的棋子，从最上层往下排。</summary>
         public List<Placed> At(Vector2Int at) => pieces.Where(one => one.Area.Contains(at)).OrderByDescending(one => one.Piece.Layer).ToList();
@@ -160,9 +162,20 @@ namespace Match3.LevelEditor
 
         public void Remove(Placed one) => pieces.Remove(one);
 
-        public void Mark(CellMark mark, Vector2Int at) => marks[(int)mark].Add(at);
+        /// <param name="table">补充口用第几张补充表，别的标记不看。</param>
+        public void Mark(CellMark mark, Vector2Int at, int table = Entrance.NoTable)
+        {
+            if (mark != CellMark.Entrance) { marks[(int)mark].Add(at); return; }
+            ChooseEntrances();
+            Entrances[at] = table;
+        }
+
         /// <summary>这一格的标记全去掉。</summary>
-        public void Unmark(Vector2Int at) { foreach (var cells in marks) cells.Remove(at); }
+        public void Unmark(Vector2Int at)
+        {
+            foreach (var cells in marks) cells.Remove(at);
+            Entrances?.Remove(at);
+        }
 
         /// <summary>这一格不再随机放。</summary>
         public void Unrandom(Vector2Int at) { if (GroundAt(at) == Ground.Random) Set(at, Ground.Empty); }
@@ -193,6 +206,7 @@ namespace Match3.LevelEditor
             Width = width;
             Height = height;
             foreach (var cells in marks) cells.RemoveWhere(at => !Inside(at));
+            if (Entrances != null) foreach (var at in Entrances.Keys.Where(at => !Inside(at)).ToList()) Entrances.Remove(at);   // 去光了也不是 null：那样又成了每一列都补
             var board = new RectInt(0, 0, width, height);
             foreach (var one in pieces.Where(one => !Covers(board, one.Area)).ToList())
             {
@@ -226,6 +240,9 @@ namespace Match3.LevelEditor
                 marks[(int)mark].Clear();
                 marks[(int)mark].UnionWith(cells.Select(cell => new Vector2Int(cell % Width, cell / Width)));
             }
+            ColorShares = level.ColorShares;
+            Entrances = level.Entrances?.ToDictionary(one => new Vector2Int(one.Cell % Width, one.Cell / Width), one => one.Table);
+            Tables = level.Tables.ToList();
             Goals = level.Goals.ToList();
             groups = level.Groups.ToList();
             Tidy();
@@ -245,6 +262,9 @@ namespace Match3.LevelEditor
             ExitCells = CellsOf(CellMark.Exit),
             BirthCells = CellsOf(CellMark.Birth),
             WaterCells = CellsOf(CellMark.Water),
+            ColorShares = ColorShares,
+            Entrances = Entrances?.Select(one => new Entrance(IndexOf(one.Key), one.Value)).OrderBy(one => one.Cell).ToArray(),
+            Tables = Tables.ToArray(),
             Goals = Goals.ToArray(),
             Groups = groups.ToArray(),
         };

@@ -50,13 +50,14 @@ namespace Match3.LevelEditor
         public static string WhyNotPaint(LevelDraft draft, EditorLayers layers, CellMark mark, Vector2Int at) => EditorLayers.WhyNot(layers.Marks) ?? draft.WhyNot(mark, at);
 
         /// <summary>给框里的格子都做上标记，上面的棋子不动。</summary>
-        public static List<string> Paint(LevelDraft draft, EditorLayers layers, CellMark mark, RectInt box)
+        /// <param name="table">补充口用第几张补充表，别的标记不看。</param>
+        public static List<string> Paint(LevelDraft draft, EditorLayers layers, CellMark mark, RectInt box, int table = Entrance.NoTable)
         {
             var failed = new List<string>();
             foreach (var at in box.allPositionsWithin)
             {
                 string why = WhyNotPaint(draft, layers, mark, at);
-                if (why == null) draft.Mark(mark, at);
+                if (why == null) draft.Mark(mark, at, table);
                 else failed.Add(why);
             }
             return failed;

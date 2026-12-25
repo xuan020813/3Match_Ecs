@@ -112,6 +112,14 @@ namespace Match3.Tests.PlayMode
             yield return null;
         }
 
+        IEnumerator TakeMark(string name)
+        {
+            if (Ui.Q("cat-panel").resolvedStyle.display == DisplayStyle.None) Press(KeyCode.Alpha8);
+            yield return null;
+            Click(Ui.Query(className: "tile").ToList().Single(tile => tile.Q<Label>(className: "tile-name").text == name).worldBound.center);
+            yield return null;
+        }
+
         /// <summary>放下笔刷，收起面板，取消点选。</summary>
         IEnumerator LetGo()
         {
@@ -224,9 +232,7 @@ namespace Match3.Tests.PlayMode
         [UnityTest, Timeout(120000)]
         public IEnumerator Cells_are_marked_with_a_brush()
         {
-            Press(KeyCode.Alpha8);
-            yield return null;
-            Click(Ui.Query(className: "tile").ToList().Last().worldBound.center);
+            yield return TakeMark("有水");
             Drag(editor.Frame, At(3, 3), At(4, 4));
             Assert.AreEqual(4, editor.Session.Draft.Cells(CellMark.Water).Count());
             Assert.AreEqual(4, Tags("有水"));
@@ -240,6 +246,77 @@ namespace Match3.Tests.PlayMode
 
             int Tags(string text) => editor.Frame.Query<Label>(className: "mark--tag").ToList().Count(tag => tag.text == text);
             static int Tinted() => Object.FindAnyObjectByType<BoardView>().GetComponentsInChildren<SpriteRenderer>().Count(cell => cell.color == MarkLooks.CellOf(CellMark.Water));
+        }
+
+        /// <summary>补充口用笔刷画，表在「全局配置」里建、里面填数，再拿笔刷刷成用这张表。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Entrances_and_their_tables_are_set_with_the_mouse()
+        {
+            LevelDraft Now() => editor.Session.Draft;
+            string Bars() => string.Join(" ", editor.Frame.Query(className: "mark-entrance").ToList().Select(bar => bar.Q<Label>()?.text ?? "#").GroupBy(text => text).OrderBy(same => same.Key).Select(same => same.Key + "×" + same.Count()));
+            int width = Now().Width;
+
+            Assert.AreEqual("", Bars(), "没有自己指定，平常不画");
+            yield return TakeMark("补充口");
+            Assert.AreEqual("#×" + width, Bars(), "拿着笔刷时，看得到每列最上面的");
+            Drag(editor.Frame, At(4, 4), At(4, 4));
+            Assert.AreEqual(width + 1, Now().Entrances.Count);
+            yield return null;   // 卡片刚重画，等它排好
+
+            Click(Ui.Q("brush-box").Query<Button>().ToList().Single(button => button.text == "改补充表").worldBound.center);
+            yield return null;
+            yield return null;
+            Click("new-table");
+            yield return null;
+            yield return null;
+            Assert.AreEqual((1, 0), (Now().Tables.Count, Now().CountUsing(0)));
+            var most = Ui.Q("table-rows").Query<TextField>(className: "table-number").ToList().Last();
+            Assert.AreEqual("不限", most.value);
+            most.value = "3";
+            yield return null;
+            Assert.AreEqual(3, Now().Tables[0].Items[0].Most);
+            Click(Options(Ui.Q("table-rows"), "概率").Single().worldBound.center);
+            yield return null;
+            Assert.AreEqual((RefillPick.ByChance, 100, 3), (Now().Tables[0].Pick, Now().Tables[0].Items[0].Share, Now().Tables[0].Items[0].Most));
+
+            Click(Option("表 1").worldBound.center);
+            Drag(editor.Frame, At(5, 4), At(6, 4));
+            Assert.AreEqual(2, Now().CountUsing(0));
+            yield return LetGo();
+            Assert.AreEqual("#×" + (width + 1) + " 1×2", Bars(), "放下笔刷也画着");
+
+            Click("global-button");
+            yield return null;
+            yield return null;
+            Click(Options(Ui.Q("entrance-row"), "每列最上面").Single().worldBound.center);
+            yield return null;
+            Assert.IsNotNull(Now().Entrances, "有表时先问一声");
+            Click(Ui.Query<Button>(className: "modal-button").ToList().Single(button => button.text == "去掉").worldBound.center);
+            Assert.AreEqual((true, 0, ""), (Now().Entrances == null, Now().Tables.Count, Bars()));
+        }
+
+        /// <summary>填完一个数直接点下一个框、按 Tab，改动生效时列表重画，也不用再点第二次。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator One_number_after_another_can_be_filled_in()
+        {
+            void Type(char letter) => Send(KeyDownEvent.GetPooled(letter, KeyCode.None, EventModifiers.None));
+            editor.Session.Edit("颜色", draft => draft.Colors = Colors.Red | Colors.Green | Colors.Blue);
+            Click("global-button");
+            yield return null;
+            yield return null;
+            Click("share-红");
+            yield return null;
+            Type('2');
+            Click("share-绿");
+            yield return null;
+            yield return null;
+            Type('3');
+            Send(KeyDownEvent.GetPooled('\t', KeyCode.Tab, EventModifiers.None));   // 按 Tab 也一样
+            yield return null;
+            yield return null;
+            Type('4');
+            Press(KeyCode.Return);
+            Assert.AreEqual(new ColorCounts { Red = 2, Green = 3, Blue = 4 }, editor.Session.Draft.ColorShares);
         }
 
         /// <summary>步数下面加一条目标，就地展开改颜色和数量。会补充下来的不能选「全部」。</summary>

@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Match3.Ecs;
 using Match3.Game;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
 
@@ -91,7 +92,9 @@ namespace Match3.LevelEditor
         }
 
         void ShowUnreadable(string what, List<string> problems)
-            => modal.Alert(what + "有读不出来的地方", "读得出来的都在，这些没有读进来：\n" + string.Join("\n", problems.Take(8).Select(one => "· " + one)) + (problems.Count > 8 ? "\n……一共 " + problems.Count + " 条" : ""));
+            => AlertLong(what + "有读不出来的地方", "读得出来的都在，这些没有读进来：\n" + string.Join("\n", problems.Take(8).Select(one => "· " + one)) + (problems.Count > 8 ? "\n……一共 " + problems.Count + " 条" : ""));
+
+        void AlertLong(string heading, string message) => modal.Alert(heading, ModalLayer.Scrolling(ModalLayer.Text(message)));
 
         void ShowOpen()
         {
@@ -120,14 +123,53 @@ namespace Match3.LevelEditor
             }
             list.itemsChosen += _ => OpenChosen();
             modal.Open("打开关卡", content, null, ("打开", OpenChosen));
+            // 系统的窗口开着时这里整个停住，所以等这一下点击处理完再开。
+            modal.AddLeft("选择文件…", () => { EditorApplication.delayCall -= PickFile; EditorApplication.delayCall += PickFile; });
             int now = shown.FindIndex(one => one.Id == session.Id);
             if (now >= 0) list.SetSelection(now);
             list.schedule.Execute(() => { if (now >= 0) list.ScrollToItem(now); filter.Focus(); });
         }
 
+        // ---- 选择文件 ----
+
+        /// <summary>取消了就还是「打开关卡」，它一直开在后面。</summary>
+        void PickFile()
+        {
+            if (this == null || !modal.IsOpen) return;   // 等的时候退出了
+            string path = EditorUtility.OpenFilePanelWithFilters("选择关卡文件", Directory.Exists(memory.PickedFrom) ? memory.PickedFrom : "", new[] { "关卡文件", "json,txt" });
+            SetShift(false);   // 窗口开着时松开的，这里收不到
+            if (path.Length == 0) return;
+            memory.PickedFrom = Path.GetDirectoryName(path);
+            memory.Save();
+            modal.Close();
+            OpenFile(path);
+        }
+
+        /// <summary>是工程里的一关，就和在列表里打开一样；在别处的当成没存过的一关打开，原来的文件不动。打不开就说为什么，正在编辑的不动。</summary>
+        internal void OpenFile(string path)
+        {
+            if (files.IdAt(path) is string id) { Open(id); return; }
+            var level = OutsideLevel.Open(files, path);
+            if (level.Session == null) { AlertLong(level.Name + " 打不开", level.Why); return; }
+            Attach(level.Session);
+            if (level.Converted) ShowConverted(level);
+            else if (level.Problems.Count > 0) ShowUnreadable(level.Name, level.Problems);
+        }
+
+        void ShowConverted(OutsideLevel level)
+        {
+            string heading = level.Name + " 是 Legacy 的关卡，已经转过来了";
+            var content = new VisualElement();
+            content.Add(ModalLayer.Text("原文件不会改动。保存时用「另存为」存进工程。"));
+            if (level.Lost.Count == 0) { modal.Alert(heading, content); return; }
+            content.Add(Small("有 " + level.Lost.Count + " 处没有带过来：", "lost-count"));
+            content.Add(ModalLayer.Scrolling(level.Lost.SelectMany(part => new VisualElement[] { Small(part.Title, "lost-title"), Small(part.Detail, "small", "lost-detail") }).ToArray()));
+            modal.Alert(heading, content, ("复制清单", () => { GUIUtility.systemCopyBuffer = level.LostText; return false; }));
+        }
+
         // ---- 新建 ----
 
-        /// <summary>补充照搬正在编辑的这一关，没有的话就是普通的、能连线的那种（羽毛、叠层宝石这样不会被换掉的不算）。</summary>
+        /// <summary>只有补充照搬正在编辑的这一关，补充口和补充表是跟着它的棋盘的，不搬。没有正在编辑的就是普通的、能连线的那种（羽毛、叠层宝石这样不会被换掉的不算）。</summary>
         LevelDraft NewDraft(int width, int height, int colors, bool random = true)
         {
             var draft = new LevelDraft(files.Pieces);
@@ -172,7 +214,7 @@ namespace Match3.LevelEditor
         {
             Commit();
             if (!session.Dirty) { then(); return; }
-            modal.Ask("有改动没有保存", TitleOf(session) + "改过，还没有保存。", null, ("保存", () => Save(then)), ("不保存", then));
+            modal.Ask("有改动没有保存", TitleOf(session) + (session.HasFile ? "改过，还没有保存。" : "还没有保存过。"), null, ("保存", () => Save(then)), ("不保存", then));
         }
 
         /// <param name="then">存好以后接着做什么。</param>
@@ -204,7 +246,7 @@ namespace Match3.LevelEditor
             Commit();
             if (Stopped("保存")) return;
             var content = new VisualElement();
-            var id = new TextField("编号") { value = session.HasFile ? "" : session.Id, tooltip = "也是文件名，只能用英文字母、数字、下划线和减号" };
+            var id = new TextField("编号") { value = session.HasFile ? "" : session.Id.Length > 0 ? session.Id : session.Suggested, tooltip = "也是文件名，只能用英文字母、数字、下划线和减号" };
             var name = new TextField("名字") { value = Draft.Name };
             var error = Small("", "form-error");
             content.Add(id);

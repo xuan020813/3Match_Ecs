@@ -152,6 +152,15 @@ namespace Match3.LevelEditor
                 p.Stroke();
             });
 
+        /// <summary>实心的三角，朝下，补充口。</summary>
+        public static VisualElement Down(float size, Color color)
+            => Vector(size, color, 1.9f, (p, k) =>
+            {
+                Poly(p, k, true, (4, 6), (16, 6), (10, 15));
+                p.fillColor = color;
+                p.Fill();
+            });
+
         /// <summary>指着一边的箭头。</summary>
         public static VisualElement Arrow(float size, Color color, Directions direction)
             => Vector(size, color, 2.2f, (p, k) =>

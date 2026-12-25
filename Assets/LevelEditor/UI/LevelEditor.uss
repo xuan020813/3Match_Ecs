@@ -776,6 +776,13 @@
     color: rgb(179, 184, 199);
 }
 
+.small-name.brush-note {
+    margin-top: 4px;
+    white-space: normal;
+    color: rgb(179, 184, 199);
+    -unity-text-align: middle-left;
+}
+
 .brush-lower {
     flex-direction: row;
     align-items: flex-end;
@@ -856,6 +863,7 @@
 
 .drawer {
     flex-grow: 1;
+    flex-shrink: 1;   /* 内容多了在里面滚，不然会长到屏幕外面去 */
     margin-top: 10px;
     margin-bottom: 10px;
     width: 340px;
@@ -1036,6 +1044,104 @@
     -unity-text-align: middle-right;
 }
 
+/* 全局配置里每种颜色的份数，一种一行 */
+.share-row {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 2px;
+}
+
+.share-dot {
+    width: 12px;
+    height: 12px;
+    margin-left: 4px;
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+.small-name.share-name {
+    width: 26px;
+    font-size: 13px;
+}
+
+.unity-button.choice.share-even {
+    margin-left: auto;
+}
+
+/* 全局配置里的一张补充表 */
+.unity-button.choice.table-new {
+    align-self: flex-start;
+    margin-top: 4px;
+}
+
+.small-name.table-icon {
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
+    flex-shrink: 0;
+    -unity-font-style: bold;
+}
+
+.table-body {
+    padding: 0 6px;
+}
+
+.table-heads {
+    flex-direction: row;
+    justify-content: flex-end;
+    padding-right: 24px;
+    margin-top: 3px;
+}
+
+.small-name.table-head {
+    width: 42px;
+    margin-left: 2px;
+    color: rgb(179, 184, 199);
+}
+
+.table-row {
+    flex-direction: row;
+    align-items: center;
+    height: 30px;
+    padding: 0 2px;
+    border-radius: 4px;
+}
+
+.table-row:hover,
+.table-row.table-row--open {
+    background-color: rgba(255, 255, 255, 0.05);
+}
+
+.small-name.table-name {
+    flex-grow: 1;
+    flex-shrink: 1;
+    margin-left: 4px;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    -unity-text-align: middle-left;
+}
+
+.number.table-number {
+    width: 42px;
+    margin-left: 2px;
+    margin-right: 0;
+}
+
+.level-editor .number.table-number > .unity-base-text-field__input {
+    padding: 0 4px;
+}
+
+.table-foot {
+    flex-direction: row;
+    align-items: center;
+    margin-top: 4px;
+}
+
+.small-name.table-after {
+    margin-left: 5px;
+    color: rgb(179, 184, 199);
+}
+
 /* 全局配置最下面：有「棋子目标」的每一组要收集什么 */
 .collect-section {
     display: none;
@@ -1140,6 +1246,22 @@
 .mark.mark--tag {
     padding: 0 4px;
     border-radius: 3px;
+    -unity-font-style: bold;
+}
+
+/* 补充口：贴着格子上边的一条，底色在代码里给 */
+.mark-entrance {
+    position: absolute;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    border-top-left-radius: 4px;
+    border-top-right-radius: 4px;
+}
+
+.mark-entrance-table {
+    margin: 0 0 0 2px;
+    padding: 0;
     -unity-font-style: bold;
 }
 
@@ -1423,6 +1545,7 @@
     -unity-font-style: bold;
     margin-bottom: 8px;
     color: rgb(153, 217, 255);
+    white-space: normal;
 }
 
 .modal-buttons {
@@ -1436,8 +1559,34 @@
     height: 28px;
 }
 
+/* 和别的分开，靠最左边 */
+.modal-button--left {
+    margin-right: auto;
+}
+
 .modal-text {
     white-space: normal;
+}
+
+/* 可能很长的：多了在里面滚 */
+.modal-list {
+    width: 600px;
+    max-height: 380px;
+}
+
+/* 从 Legacy 转过来时少了什么：一处一个标题，下面一行灰字 */
+.lost-count {
+    margin-top: 10px;
+    color: rgb(227, 179, 65);
+}
+
+.lost-title {
+    margin-top: 8px;
+    white-space: normal;
+}
+
+.small.lost-detail {
+    margin-left: 12px;
 }
 
 .form-error {

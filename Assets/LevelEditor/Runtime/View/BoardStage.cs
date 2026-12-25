@@ -103,9 +103,9 @@ namespace Match3.LevelEditor
             foreach (Transform child in cells)
             {
                 var at = new Vector2Int(Mathf.RoundToInt(child.localPosition.x), Mathf.RoundToInt(-child.localPosition.y));
-                if (!child.TryGetComponent(out SpriteRenderer cell) || !CellMarks.All.Any(mark => draft.Has(mark, at))) continue;
+                if (!child.TryGetComponent(out SpriteRenderer cell) || !CellMarks.Tinted.Any(mark => draft.Has(mark, at))) continue;
                 tinted.Add((cell, cell.color));
-                cell.color = MarkLooks.CellOf(CellMarks.All.First(mark => draft.Has(mark, at)));
+                cell.color = MarkLooks.CellOf(CellMarks.Tinted.First(mark => draft.Has(mark, at)));
             }
         }
 

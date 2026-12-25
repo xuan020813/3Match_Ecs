@@ -77,9 +77,10 @@ namespace Match3.LevelEditor
             list.Insert(at + by, one);
         }
 
-        /// <summary>每次改完都理一遍：一组的最后一颗没了，要求跟着去掉，不然存不了盘；新出现的一组排在最后，等着写。</summary>
+        /// <summary>每次改完都理一遍颜色的份数和组。一组的最后一颗没了，要求跟着去掉，不然存不了盘；新出现的一组排在最后，等着写。</summary>
         internal void Tidy()
         {
+            TidyShares();
             var numbers = Everyone.Where(one => Collects(one.Piece)).Select(one => GroupOf(one.Settings)).Where(group => group != 0).Distinct().OrderBy(group => group).ToList();
             groups = groups.Where(one => numbers.Contains(one.Group)).GroupBy(one => one.Group).Select(same => same.First()).ToList();
             groups.AddRange(numbers.Where(number => CollectsOf(number) == null).Select(number => new GroupGoal(number, Array.Empty<Collect>())));

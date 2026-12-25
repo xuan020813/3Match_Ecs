@@ -73,7 +73,8 @@ namespace Match3.LevelEditor
             if (!layers.Cells.Hidden) notes.Holes = Draft.Cells(Ground.Hole);
             notes.Locked = Draft.Pieces.Where(one => layers.Visible(one.Piece) && layers.Locked(one.Piece)).Select(one => one.Area);
             if (layers.Visible(null) && layers.InFocus(null)) notes.Random = Draft.Cells(Ground.Random);
-            if (layers.MarksShown) notes.Marks = CellMarks.All.SelectMany(Draft.Cells, (mark, at) => (at, mark));
+            if (layers.MarksShown) notes.Marks = CellMarks.Tinted.SelectMany(Draft.Cells, (mark, at) => (at, mark));
+            if (layers.MarksShown) NoteEntrances(notes);
             var clear = Draft.Pieces.Where(one => layers.Visible(one.Piece) && layers.InFocus(one.Piece)).ToList();
             notes.Groups = clear.Select(one => (one.Area, Group: LevelDraft.GroupOf(one.Settings))).Where(one => one.Group != 0);
             notes.Counts = clear.SelectMany(one => one.Settings.Select(setting => setting.Value).OfType<ColorCounts>(), (one, counts) => (one.Area, counts));
@@ -134,7 +135,7 @@ namespace Match3.LevelEditor
             var used = held;
             switch (tool)
             {
-                case Tool.Brush when used.Mark is CellMark mark: Edit("标" + used.Name, draft => failed = BoxTools.Paint(draft, layers, mark, area)); break;
+                case Tool.Brush when used.Mark is CellMark mark: Edit("标" + used.Name, draft => failed = BoxTools.Paint(draft, layers, mark, area, HeldTable)); break;
                 case Tool.Brush: Edit("画" + used.Name, draft => failed = BoxTools.Paint(draft, layers, used.Piece, heldSettings, area)); break;
                 case Tool.Eraser: Edit("擦", draft => failed = BoxTools.Erase(draft, layers, area)); break;
                 case Tool.Destroy: Edit("销毁", draft => failed = BoxTools.Destroy(draft, layers, area)); break;
@@ -159,7 +160,7 @@ namespace Match3.LevelEditor
             box = null;
             tool = next;
             RenderBrushes();
-            ShowPreview();
+            FitBoard();   // 拿着「补充口」时，没有自己指定的也画出来
         }
 
         void Toggle(Tool which) => Hold(tool == which ? Tool.None : which);
@@ -226,7 +227,7 @@ namespace Match3.LevelEditor
             if (tool == Tool.Eraser) return "橡皮：" + (layers.Focus == null ? "全部" : layers.Focus.Name) + line;
             if (tool == Tool.Destroy) return "销毁" + line;
             string why = box == null && hover is Vector2Int at ? WhyNotHere(at) : null;
-            return held.Name + (why == null ? line : "：" + why);
+            return held.Name + (HoldsEntrance && HeldTable != Entrance.NoTable ? " · 表 " + heldTable : "") + (why == null ? line : "：" + why);
         }
     }
 }

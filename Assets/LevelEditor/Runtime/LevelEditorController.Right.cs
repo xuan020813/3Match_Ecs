@@ -19,6 +19,7 @@ namespace Match3.LevelEditor
         Button globalButton;
         TextField idField, nameField;
         IntegerField widthField, heightField;
+        string nextField;   // 正要点进去的框，只在离开上一个框的那一下有
 
         void BindRight()
         {
@@ -49,6 +50,7 @@ namespace Match3.LevelEditor
             heightField.RegisterValueChangedCallback(e => Edit("大小", draft => draft.Resize(draft.Width, e.newValue)));
             colorRow = root.Q("color-row");
             spawnRows = root.Q("spawn-rows");
+            root.Q("drawer").RegisterCallback<FocusOutEvent>(e => Leave(e.relatedTarget as VisualElement), TrickleDown.TrickleDown);
             addSpawn = root.Q<DropdownField>("add-spawn");
             addSpawn.RegisterValueChangedCallback(e =>
             {
@@ -193,9 +195,21 @@ namespace Match3.LevelEditor
             spawnRows.Clear();
             int total = Draft.Spawns.Sum(spawn => spawn.Weight);
             foreach (var spawn in Draft.Spawns) spawnRows.Add(SpawnLine(spawn, total));
-            addSpawn.choices = brushes.Where(item => item.Piece != null && item.Piece.Layer == Layer.Main && Draft.Spawns.All(spawn => spawn.Piece != item.Piece)).Select(item => item.Name).ToList();
+            addSpawn.choices = brushes.Where(item => item.Piece != null && TableTools.CanRefill(item.Piece) && Draft.Spawns.All(spawn => spawn.Piece != item.Piece)).Select(item => item.Name).ToList();
             addSpawn.SetValueWithoutNotify("");
+            RenderRefill();
             RenderCollects();
+            if (nextField == null) return;
+            string wanted = nextField;
+            root.schedule.Execute(() => root.Q("drawer").Q(wanted)?.Focus());
+        }
+
+        /// <summary>填完一个框直接点了下一个：改动这时才生效，几个列表重画，点的那个框已经换成新的了。记下名字，画完再放进去，不然每个框都要点两次。</summary>
+        void Leave(VisualElement to)
+        {
+            while (to != null && !(to is TextField) && !(to is IntegerField)) to = to.parent;
+            nextField = string.IsNullOrEmpty(to?.name) ? null : to.name;
+            root.schedule.Execute(() => nextField = null);   // 没有改什么，就不会重画
         }
 
         VisualElement SpawnLine(Spawn spawn, int total)
@@ -211,7 +225,7 @@ namespace Match3.LevelEditor
             row.AddToClassList("spawn-row");
             row.Add(icons.Of(spawn.Piece, Array.Empty<Opening>(), 20));
             row.Add(Small(spawn.Piece.Name, "spawn-name"));
-            var weight = new IntegerField { value = spawn.Weight, isDelayed = true, tooltip = "份数" };
+            var weight = new IntegerField { name = "spawn-" + spawn.Piece.Id, value = spawn.Weight, isDelayed = true, tooltip = "份数" };
             weight.AddToClassList("spawn-weight");
             weight.RegisterValueChangedCallback(e => Change(Mathf.Max(1, e.newValue)));
             row.Add(weight);

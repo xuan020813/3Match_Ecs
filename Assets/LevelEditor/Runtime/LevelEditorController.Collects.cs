@@ -82,7 +82,9 @@ namespace Match3.LevelEditor
         {
             bool open = openCollect == (group, at);
             var entry = Entry(looks.Icon(collect.Piece, collect.Color, 20), looks.NameOf(collect.Piece, collect.Color), "", open, () => { openCollect = open ? default : (group, at); RenderCollects(); }, out var row);
-            row.Add(Number(collect.Count, 1, "要几个", count => ChangeCollects(group, list => list[at] = new Collect(collect.Piece, count, collect.Color))));
+            var amount = Number(collect.Count, 1, "要几个", count => ChangeCollects(group, list => list[at] = new Collect(collect.Piece, count, collect.Color)));
+            amount.name = "collect-" + group + "-" + at;
+            row.Add(amount);
             row.Add(RowIcon(Glyphs.Cross(14, Plain), true, "不收集这种", () => { openCollect = default; ChangeCollects(group, list => list.RemoveAt(at)); }));
             var colors = ColorsOf(collect.Piece);
             if (!open || colors.Count < 2) return entry;

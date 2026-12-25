@@ -30,6 +30,8 @@ namespace Match3.LevelEditor
 
         /// <summary>还没有起编号的就是空的。</summary>
         public string Id { get; private set; }
+        /// <summary>还没有起编号时，「另存为」里先填上的，没有就是空的。工程里可能已经有这个编号，所以它不算数，存的时候再看。</summary>
+        public string Suggested { get; private set; } = "";
         public LevelDraft Draft { get; private set; }
         /// <summary>现在的草稿写成文件是什么样。</summary>
         public string Text { get; private set; }
@@ -53,6 +55,14 @@ namespace Match3.LevelEditor
             var session = new LevelSession(files, id, draft) { onDisk = text };
             if (problems.Count > 0) session.saved = "";   // 和文件已经不一样了
             return session;
+        }
+
+        /// <summary>从工程外面拿来的一关，还没有文件，也没有编号。读不出来的写进 <paramref name="problems"/>；整个读不了就返回 null。</summary>
+        /// <param name="name">原来的文件名，能当编号就先替「另存为」填上。</param>
+        public static LevelSession Import(LevelFiles files, string text, string name, List<string> problems)
+        {
+            var draft = Read(files, text, name, problems);
+            return draft == null ? null : new LevelSession(files, "", draft) { Suggested = LevelFiles.IsId(name) ? name : "", saved = "" };   // 一处没改也算没存，不然退出时不留草稿
         }
 
         static LevelDraft Read(LevelFiles files, string text, string id, List<string> problems)
@@ -124,7 +134,7 @@ namespace Match3.LevelEditor
         [Serializable]
         sealed class Kept
         {
-            public string id, onDisk, text;
+            public string id, suggested, onDisk, text;
             public bool hasFile;
         }
 
@@ -133,7 +143,7 @@ namespace Match3.LevelEditor
         {
             if (!Dirty) { Forget(path); return; }
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            File.WriteAllText(path, JsonUtility.ToJson(new Kept { id = Id, onDisk = onDisk ?? "", text = Text, hasFile = HasFile }));
+            File.WriteAllText(path, JsonUtility.ToJson(new Kept { id = Id, suggested = Suggested, onDisk = onDisk ?? "", text = Text, hasFile = HasFile }));
         }
 
         public static void Forget(string path) { if (File.Exists(path)) File.Delete(path); }
@@ -148,7 +158,7 @@ namespace Match3.LevelEditor
             if (string.IsNullOrEmpty(kept?.text)) { problems.Add("上次没保存的草稿文件坏了，读不出来"); return null; }
             var draft = Read(files, kept.text, "草稿", problems);
             if (draft == null) return null;
-            var session = new LevelSession(files, kept.id ?? "", draft);
+            var session = new LevelSession(files, kept.id ?? "", draft) { Suggested = kept.suggested ?? "" };
             if (kept.hasFile) session.onDisk = kept.onDisk;
             // 和文件比，而不是和草稿自己比，不然一恢复就成了「没有改动」。
             string was = files.TextOf(session.Id);
