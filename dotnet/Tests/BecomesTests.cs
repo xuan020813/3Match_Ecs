@@ -235,6 +235,13 @@ namespace Match3.Tests
             Assert.Contains("不能选它自己", Assert.Single(board.ErrorsOf(GroupBoard.Piece("acorn-box", "金橡子盒", C(new Becomes { EachTurn = Fate.Turns(Added(0)) })))));
             foreach (string id in new[] { "snow", "block" }) Assert.Contains("要和它在同一层、占一样大", One(C(new Becomes { GoalDone = Fate.Turns(PieceRef.To(TestBoard.IndexOf(id))) })));
             Assert.Contains("就需要「产出」", One(C(new Becomes { Spent = Fate.Leaves })));
+
+            // 长条的，朝左、朝右会横过来：一种转一种不转，变了以后就占得不一样了。
+            PieceDef Long(string id, params ComponentValue[] components) => new PieceDef(id, id, new Blueprint(components), width: 1, height: 2);
+            board.Add('|', Long("post")).Add('^', Long("arrow", C(new PieceDirection())));
+            Assert.Contains("两种就要都有或都没有「方向-四向」", Assert.Single(board.ErrorsOf(Long("odd", C(new Becomes { EachTurn = Fate.Turns(board.Ref("arrow")) })))));
+            Assert.Empty(board.ErrorsOf(Long("odd", C(new Becomes { EachTurn = Fate.Turns(board.Ref("post")) }))));
+            Assert.Empty(board.ErrorsOf(Long("odd", C(new PieceDirection()), C(new Becomes { EachTurn = Fate.Turns(board.Ref("arrow")) }))));
         }
     }
 }

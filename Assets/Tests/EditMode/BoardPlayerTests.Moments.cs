@@ -67,6 +67,53 @@ namespace Match3.Tests.EditMode
             Assert.IsNull(box.Gem.Find("Offset"));
         }
 
+        /// <summary>占两格的跟着朝向横过来，图在那两格的正中；往前打的从最前面那一格打出去，紧挨着前面的都是晚一格的工夫挨打。</summary>
+        [TestCase(Directions.Up, "x../t../...", 0f, -1.5f, 0f, -1f)]
+        [TestCase(Directions.Down, "t../.../x..", 0f, -0.5f, 0f, -1f)]
+        [TestCase(Directions.Left, "xt./.../...", 1.5f, 0f, 1f, 0f)]
+        [TestCase(Directions.Right, "t.x/.../...", 0.5f, 0f, 1f, 0f)]
+        public void A_long_piece_turns_and_fires_from_its_front(Directions side, string rows, float x, float y, float frontX, float frontY)
+        {
+            Dress("tall", view =>
+            {
+                Wire(Configure<ExplosionView>(view), "fx", Effect("blast"));
+                var death = Wire(Configure<DeathView>(view), "fx", Effect("gone"));
+                death.FindProperty("drawn").intValue = (int)Directions.Up;
+                death.ApplyModifiedPropertiesWithoutUndo();
+            });
+            Say('t', "tall", With("开局朝向", side));
+            var sandbox = Set(Laid(rows.Split('/')));
+            string line = rows.Replace("/", "");
+            var tall = ViewOf(Main(falling, line.IndexOf('t')));
+            var box = ViewOf(Main(falling, line.IndexOf('x')));
+            Assert.AreEqual(new Vector3(x, y), tall.transform.localPosition);
+            Assert.AreEqual(side == Directions.Left || side == Directions.Right ? (2, 1) : (1, 2), tall.Size);
+
+            Assert.IsTrue(sandbox.Destroy(line.IndexOf('t')).Legal);
+            all.Clear();
+            player.Play(sandbox.State.Events);
+            var seen = new Dictionary<string, (Vector3 At, float Time)>();
+            for (now = 0f; player.Busy && now < 9f; now += Frame)
+            {
+                player.Advance(Frame);
+                foreach (var (name, at) in Effects()) seen.TryAdd(name, (at, now));
+            }
+            foreach (string name in new[] { "blast", "gone" }) Assert.AreEqual(new Vector3(frontX, frontY), seen[name].At, name);
+            Assert.AreEqual(new BoardTiming().Spread, ActsOf(box, PieceAct.Hurt).First().Time - seen["blast"].Time, Frame * 1.5f);
+        }
+
+        /// <summary>横着的掉下去，也落在那两格的正中。</summary>
+        [Test]
+        public void A_long_piece_lying_down_falls_with_both_cells()
+        {
+            Say('p', "pole", With("开局朝向", Directions.Right));
+            var sandbox = Set(Laid(new[] { ".p.", ".R.", "###" }));
+            var pole = ViewOf(Main(falling, 1));
+            Step(sandbox, 4);
+            Assert.AreEqual(new Vector3(1.5f, -1f), pole.transform.localPosition);
+            Assert.AreEqual((Main(falling, 4), true), (Main(falling, 5), Main(falling, 2).IsNone));
+        }
+
         // ---- 棋盘抖、特效跟着走 ----
 
         /// <summary>晚一会儿开始抖，抖完正好回到原位；抖的时候点哪一格还是哪一格。</summary>

@@ -36,7 +36,7 @@ namespace Match3.Client
         [SerializeField, Label("死亡特效"), CanBeEmpty] GameObject fx;
         [SerializeField, Label("按颜色（没配的用上面那个）")] ByColor<GameObject> fxByColor;
         [SerializeField, Label("速度"), Min(0.01f)] float speed = 1f;
-        [Tooltip("有朝向的棋子：特效画的是朝哪边，别的朝向就照着转。不选就不转")]
+        [Tooltip("有朝向的棋子：特效画的是朝哪边，别的朝向就照着转；占得长的，放在最前面那一格。不选就不转，放在正中")]
         [SerializeField, Label("特效画的朝向"), CanBeEmpty] Directions drawn;
         [SerializeField, Label("另外再放")] List<Row> more = new List<Row>();
         [Tooltip("演完以后才算死亡，格子才空出来")]
@@ -75,7 +75,7 @@ namespace Match3.Client
         {
             var now = traits.Color == Colors.None ? new Traits(wanted, traits.Axis, traits.Direction) : traits;
             var shown = fxByColor[now.Color] != null ? fxByColor[now.Color] : fx;
-            if (shown != null) Turned(pool.Play(shown, speed, transform.localPosition), shown, now);
+            if (shown != null) Turned(pool.Play(shown, speed, transform.localPosition + (drawn == Directions.None ? Vector3.zero : View.Front)), shown, now);
             bool played = shown != null;
             foreach (var row in more)
             {

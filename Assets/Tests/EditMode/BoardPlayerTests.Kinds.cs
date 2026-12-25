@@ -67,6 +67,9 @@ namespace Match3.Tests.EditMode
             Add("palette", Layer.Main, Health(4), set.Value(new ColorHit { Kind = ColorHitKind.Fixed }));
             Add("chameleon", Layer.Main, Health(3), set.Value(new PieceColor { Options = Colors.Red | Colors.Green | Colors.Blue }), set.Value(new ColorHit { Kind = ColorHitKind.Changing }));
             Add("collector", Layer.Main, Group(), set.Value(new PieceGoal { Allowed = Refs("fruit") }));
+            // 占两格，朝左、朝右就横过来：一种往前打，一种会掉。
+            made.Add(new PieceDef("tall", "tall", new Blueprint(Health(1), set.Value(new PieceDirection()), set.Value(new Explosion { Area = new Area(AreaShape.Ahead), Damage = 1, Count = 1 })), width: 1, height: 2));
+            made.Add(new PieceDef("pole", "pole", new Blueprint(set.Value(new PieceDirection()), set.Value(new Fallable())), width: 1, height: 2));
             return made;
         }
 

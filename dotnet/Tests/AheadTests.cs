@@ -55,6 +55,9 @@ namespace Match3.Tests
                 .Add('A', launcher, 2, Facing(Directions.Right)).Add('L', log, 1, Facing(Directions.Up)).Add('M', log, 1, Facing(Directions.Right));
         }
 
+        /// <summary>占 1×2 的发射器朝着这一边，写成 <c>T</c>，字符在左上角那一格。朝左、朝右就占 2×1。</summary>
+        void AddTall(Directions side) => board.Add('T', new PieceDef("tall", "锚头发射器", new Blueprint(GroupBoard.Hard, GroupBoard.Numbered, Set<PieceDirection>(), Collects(board.Ref("fruit")), Roll(YesNo.Yes)), width: 1, height: 2), 1, Facing(side));
+
         GroupGoal Wants(int group, string id, int count) => new GroupGoal(group, new[] { new Collect(board.IndexOf(id), count) });
 
         /// <summary>收集一颗水果就够。红水果都放在左上角，炸掉它，锚就射出去。</summary>
@@ -131,6 +134,36 @@ namespace Match3.Tests
             var shot = Assert.Single(Shots(result));
             Assert.Equal((from, state.Board.At(Layer.Main, from), second.Contains('<') ? Directions.Left : Directions.Right), (shot.To, Entity.None, shot.Traits.Direction));
             Assert.Equal(cells, Cells(result));
+        }
+
+        /// <summary>一颗就占两格的也一样：占的格子跟着朝向转，只射一次，从最前面打出去，只有一格宽。</summary>
+        [Theory]
+        [InlineData(Directions.Right, "RSSSS/HT.HH", "...../.TT..", 8, 9)]
+        [InlineData(Directions.Left, "RSSSS/HHT.H", "...../..TT.", 6, 5)]
+        [InlineData(Directions.Up, "RHS/SHS/STS/S.S", ".../.../.T./.T.", 4, 1)]
+        [InlineData(Directions.Down, "RTS/S.S/SHS/SHS", ".T./.T./.../...", 7, 10)]
+        public void One_piece_of_two_cells_turns_with_its_facing(Directions side, string rows, string shown, params int[] cells)
+        {
+            AddTall(side);
+            state = runner.NewGame(board.Config(rows.Split('/'), goals: Wants(1, "fruit", 1)), 1);
+            Assert.Equal(shown.Split('/'), board.Draw(state).Select(row => string.Concat(row.Select(letter => letter == 'T' ? 'T' : '.'))));
+            var result = Hit(0);
+            Assert.Equal(side, Assert.Single(Shots(result)).Traits.Direction);
+            Assert.Equal(cells, Cells(result));
+        }
+
+        /// <summary>放不放得下，也照转过来以后的算。</summary>
+        [Theory]
+        [InlineData(Directions.Right, "RS/T.", true)]
+        [InlineData(Directions.Right, "RT/..", false)]     // 右边出界
+        [InlineData(Directions.Left, "R./TS", false)]      // 右边有石头
+        [InlineData(Directions.Up, "RT/S.", true)]
+        [InlineData(Directions.Down, "R./T.", false)]      // 下面出界
+        public void A_level_is_read_with_the_turned_cells(Directions side, string rows, bool fits)
+        {
+            AddTall(side);
+            var errors = board.ErrorsOf(rows.Split('/'), goals: Wants(1, "fruit", 1));
+            if (fits) Assert.Empty(errors); else Assert.Contains(errors, error => error.Contains("放不下"));
         }
 
         [Fact]

@@ -30,7 +30,7 @@ namespace Match3.Game
     }
 
     /// <summary>它自己没有效果，只给别的组件读。没有设就是朝上，不随机。</summary>
-    [Serializable, Component("方向-四向", "该组件允许棋子朝上、下、左、右中的一边，在关卡里每颗单独设，没有设就是朝上。它自己没有效果，只给别的组件看。")]
+    [Serializable, Component("方向-四向", "该组件允许棋子朝上、下、左、右中的一边，在关卡里每颗单独设，没有设就是朝上。「占格」写的是朝上时的，朝左、朝右会横过来。它自己没有效果，只给别的组件看。")]
     public struct PieceDirection
     {
         /// <summary>这一颗朝哪边，只会是其中一种。</summary>

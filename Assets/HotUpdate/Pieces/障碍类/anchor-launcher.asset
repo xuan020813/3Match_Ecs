@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.PieceAsset
   displayName: "\u951A\u5934\u53D1\u5C04\u5668"
   width: 1
-  height: 1
+  height: 2
   layer: 0
   brush: 1
   prefab: {fileID: 2620859792489463170, guid: cc792095ec3cdde4480cdc1808e402cc, type: 3}

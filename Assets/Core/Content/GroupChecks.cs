@@ -110,7 +110,7 @@ namespace Match3.Content
         static int GroupOf(IReadOnlyList<Opening> openings) => ValueOf(openings, typeof(PieceGroup), 0);
 
         /// <summary>单独设的朝向，没有设就是朝上。</summary>
-        static Directions FacingOf(IReadOnlyList<Opening> openings) => ValueOf(openings, typeof(PieceDirection), Directions.Up);
+        internal static Directions FacingOf(IReadOnlyList<Opening> openings) => ValueOf(openings, typeof(PieceDirection), Directions.Up);
 
         static T ValueOf<T>(IReadOnlyList<Opening> openings, Type component, T otherwise)
             => openings.Where(opening => opening.Field.Component.Type == component && opening.Value is T).Select(opening => (T)opening.Value).DefaultIfEmpty(otherwise).First();

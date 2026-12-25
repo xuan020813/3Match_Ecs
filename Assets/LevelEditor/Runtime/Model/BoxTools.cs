@@ -22,25 +22,25 @@ namespace Match3.LevelEditor
 
         /// <summary>框里一个挨一个铺满，铺不下一整个的边不管；至少铺一个。</summary>
         /// <param name="piece">null 是开局随机放的。</param>
-        public static IEnumerable<Vector2Int> Tiles(RectInt box, PieceDef piece)
+        public static IEnumerable<Vector2Int> Tiles(RectInt box, PieceDef piece, IReadOnlyList<Opening> settings = null)
         {
-            int width = piece?.Width ?? 1, height = piece?.Height ?? 1;
-            for (int y = 0; y < Mathf.Max(1, box.height / height); y++)
-                for (int x = 0; x < Mathf.Max(1, box.width / width); x++)
-                    yield return new Vector2Int(box.x + x * width, box.y + y * height);
+            var one = LevelDraft.AreaOf(piece, Vector2Int.zero, settings);
+            for (int y = 0; y < Mathf.Max(1, box.height / one.height); y++)
+                for (int x = 0; x < Mathf.Max(1, box.width / one.width); x++)
+                    yield return new Vector2Int(box.x + x * one.width, box.y + y * one.height);
         }
 
         /// <summary>为什么不能把它摆在这里，能摆就是 null。</summary>
-        public static string WhyNotPaint(LevelDraft draft, EditorLayers layers, PieceDef piece, Vector2Int at)
-            => layers.WhyNot(piece) ?? draft.WhyNot(piece, at) ?? draft.Under(piece, at).Select(one => layers.WhyNot(one.Piece)).FirstOrDefault(why => why != null);
+        public static string WhyNotPaint(LevelDraft draft, EditorLayers layers, PieceDef piece, Vector2Int at, IReadOnlyList<Opening> settings)
+            => layers.WhyNot(piece) ?? draft.WhyNot(piece, at, settings) ?? draft.Under(piece, at, settings).Select(one => layers.WhyNot(one.Piece)).FirstOrDefault(why => why != null);
 
         /// <returns>有哪几处没有摆成，是为什么。</returns>
         public static List<string> Paint(LevelDraft draft, EditorLayers layers, PieceDef piece, IReadOnlyList<Opening> settings, RectInt box)
         {
             var failed = new List<string>();
-            foreach (var at in Tiles(box, piece))
+            foreach (var at in Tiles(box, piece, settings))
             {
-                string why = WhyNotPaint(draft, layers, piece, at);
+                string why = WhyNotPaint(draft, layers, piece, at, settings);
                 if (why == null) draft.Put(piece, at, settings);
                 else failed.Add(why);
             }

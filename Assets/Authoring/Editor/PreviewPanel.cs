@@ -178,13 +178,13 @@ namespace Match3.Authoring.Editor
                     if (hovered != under)
                     {
                         hovered = under;
-                        landing = stage.LandingOf(DoneSoFar, dragged, under);
+                        landing = stage.LandingOf(DoneSoFar, dragged, under, NextLook(dragged, under));
                     }
                     DragAndDrop.visualMode = landing >= 0 ? DragAndDropVisualMode.Copy : DragAndDropVisualMode.Rejected;
                     if (now.type == EventType.DragPerform && landing >= 0)
                     {
                         DragAndDrop.AcceptDrag();
-                        Do(PreviewMove.Place(dragged, under, NextLook(dragged)));
+                        Do(PreviewMove.Place(dragged, under, NextLook(dragged, under)));
                     }
                     if (now.type == EventType.DragPerform) hovered = landing = -1;
                     now.Use();
@@ -198,14 +198,15 @@ namespace Match3.Authoring.Editor
 
         bool Adjacent(int a, int b) => Mathf.Abs(a % width - b % width) + Mathf.Abs(a / width - b / width) == 1;
 
-        /// <summary>新放的棋子轮着用各种颜色和方向，免得一放上去就连成线。</summary>
-        Traits NextLook(PieceAsset placed)
+        /// <summary>新放的棋子轮着用各种颜色和方向，免得一放上去就连成线。朝那边放不下的跳过。</summary>
+        Traits NextLook(PieceAsset placed, int cell)
         {
             var looks = stage.LooksOf(placed);
-            return looks.Count == 0 ? default : looks[(DoneSoFar.Count(move => move.Kind == PreviewMove.Kinds.Place) + 1) % looks.Count];
+            int first = DoneSoFar.Count(move => move.Kind == PreviewMove.Kinds.Place) + 1;
+            return Enumerable.Range(first, looks.Count).Select(i => looks[i % looks.Count]).FirstOrDefault(look => stage.LandingOf(DoneSoFar, placed, cell, look) >= 0);
         }
 
-        /// <summary>滚轮：换成下一种颜色、方向。</summary>
+        /// <summary>滚轮：换成下一种颜色、方向，朝那边放不下的跳过。</summary>
         void Turn(int cell, int step)
         {
             var sandbox = stage.Replay(DoneSoFar);
@@ -213,8 +214,12 @@ namespace Match3.Authoring.Editor
             if (target == null) return;
             var looks = stage.LooksOf(target);
             if (looks.Count < 2) return;
-            int at = looks.IndexOf(Traits.Of(sandbox.State.World, sandbox.State.Board.TopOrGround(cell)));
-            var next = PreviewMove.Change(cell, looks[(at + step + looks.Count) % looks.Count]);
+            var entity = sandbox.State.Board.TopOrGround(cell);
+            cell = sandbox.State.World.Get<Unit>(entity).Cell;   // 占多格的，转了以后指着的那一格不一定还是它
+            int at = looks.IndexOf(Traits.Of(sandbox.State.World, entity));
+            var fitting = Enumerable.Range(1, looks.Count - 1).Select(i => looks[((at + step * i) % looks.Count + looks.Count) % looks.Count]).Where(look => sandbox.Change(cell, look)).Take(1).ToList();
+            if (fitting.Count == 0) return;
+            var next = PreviewMove.Change(cell, fitting[0]);
             KeepGesture();
             if (done.Count > 0 && done[done.Count - 1].Kind == PreviewMove.Kinds.Change && done[done.Count - 1].Cell == cell) done.RemoveAt(done.Count - 1);
             done.Add(next);

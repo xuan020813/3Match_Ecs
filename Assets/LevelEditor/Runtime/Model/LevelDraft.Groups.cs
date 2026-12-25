@@ -87,12 +87,24 @@ namespace Match3.LevelEditor
 
         // ---- 单独设 ----
 
-        /// <summary>改一颗单独设的。</summary>
+        /// <summary>改一颗单独设的。换了朝向，占的格子跟着变，左上角那一格不动；转过去放不下，或者会压到别的棋子，就不改。</summary>
         /// <param name="changed">改的是哪一项，里面装着的那一颗的也一样。</param>
-        public void Set(Placed one, OpeningField changed, Action<List<Opening>> change)
+        /// <returns>为什么没有改；改好了就是 null。</returns>
+        public string Set(Placed one, OpeningField changed, Action<List<Opening>> change)
         {
-            change(one.Settings);
+            var next = one.Settings.ToList();
+            change(next);
+            var area = AreaOf(one.Piece, one.At, next);
+            if (!area.Equals(one.Area))
+            {
+                var other = Under(one.Piece, one.At, next).Find(each => each != one);
+                string why = WhyNotOn(one.Piece, area) ?? (other == null ? null : "会压到" + other.Piece.Name);
+                if (why != null) return why;
+            }
+            one.Settings = next;
+            Clear(one);
             Agree(one, changed);
+            return null;
         }
 
         /// <summary>和谁合用这一项：一样的就是一起的，null 是各设各的。</summary>

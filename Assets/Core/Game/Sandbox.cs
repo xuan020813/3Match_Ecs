@@ -21,12 +21,9 @@ namespace Match3.Game
 
         public StepResult Swap(int from, int to) => runner.Step(State, PlayerInput.Swap(from, to));
 
-        /// <summary>这个棋子能不能放在这里：每一格都在棋盘里，而且同一层还空着。</summary>
-        public bool Fits(int piece, int cell)
-        {
-            var def = State.Config.Pieces[piece];
-            return State.Board.IsFree(new Unit { Cell = cell, Layer = def.Layer, Width = def.Width, Height = def.Height });
-        }
+        /// <summary>这个棋子能不能放在这里：每一格都在棋盘里，而且同一层还空着。占哪几格要看它朝哪边。</summary>
+        public bool Fits(int piece, int cell, Traits traits = default)
+            => State.Board.IsFree(Lifecycle.UnitOf(State.Config.Pieces[piece], piece, cell, traits.Direction));
 
         /// <summary>放一个棋子，算到盘面稳定：下面空着就会掉下去。要先用 <see cref="Fits"/> 确认放得下。</summary>
         public IReadOnlyList<GameEvent> Place(int piece, int cell, Traits traits)
@@ -66,11 +63,28 @@ namespace Match3.Game
             return true;
         }
 
-        /// <summary>换一种颜色或方向，它要能是这个样子。不会马上连线，要等下一次操作。</summary>
-        public void Change(int cell, Traits traits)
+        /// <summary>
+        /// 换一种颜色或方向，它要能是这个样子。不会马上连线，要等下一次操作。
+        /// 占的格子跟着朝向变，左上角那一格不动；转过去放不下，就不换，返回 false。
+        /// </summary>
+        public bool Change(int cell, Traits traits)
         {
             var entity = State.Board.TopOrGround(cell);
-            if (!entity.IsNone && traits.Suits(State.Config.Pieces[State.World.Get<Unit>(entity).Piece])) traits.Write(State.World, entity);
+            if (entity.IsNone) return false;
+            ref var unit = ref State.World.Get<Unit>(entity);
+            var def = State.Config.Pieces[unit.Piece];
+            if (!traits.Suits(def)) return false;
+            var facing = traits.Direction != Directions.None ? traits.Direction : Traits.Of(State.World, entity).Direction;
+            var turned = Lifecycle.UnitOf(def, unit.Piece, unit.Cell, facing);
+            State.Board.Take(unit);
+            bool fits = State.Board.IsFree(turned);
+            if (fits)
+            {
+                unit = turned;
+                traits.Write(State.World, entity);
+            }
+            State.Board.Put(entity, unit);
+            return fits;
         }
     }
 }

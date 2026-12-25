@@ -180,7 +180,7 @@ namespace Match3.LevelEditor
             switch (tool)
             {
                 case Tool.Brush:
-                    var area = held.Piece == null ? one : LevelDraft.AreaOf(held.Piece, at);
+                    var area = LevelDraft.AreaOf(held.Piece, at, heldSettings);
                     area.SetMinMax(area.min, Vector2Int.Min(area.max, new Vector2Int(Draft.Width, Draft.Height)));
                     frame.Mark("tool", new[] { area }, WhyNotHere(at) == null ? Green : Red, 0.3f);
                     break;
@@ -195,7 +195,7 @@ namespace Match3.LevelEditor
             }
         }
 
-        string WhyNotHere(Vector2Int at) => held.Mark is CellMark mark ? BoxTools.WhyNotPaint(Draft, layers, mark, at) : BoxTools.WhyNotPaint(Draft, layers, held.Piece, at);
+        string WhyNotHere(Vector2Int at) => held.Mark is CellMark mark ? BoxTools.WhyNotPaint(Draft, layers, mark, at) : BoxTools.WhyNotPaint(Draft, layers, held.Piece, at, heldSettings);
 
         // ---- 软件光标 ----
 

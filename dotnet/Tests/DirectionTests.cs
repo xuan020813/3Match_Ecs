@@ -49,6 +49,53 @@ namespace Match3.Tests
             Assert.Equal((Directions.Left, Directions.None), (At(sandbox.State, 1).Direction, At(sandbox.State, 0).Direction));
         }
 
+        // ---- 占的格子 ----
+
+        static readonly PieceDef Tall = new PieceDef("tall", "长的", new Blueprint(C.Value<PieceDirection>()), width: 1, height: 2);
+        static readonly PieceDef Post = new PieceDef("post", "柱子", new Blueprint(), width: 1, height: 2);
+        static (int Width, int Height) SizeAt(GameState state, int cell) { var unit = state.World.Get<Unit>(state.Board.Top(cell)); return (unit.Width, unit.Height); }
+
+        [Fact]
+        public void Its_cells_turn_with_it()
+        {
+            Assert.Equal(new[] { (1, 2), (1, 2), (1, 2), (2, 1), (2, 1) }, new[] { Directions.None, Directions.Up, Directions.Down, Directions.Left, Directions.Right }.Select(Tall.SizeFacing));
+
+            var sandbox = new Sandbox(TestBoard.Config(new[] { "...", "...", "..S" }, custom: Tall));
+            Assert.Equal((true, false), (sandbox.Fits(LogAt, 6, Directions.Left), sandbox.Fits(LogAt, 6)));   // 横着放得下，竖着出界
+            Assert.Equal((false, true), (sandbox.Fits(LogAt, 2, Directions.Right), sandbox.Fits(LogAt, 2)));
+            sandbox.Place(LogAt, 3, Directions.Right);
+            Assert.Equal((2, 1), SizeAt(sandbox.State, 4));
+            Assert.Equal(sandbox.State.Board.Top(3), sandbox.State.Board.Top(4));
+            Assert.True(sandbox.State.Board.Top(6).IsNone);
+        }
+
+        /// <summary>左上角那一格不动。转过去的地方出界、有棋子，就不转，什么也不变。</summary>
+        [Fact]
+        public void It_only_turns_where_there_is_room()
+        {
+            var sandbox = new Sandbox(TestBoard.Config(new[] { "...", "..S", "..." }, custom: Tall));
+            sandbox.Place(LogAt, 0, default);
+            var it = sandbox.State.Board.Top(0);
+            Assert.True(sandbox.Change(0, Directions.Right));
+            Assert.Equal((it, true, (2, 1)), (sandbox.State.Board.Top(1), sandbox.State.Board.Top(3).IsNone, SizeAt(sandbox.State, 0)));
+            Assert.True(sandbox.Change(1, Directions.Down));
+            Assert.Equal((it, true, (1, 2)), (sandbox.State.Board.Top(3), sandbox.State.Board.Top(1).IsNone, SizeAt(sandbox.State, 0)));
+
+            sandbox.Place(LogAt, 4, default);
+            Assert.False(sandbox.Change(4, Directions.Left));   // 右边是石头
+            Assert.Equal((Directions.Up, (1, 2)), (At(sandbox.State, 4).Direction, SizeAt(sandbox.State, 7)));
+        }
+
+        /// <summary>柱子没有朝向，一直竖着，所以不会横过来。</summary>
+        [Fact]
+        public void Without_a_facing_the_cells_never_turn()
+        {
+            var sandbox = new Sandbox(TestBoard.Config(new[] { "..", ".." }, custom: Post));
+            sandbox.Place(LogAt, 0, default);
+            Assert.False(sandbox.Change(0, Directions.Right));
+            Assert.Equal((1, 2), SizeAt(sandbox.State, 2));
+        }
+
         [Fact]
         public void Only_a_piece_with_directions_keeps_one()
         {

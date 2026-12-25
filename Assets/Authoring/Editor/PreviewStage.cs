@@ -89,7 +89,7 @@ namespace Match3.Authoring.Editor
             get
             {
                 if (focusView == null || !player.Pieces.Contains(focusView)) return null;
-                var size = new Vector2(FocusDef.Width, FocusDef.Height);
+                var size = new Vector2(focusView.Size.Width, focusView.Size.Height);
                 return new Rect(PlaceOf(focusView) - size / 2f, size);
             }
         }
@@ -154,12 +154,15 @@ namespace Match3.Authoring.Editor
         public Sandbox Replay(IEnumerable<PreviewMove> moves) => Replay(moves, out _);
 
         /// <summary>这个棋子放在这里，最后会停在哪一格；放不下就是 −1。</summary>
-        public int LandingOf(IEnumerable<PreviewMove> moves, PieceAsset piece, int cell)
+        /// <param name="look">什么颜色、朝哪边；不给就是头一种。</param>
+        public int LandingOf(IEnumerable<PreviewMove> moves, PieceAsset piece, int cell, Traits? look = null)
         {
             var sandbox = Replay(moves);
             int kind = pieces.IndexOf(piece);
-            if (kind < 0 || !sandbox.Fits(kind, cell)) return -1;
-            var events = sandbox.Place(kind, cell, LooksOf(piece).FirstOrDefault());
+            if (kind < 0) return -1;
+            var traits = look ?? LooksOf(piece).FirstOrDefault();
+            if (!sandbox.Fits(kind, cell, traits)) return -1;
+            var events = sandbox.Place(kind, cell, traits);
             var placed = events.First(e => e.Kind == EventKind.Spawned).Entity;
             foreach (var e in events)
                 if (e.Kind == EventKind.Fell && e.Entity == placed) cell = e.To;   // 可以分好几段掉
@@ -204,14 +207,15 @@ namespace Match3.Authoring.Editor
                 case PreviewMove.Kinds.Destroy: return sandbox.Destroy(move.Cell).Reject;
                 case PreviewMove.Kinds.Hit: return sandbox.Hit(move.Cell, move.Damage) ? Reject.None : Reject.NotClickable;
                 case PreviewMove.Kinds.Change:
-                    sandbox.Change(move.Cell, move.Traits);
-                    return Reject.None;
+                    return sandbox.Change(move.Cell, move.Traits) ? Reject.None : Reject.NoCell;
                 default:
                     int kind = pieces.IndexOf(move.Piece);   // 可能已经删掉了
-                    if (kind < 0 || !sandbox.Fits(kind, move.Cell)) return Reject.NoCell;
-                    bool adopt = kind == focusKind && !sandbox.State.World.IsAlive(focused);
+                    if (kind < 0) return Reject.NoCell;
                     var looks = LooksOf(config.Pieces[kind]);
-                    var events = sandbox.Place(kind, move.Cell, looks.Contains(move.Traits) ? move.Traits : looks.FirstOrDefault());
+                    var look = looks.Contains(move.Traits) ? move.Traits : looks.FirstOrDefault();
+                    if (!sandbox.Fits(kind, move.Cell, look)) return Reject.NoCell;
+                    bool adopt = kind == focusKind && !sandbox.State.World.IsAlive(focused);
+                    var events = sandbox.Place(kind, move.Cell, look);
                     if (adopt) focused = events.First(e => e.Kind == EventKind.Spawned).Entity;
                     return Reject.None;
             }

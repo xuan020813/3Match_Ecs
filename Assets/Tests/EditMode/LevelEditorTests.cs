@@ -18,7 +18,7 @@ namespace Match3.Tests.EditMode
         LevelFiles files;
         LevelDraft draft;
         EditorLayers layers;
-        PieceDef fruit, box, big, ice, snow, arrow, vault, machine, hole, stick;
+        PieceDef fruit, box, big, ice, snow, arrow, vault, machine, hole, stick, tall;
 
         [SetUp]
         public void SetUp()
@@ -45,6 +45,7 @@ namespace Match3.Tests.EditMode
                 new PieceDef("machine", "雪球机", With(tough, all.Value(new PieceGroup()), all.Value(new Producer { When = ProduceWhen.Emptied, Pieces = PieceSet.Of(new[] { PieceRef.To(0) }), Count = 1, Where = ProduceWhere.Anywhere }))),
                 new PieceDef("hole", "兔子洞", With(tough, all.Value(new Hides { When = FindWhen.Struck, Next = HideNext.Again }))),
                 new PieceDef("stick", "棍子", With(tough, all.Value(new PieceAxis { Options = Axes.Horizontal | Axes.Vertical }))),
+                new PieceDef("tall", "长箭头", arrows, width: 1, height: 2),
             }) File.WriteAllText(root + "/pieces/" + piece.Id + ".json", PieceFile.Write(piece, refs));
             files = new LevelFiles(root);
             fruit = Piece("fruit");
@@ -57,6 +58,7 @@ namespace Match3.Tests.EditMode
             machine = Piece("machine");
             hole = Piece("hole");
             stick = Piece("stick");
+            tall = Piece("tall");
             layers = new EditorLayers();
             draft = new LevelDraft(files.Pieces);
             draft.Resize(4, 4);
@@ -99,6 +101,38 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual("出了棋盘", draft.WhyNot(big, At(3, 0)));
             Assert.IsTrue(draft.Put(ice, At(2, 2)), "不同层互不影响");
             CollectionAssert.AreEqual(new[] { ice, big }, draft.At(At(2, 2)).Select(one => one.Piece));
+        }
+
+        /// <summary>朝左、朝右的横过来占。放、框着铺、转放好的那一颗，都照转过来以后的算。</summary>
+        [Test]
+        public void Cells_turn_with_the_facing()
+        {
+            Opening[] right = { Set("开局朝向", Directions.Right) }, down = { Set("开局朝向", Directions.Down) };
+            Assert.AreEqual("出了棋盘", draft.WhyNot(tall, At(3, 0), right));
+            Assert.IsNull(draft.WhyNot(tall, At(3, 0), down));
+            Assert.IsNull(draft.WhyNot(tall, At(0, 3), right));
+            Assert.AreEqual("出了棋盘", draft.WhyNot(tall, At(0, 3)));
+            CollectionAssert.AreEqual(new[] { At(0, 0), At(2, 0) }, BoxTools.Tiles(new RectInt(0, 0, 4, 1), tall, right));
+            CollectionAssert.IsEmpty(BoxTools.Paint(draft, layers, tall, right, new RectInt(0, 3, 4, 1)));
+            CollectionAssert.AreEqual(new[] { "????", "????", "????", "tttt" }, Rows());
+            Assert.AreEqual(2, draft.Pieces.Count);
+
+            draft.Put(tall, At(1, 0), down);
+            var one = draft.Pieces.Single(piece => piece.At == At(1, 0));
+            string Turn(Directions side) => draft.Set(one, Field("开局朝向"), settings => PieceSettings.Set(settings, Field("开局朝向"), side));
+            Assert.IsNull(Turn(Directions.Left));
+            Assert.AreEqual(new RectInt(1, 0, 2, 1), one.Area);
+            CollectionAssert.AreEqual(new[] { "?tt?", "?.??", "????", "tttt" }, Rows(), "转过去占的不再随机放，空出来的留着");
+
+            draft.Put(box, At(1, 1));
+            Assert.AreEqual("会压到box", Turn(Directions.Up));
+            Assert.AreEqual((Directions.Left, new RectInt(1, 0, 2, 1)), (PieceSettings.FacingOf(tall, one.Settings), one.Area), "转不过去就什么也不变");
+            draft.Put(tall, At(3, 0));
+            one = draft.Pieces.Single(piece => piece.At == At(3, 0));
+            Assert.AreEqual("出了棋盘", Turn(Directions.Right));
+            var errors = new List<string>();
+            LevelFile.Read(Text, "test", files.Pieces, errors);
+            CollectionAssert.IsEmpty(errors.Where(error => error.Contains("放不下")), "编辑器里放得下的，读回来也放得下");
         }
 
         [Test]

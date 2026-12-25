@@ -199,12 +199,15 @@ namespace Match3.Content
 
             foreach (int cell in level.RandomCells.Where(cell => !belts[cell].Only.IsNone)) file.Error(At(level, cell) + "只容得下" + pieces[belts[cell].Only.Index].Name + "，棋盘里要写成 .");
             foreach (var placed in level.Placements.Where(p => pieces[p.Piece].Layer == Layer.Main))
-                for (int y = 0; y < pieces[placed.Piece].Height; y++)
-                    for (int x = 0; x < pieces[placed.Piece].Width; x++)
+            {
+                var (width, height) = pieces[placed.Piece].SizeFacing(GroupChecks.FacingOf(placed.Openings));
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width; x++)
                     {
                         var belt = belts[placed.Cell + y * level.Width + x];
                         if (!belt.Only.IsNone) file.Error(At(level, placed.Cell + y * level.Width + x) + "只容得下" + pieces[belt.Only.Index].Name + "，不能放" + pieces[placed.Piece].Name);
                     }
+            }
         }
 
         /// <summary>给一组写的收集要求。先后就是优先级，所以照原样留着。</summary>
@@ -251,18 +254,18 @@ namespace Match3.Content
                 if (!legend.TryGetValue(letter, out var item)) { file.Error(At(level, cell) + "的 " + letter + " 在「图例」里没有"); continue; }
                 var piece = pieces[item.Piece];
                 if (piece.Layer != layer) { file.Error(At(level, cell) + "的" + piece.Name + "不在这一层"); continue; }
-                if (!Take(level, piece, cell, taken)) { file.Error(At(level, cell) + "放不下" + piece.Name + "：出了棋盘，或和别的棋子重叠"); continue; }
+                if (!Take(level, piece.SizeFacing(GroupChecks.FacingOf(item.Openings)), cell, taken)) { file.Error(At(level, cell) + "放不下" + piece.Name + "：出了棋盘，或和别的棋子重叠"); continue; }
                 placements.Add(new Placement(item.Piece, cell, item.Openings.ToArray()));
             }
             return taken;
         }
 
-        static bool Take(LevelDef level, PieceDef piece, int cell, bool[] taken)
+        static bool Take(LevelDef level, (int Width, int Height) size, int cell, bool[] taken)
         {
             int left = cell % level.Width, top = cell / level.Width;
-            if (left + piece.Width > level.Width || top + piece.Height > level.Height) return false;
-            for (int y = top; y < top + piece.Height; y++)
-                for (int x = left; x < left + piece.Width; x++)
+            if (left + size.Width > level.Width || top + size.Height > level.Height) return false;
+            for (int y = top; y < top + size.Height; y++)
+                for (int x = left; x < left + size.Width; x++)
                 {
                     int at = y * level.Width + x;
                     if (!level.Exists[at] || taken[at]) return false;

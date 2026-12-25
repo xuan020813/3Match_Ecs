@@ -19,7 +19,7 @@ namespace Match3.LevelEditor
         /// <summary>单独设过的几项，没有的就照默认。</summary>
         public List<Opening> Settings = new List<Opening>();
 
-        public RectInt Area => LevelDraft.AreaOf(Piece, At);
+        public RectInt Area => LevelDraft.AreaOf(Piece, At, Settings);
         public Placed Clone() => new Placed { Piece = Piece, At = At, Settings = Settings.ToList() };
     }
 
@@ -70,7 +70,14 @@ namespace Match3.LevelEditor
 
         // ---- 看 ----
 
-        public static RectInt AreaOf(PieceDef piece, Vector2Int at) => new RectInt(at.x, at.y, piece.Width, piece.Height);
+        /// <summary>左上角在 <paramref name="at"/> 时占哪几格，朝左、朝右的横过来。</summary>
+        /// <param name="piece">null 是开局随机放一个「补充」里的，占一格。</param>
+        /// <param name="settings">单独设过的几项，朝哪边在里面；没有就是 null。</param>
+        public static RectInt AreaOf(PieceDef piece, Vector2Int at, IEnumerable<Opening> settings)
+        {
+            var (width, height) = piece == null ? (1, 1) : piece.SizeFacing(PieceSettings.FacingOf(piece, settings ?? Array.Empty<Opening>()));
+            return new RectInt(at.x, at.y, width, height);
+        }
 
         public bool Inside(Vector2Int at) => at.x >= 0 && at.y >= 0 && at.x < Width && at.y < Height;
         public Ground GroundAt(Vector2Int at) => ground[at.y * Width + at.x];
@@ -85,25 +92,33 @@ namespace Match3.LevelEditor
 
         /// <summary>要把它摆在这里，会换掉哪几个。</summary>
         /// <param name="piece">null 是开局随机放一个「补充」里的。</param>
-        public List<Placed> Under(PieceDef piece, Vector2Int at)
+        public List<Placed> Under(PieceDef piece, Vector2Int at, IEnumerable<Opening> settings = null)
         {
-            var area = piece == null ? new RectInt(at, Vector2Int.one) : AreaOf(piece, at);
+            var area = AreaOf(piece, at, settings);
             var layer = piece == null ? Layer.Main : piece.Layer;
             return pieces.Where(one => one.Piece.Layer == layer && one.Area.Overlaps(area)).ToList();
         }
 
         /// <summary>为什么摆不下；摆得下就是 null。</summary>
-        public string WhyNot(PieceDef piece, Vector2Int at)
+        public string WhyNot(PieceDef piece, Vector2Int at, IEnumerable<Opening> settings = null)
         {
-            var area = piece == null ? new RectInt(at, Vector2Int.one) : AreaOf(piece, at);
+            var area = AreaOf(piece, at, settings);
+            string why = WhyNotOn(piece, area);
+            if (why != null) return why;
+            var half = Under(piece, at, settings).Find(one => !Covers(area, one.Area));
+            return half == null ? null : "只盖住了" + half.Piece.Name + "的一部分";
+        }
+
+        /// <summary>这几格本身为什么放不了它，不管上面有没有别的棋子。</summary>
+        string WhyNotOn(PieceDef piece, RectInt area)
+        {
             foreach (var cell in area.allPositionsWithin)
             {
                 if (!Inside(cell)) return "出了棋盘";
                 if (GroundAt(cell) == Ground.Hole) return "下面有洞";
                 if (piece?.Layer == Layer.Ground && Has(CellMark.Water, cell)) return "有水的格子铺不了地面";
             }
-            var half = Under(piece, at).Find(one => !Covers(area, one.Area));
-            return half == null ? null : "只盖住了" + half.Piece.Name + "的一部分";
+            return null;
         }
 
         /// <summary>为什么不能标在这里，能标就是 null。水和地面层的棋子只能留一样，读关卡时也会查。</summary>
@@ -123,8 +138,8 @@ namespace Match3.LevelEditor
         /// <param name="piece">null 是开局随机放一个「补充」里的。</param>
         public bool Put(PieceDef piece, Vector2Int at, IEnumerable<Opening> settings = null)
         {
-            if (WhyNot(piece, at) != null) return false;
-            foreach (var one in Under(piece, at)) pieces.Remove(one);
+            if (WhyNot(piece, at, settings) != null) return false;
+            foreach (var one in Under(piece, at, settings)) pieces.Remove(one);
             if (piece == null) Set(at, Ground.Random);
             else
             {
@@ -132,9 +147,15 @@ namespace Match3.LevelEditor
                 if (settings != null) made.Settings.AddRange(settings);
                 pieces.Add(made);
                 Agree(made, null);
-                if (piece.Layer == Layer.Main) foreach (var cell in made.Area.allPositionsWithin) Set(cell, Ground.Empty);
+                Clear(made);
             }
             return true;
+        }
+
+        /// <summary>它占着的格子不再随机放。</summary>
+        void Clear(Placed one)
+        {
+            if (one.Piece.Layer == Layer.Main) foreach (var cell in one.Area.allPositionsWithin) Set(cell, Ground.Empty);
         }
 
         public void Remove(Placed one) => pieces.Remove(one);

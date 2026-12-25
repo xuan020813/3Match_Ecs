@@ -345,6 +345,22 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(Colors.Green, state.World.Get<PieceColor>(state.Board.Top(Focus)).Value);
         }
 
+        /// <summary>占两格的，转成朝左、朝右就横过来；转过去放不下的，不转。</summary>
+        [Test]
+        public void A_long_piece_turns_its_cells_too()
+        {
+            stage.Dispose();
+            stage = new PreviewStage(AssetDatabase.LoadAssetAtPath<PieceAsset>(PieceAsset.PathOf("anchor-launcher")), 5, 4, new BoardTiming());
+            stage.Show(new PreviewMove[0], null);
+            Assert.AreEqual(new Rect(2f, 2f, 1f, 2f), stage.FocusArea);
+            var right = PreviewMove.Change(Above, Directions.Right);
+            stage.Show(new[] { right }, null);
+            Assert.AreEqual(new Rect(2f, 2f, 2f, 1f), stage.FocusArea);
+            Assert.AreEqual((Right, Right - 10), (stage.LandingOf(new PreviewMove[0], fruit, 3), stage.LandingOf(new[] { right }, fruit, 3)), "横过来就接得住右边这一列的");
+            stage.Show(new[] { Fruit(Right), Fruit(Right - 5), right }, null);
+            Assert.AreEqual(new Rect(2f, 2f, 1f, 2f), stage.FocusArea);
+        }
+
         /// <summary>无人机是几张图拼的，左边那片螺旋桨也要在。</summary>
         [Test]
         public void A_picture_shows_the_whole_piece_as_on_the_board()

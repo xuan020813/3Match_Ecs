@@ -154,8 +154,8 @@ namespace Match3.Client
                 var entity = state.World.At(i);
                 var unit = state.World.Get<Unit>(entity);
                 if (!unit.OnBoard) { openings.Add(entity.Id, StateOf(entity)); continue; }
-                Appear(entity, unit.Piece, Traits.Of(state.World, entity), StateOf(entity), CenterOf(unit.Piece, unit.Cell), made: false);
-                AppearInside(entity, CenterOf(unit.Piece, unit.Cell));
+                Appear(entity, unit.Piece, Traits.Of(state.World, entity), StateOf(entity), CenterOf((unit.Width, unit.Height), unit.Cell), made: false);
+                AppearInside(entity, CenterOf((unit.Width, unit.Height), unit.Cell));
             }
             ShowGoals();
             ShowLines();
@@ -379,13 +379,13 @@ namespace Match3.Client
             Unsettle(left.Entity);
             Retire(old);
             LoseInside(left);
-            Appear(spawned, CenterOf(spawned.Piece, spawned.To), made: true);
+            Appear(spawned, CenterOf(spawned, spawned.To), made: true);
         }
 
         /// <summary>寻路的飞出去，到 <paramref name="landing"/> 正好落地。</summary>
         void Launch(in GameEvent e, SeekView seek, bool toLeft, float landing)
         {
-            Vector3 from = CenterOf(e.Piece, e.From), to = PositionOf(e.To);
+            Vector3 from = CenterOf(e, e.From), to = PositionOf(e.To);
             if (landing > now && seek.SecondsFor(e.Traits.Axis, from, to, toLeft) > 0f)
                 flights.Add(seek.Launch(Fx, e.Traits.Axis, from, to, toLeft, landing - now));
             Acted?.Invoke(gone[e.Entity.Id], PieceAct.Fly, 0f);
@@ -428,7 +428,7 @@ namespace Match3.Client
         /// <param name="from">从哪里放出来。</param>
         void Emerge(in GameEvent e, Vector3 from, float start, float seconds, Arrival arrival)
         {
-            var to = CenterOf(e.Piece, e.To);
+            var to = CenterOf(e, e.To);
             if (pieces.TryGetValue(e.Entity.Id, out var seen))
             {
                 seen.Lower();
@@ -464,7 +464,7 @@ namespace Match3.Client
             Join();   // 先朝向新的那一边，再动身
             piece.PlayMove(PositionOf(e.To) - PositionOf(e.From), Fx, own ? Mathf.Max(0f, move.Wait - wait) : 0f);
             Carry(e.From);
-            tweens.Move(piece.transform, CenterOf(kinds[piece], e.To), start + wait, seconds, _ =>
+            tweens.Move(piece.transform, CenterOf(piece.Size, e.To), start + wait, seconds, _ =>
             {
                 piece.PlayArrived(Fx);
                 TurnRound(entity, piece, move);
@@ -481,7 +481,7 @@ namespace Match3.Client
             var leaving = Take(kind, piece.Look.Traits, health, piece.transform.localPosition);
             leaving.PlayFilled(full);
             tweens.Move(leaving.transform, leaving.transform.localPosition + WayOf(e.From), start, seconds, _ => Retire(leaving));
-            var to = CenterOf(kind, e.To);
+            var to = CenterOf(piece.Size, e.To);
             piece.transform.localPosition = to - WayOf(e.To);
             Settle(e.Entity, kind, e.To);
             Carry(e.From);
@@ -701,13 +701,11 @@ namespace Match3.Client
 
         Vector3 PositionOf(int cell) => new Vector3(state.Board.X(cell), -state.Board.Y(cell), 0f);
 
-        /// <summary>这种棋子的左上角在 <paramref name="cell"/> 时，它占的那块地方的正中。只占一格的就是那一格。</summary>
-        Vector3 CenterOf(int kind, int cell) => CenterOf(state.Config.Pieces[kind], cell);
+        /// <summary>占这么大、左上角在 <paramref name="cell"/> 的，它那块地方的正中。只占一格的就是那一格。</summary>
+        Vector3 CenterOf((int Width, int Height) size, int cell) => PositionOf(cell) + new Vector3((size.Width - 1) / 2f, (1 - size.Height) / 2f, 0f);
 
-        Vector3 CenterOf(PieceDef def, int cell)
-        {
-            return PositionOf(cell) + new Vector3((def.Width - 1) / 2f, (1 - def.Height) / 2f, 0f);
-        }
+        /// <summary>同上，事件里写了是哪种棋子、朝哪边的。</summary>
+        Vector3 CenterOf(in GameEvent e, int cell) => CenterOf(state.Config.Pieces[e.Piece].SizeFacing(e.Traits.Direction), cell);
 
         /// <summary>播完以后，画面上的棋子要和局面里的完全一样。不一样说明漏播了事件。</summary>
         [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("DEVELOPMENT_BUILD")]
@@ -721,7 +719,7 @@ namespace Match3.Client
                 var unit = state.World.Get<Unit>(entity);
                 if (!unit.OnBoard) continue;
                 count++;
-                same = pieces.TryGetValue(entity.Id, out var piece) && piece.transform.localPosition == CenterOf(unit.Piece, unit.Cell);
+                same = pieces.TryGetValue(entity.Id, out var piece) && piece.transform.localPosition == CenterOf((unit.Width, unit.Height), unit.Cell);
             }
             for (int cell = 0; same && cell < state.Board.CellCount; cell++) same = ground.IsGrown(cell) == state.Board.HasWater(cell);
             if (!same || count != pieces.Count) Debug.LogError("画面和核心的局面不一致，第 " + state.StepCount + " 步。");

@@ -80,7 +80,7 @@ namespace Match3.Client
         /// <summary>炸一遍。再炸的时候棋子早就不见了，只有特效。</summary>
         public void PlayAgain(FxPool pool)
         {
-            Played = shown == null ? null : pool.Play(shown, speed, transform.localPosition);
+            Played = shown == null ? null : pool.Play(shown, speed, transform.localPosition + (front == Directions.None ? Vector3.zero : View.Front));
             if (Played == null) return;
             BlastView.Shoot(Played, front);
             Played.GetComponentsInChildren(true, pictures);   // 几颗连成一条的，飞出去的也照样连着，例如滚木

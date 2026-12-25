@@ -34,8 +34,9 @@ namespace Match3.Game
         {
             if (batch == 0) batch = NewBatch(state);
             var def = state.Config.Pieces[piece];
-            for (int y = 0; y < def.Height; y++)
-                for (int x = 0; x < def.Width; x++)
+            var (width, height) = def.SizeFacing(traits.Direction);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
                 {
                     int at = to + state.Board.Cell(x, y);
                     // 顶替的是壳，里面的会露出来，也一起顶替掉。

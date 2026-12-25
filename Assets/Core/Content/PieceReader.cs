@@ -146,8 +146,11 @@ namespace Match3.Content
             {
                 if (into.Id == piece.Id) error("「变成」不能选它自己，要一直不变就选「不变」");
                 else if (into.Layer != piece.Layer || into.Width != piece.Width || into.Height != piece.Height) error("「变成」选的要和它在同一层、占一样大，" + into.Name + "不行");
+                else if (piece.Width != piece.Height && Turns(piece) != Turns(into)) error("「变成」选了" + into.Name + "，两种就要都有或都没有「方向-四向」：朝左、朝右时占的格子会横过来，只有一种转，变了以后就对不上");
             }
         }
+
+        static bool Turns(PieceDef piece) => piece.Components.Has(GameComponents.All.Get<PieceDirection>());
 
         static void Check(Reader file, PieceDef piece)
         {

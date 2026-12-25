@@ -24,12 +24,18 @@ namespace Match3.Game
         {
             var def = state.Config.Pieces[piece];
             var entity = state.World.Create(components ?? def.Components);
-            var unit = new Unit { Piece = piece, Cell = cell, Layer = def.Layer, Width = def.Width, Height = def.Height };
-            state.World.Set(entity, unit);
             traits.Write(state.World, entity);
+            var unit = UnitOf(def, piece, cell, Traits.Of(state.World, entity).Direction);   // 朝哪边定了，才知道占哪几格
+            state.World.Set(entity, unit);
             if (unit.OnBoard) Put(state, entity, unit);
             state.Reactions.Spawned(state, entity);
             return entity;
+        }
+
+        public static Unit UnitOf(PieceDef def, int piece, int cell, Directions facing)
+        {
+            var (width, height) = def.SizeFacing(facing);
+            return new Unit { Piece = piece, Cell = cell, Layer = def.Layer, Width = width, Height = height };
         }
 
         /// <summary>放到棋盘上。那里要空着：盖掉别的棋子，它就成了不在棋盘上的活棋子。</summary>

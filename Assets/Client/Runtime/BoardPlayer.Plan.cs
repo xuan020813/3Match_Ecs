@@ -17,7 +17,7 @@ namespace Match3.Client
     {
         // 整步都用得到的。
         readonly Dictionary<int, int> merges = new Dictionary<int, int>();       // 要合成的实体 → 合到哪一格
-        readonly Dictionary<int, int> newcomers = new Dictionary<int, int>();    // 这一步里才出现的实体 → 哪种棋子
+        readonly Dictionary<int, (int Kind, Directions Facing)> newcomers = new Dictionary<int, (int, Directions)>();    // 这一步里才出现的实体 → 哪种棋子，朝哪边
         readonly HashSet<int> struck = new HashSet<int>();                       // 正在排的这次攻击，已经打中的实体
         readonly Dictionary<int, GameEvent> calls = new Dictionary<int, GameEvent>();   // 第几个事件是被叫动的 → 叫它的那一颗的死亡
         readonly HashSet<int> called = new HashSet<int>();                       // 死亡以后要飞去叫别的棋子的实体
@@ -72,7 +72,7 @@ namespace Match3.Client
             {
                 var e = events[i];
                 if (e.Kind == EventKind.Merged) merges.Add(e.Entity.Id, e.To);
-                if (e.Kind == EventKind.Spawned || e.Kind == EventKind.Released) newcomers.Add(e.Entity.Id, e.Piece);
+                if (e.Kind == EventKind.Spawned || e.Kind == EventKind.Released) newcomers.Add(e.Entity.Id, (e.Piece, e.Traits.Direction));
                 if (e.Kind == EventKind.Released && !e.Other.IsNone && e.From == e.To && state.Config.Pieces[KindOf(e.Other)].Components.TryGet(out Container _)) reveals.TryAdd(e.Other.Id, e);
                 if (IsVolley(e)) shooters.Add(e.Entity.Id);
                 if (Falls(e)) waiting.Clear();
@@ -121,7 +121,7 @@ namespace Match3.Client
                         break;
                     case EventKind.Attacked:
                         start = StartOfAttack(events, first, i);
-                        center = e.Damage == DamageKinds.Explosion ? e.To : -1;
+                        center = e.Damage != DamageKinds.Explosion ? -1 : IsOwnBlast(events, i) ? CenterOfBlast(e) : e.To;
                         settled = Due.Last(settled, start);
                         oneByOne = IsOwnBlast(events, i) && state.Config.Pieces[KindOf(e.Entity)].Components.TryGet(out Explosion explosion) && explosion.UntilEmpty == YesNo.Yes;
                         (hit, hitCell) = (start, -1);
@@ -260,7 +260,7 @@ namespace Match3.Client
                 if (LookOf(e.Entity).TryGetComponent(out TurnView turn) && turn.Seconds > 0f)
                 {
                     at = Plan(start, e.Entity, e.To, PieceAct.WindUp, _ => Turning(e.Entity), turn.Seconds) + turn.Seconds;
-                    var center = CenterOf(KindOf(e.Entity), e.To);
+                    var center = CenterOf(SizeOf(e.Entity), e.To);
                     foreach (var cue in turn.Cues) if (cue.Fx != null) agenda.Add(start + cue.At, _ => Fx.Play(cue.Fx, 1f, center));
                 }
                 planned.Add(i);
@@ -368,7 +368,7 @@ namespace Match3.Client
             {
                 int kind = KindOf(caller.Entity);
                 var call = prefabs[kind].GetComponent<CallView>();
-                Vector3 from = CenterOf(kind, caller.To), to = PositionOf(cell);
+                Vector3 from = CenterOf(SizeOf(caller.Entity), caller.To), to = PositionOf(cell);
                 Due leave = ReadyOf(caller.Entity), arrive = leave + call.SecondsFor(from, to);
                 bool moving = perches.TryGetValue(called.Id, out var perch), early = false;
                 if (moving)
@@ -394,7 +394,7 @@ namespace Match3.Client
                 float seconds = !released ? moves : arrival == Arrival.Spreads ? source.SpreadSeconds : arrival == Arrival.Flies ? timing.Release : IsReveal(e) && IsSeenInside(e.Other) ? 0f : timing.Grow;
                 if (source != null && source.Fx != null && sources.Add(e.Other.Id))
                 {
-                    var center = CenterOf(KindOf(e.Other), HeadOf(e.Other, e.From));
+                    var center = CenterOf(SizeOf(e.Other), HeadOf(e.Other, e.From));
                     agenda.Add(leave, _ => Fx.Play(source.Fx, 1f, center));
                 }
                 var origin = PositionOf(released ? HeadOf(e.Other, e.From) : e.From);
@@ -538,8 +538,9 @@ namespace Match3.Client
             var def = state.Config.Pieces[KindOf(e.Entity)];
             if (!def.Components.TryGet(out Explosion explosion)) return again;
             var cells = new int[state.Board.CellCount];
-            int count = explosion.Area.Cells(state.Board, e.To, def.Width, def.Height, e.Traits.Axis, cells, e.Traits.Direction);
-            for (int i = 0; i < count; i++) holds.Hold(cells[i], again + Spread(e.To, cells[i]) + look.HoldSeconds);
+            var (width, height) = SizeOf(e.Entity);
+            int count = explosion.Area.Cells(state.Board, e.To, width, height, e.Traits.Axis, cells, e.Traits.Direction), center = CenterOfBlast(e);
+            for (int i = 0; i < count; i++) holds.Hold(cells[i], again + Spread(center, cells[i]) + look.HoldSeconds);
             return again;
         }
 
@@ -556,7 +557,7 @@ namespace Match3.Client
             bool toLeft = flown % 2 == 0;   // 轮着往两边弯；会弯到棋盘外面的，就换另一边
             if (seek != null)
             {
-                Vector3 from = CenterOf(e.Piece, e.From), to = PositionOf(e.To);
+                Vector3 from = CenterOf(e, e.From), to = PositionOf(e.To);
                 if (!OnBoard(seek.CornerOf(from, to, toLeft)) && OnBoard(seek.CornerOf(from, to, !toLeft))) toLeft = !toLeft;
                 start += seek.Delay;
                 seconds = seek.SecondsFor(e.Traits.Axis, from, to, toLeft);
@@ -627,19 +628,32 @@ namespace Match3.Client
             cellReady[cell] = Due.Last(cellReady[cell], until);
         }
 
+        /// <summary>自己的爆炸从哪一格往外波及：「向前一排」的是最前面那一格，别的是左上角那一格。</summary>
+        int CenterOfBlast(in GameEvent e)
+        {
+            if (!state.Config.Pieces[KindOf(e.Entity)].Components.TryGet(out Explosion explosion) || !explosion.Area.NeedsDirection) return e.To;
+            var (right, down) = e.Traits.Direction.Step();
+            var (width, height) = SizeOf(e.Entity);
+            return e.To + state.Board.Cell(right > 0 ? width - 1 : 0, down > 0 ? height - 1 : 0);
+        }
+
         float Spread(int from, int to) => timing.Spread * Vector3.Distance(PositionOf(from), PositionOf(to));
 
         /// <summary>这一颗的画面；这一步里才出现、还没有上场的，就是它的预制体。</summary>
-        PieceView LookOf(Entity entity) => pieces.TryGetValue(entity.Id, out var piece) ? piece : prefabs[newcomers[entity.Id]];
+        PieceView LookOf(Entity entity) => pieces.TryGetValue(entity.Id, out var piece) ? piece : prefabs[newcomers[entity.Id].Kind];
 
-        int KindOf(Entity entity) => pieces.TryGetValue(entity.Id, out var piece) ? kinds[piece] : newcomers[entity.Id];
+        int KindOf(Entity entity) => pieces.TryGetValue(entity.Id, out var piece) ? kinds[piece] : newcomers[entity.Id].Kind;
+
+        /// <summary>这一颗占几格宽、几格高。</summary>
+        (int Width, int Height) SizeOf(Entity entity)
+            => pieces.TryGetValue(entity.Id, out var piece) ? piece.Size : state.Config.Pieces[newcomers[entity.Id].Kind].SizeFacing(newcomers[entity.Id].Facing);
 
         /// <summary>这一颗左上角在 <paramref name="at"/> 时，占着哪几格。</summary>
         IEnumerable<int> CellsOf(Entity entity, int at)
         {
-            var def = state.Config.Pieces[KindOf(entity)];
-            for (int y = 0; y < def.Height; y++)
-                for (int x = 0; x < def.Width; x++) yield return at + state.Board.Cell(x, y);
+            var (width, height) = SizeOf(entity);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++) yield return at + state.Board.Cell(x, y);
         }
 
         /// <summary>放出它的那一颗怎么演；没有配，或者不知道是谁放的，就是 null。</summary>
@@ -649,7 +663,7 @@ namespace Match3.Client
         /// <summary>直接出现在格子里。是组合出来的，告诉它是怎么换的。</summary>
         void Make(in GameEvent e)
         {
-            Appear(e, CenterOf(e.Piece, e.To), made: true);
+            Appear(e, CenterOf(e, e.To), made: true);
             if (mixes.Remove(e.To, out var mix)) pieces[e.Entity.Id].PlayCombined(mix.Used, mix.Across);
         }
 

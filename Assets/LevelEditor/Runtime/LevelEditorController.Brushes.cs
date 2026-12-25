@@ -164,7 +164,11 @@ namespace Match3.LevelEditor
         {
             if (tool != Tool.Brush) Say("先拿着一个棋子，再按 R 换方向");
             else if (held.Piece == null || !PieceSettings.Turn(held.Piece, heldSettings)) Say(held.Name + "没有方向");
-            else RenderBrushes();
+            else
+            {
+                RenderBrushes();
+                ShowPreview();   // 占的格子可能也横过来了
+            }
         }
 
         // ---- 当前笔刷配置卡 ----
@@ -180,6 +184,7 @@ namespace Match3.LevelEditor
             var piece = holding ? held.Piece : picked.Piece;
             var now = holding ? heldSettings : picked.Settings;
             bool marking = holding && held.Mark != null;
+            var size = LevelDraft.AreaOf(piece, Vector2Int.zero, now).size;
 
             var head = new VisualElement();
             head.AddToClassList("brush-head");
@@ -187,7 +192,7 @@ namespace Match3.LevelEditor
             var text = new VisualElement();
             text.AddToClassList("brush-head-text");
             text.Add(Small(holding ? held.Name : piece.Name, "brush-title"));
-            text.Add(Small(marking ? "格子标记 · 不占层" : piece == null ? "开局时照「补充」的份数放一个" : piece.Id + " · " + Labels.Of(typeof(Layer)).Find(layer => layer.Value == (int)piece.Layer).Name + " · 占 " + piece.Width + "×" + piece.Height, "brush-meta"));
+            text.Add(Small(marking ? "格子标记 · 不占层" : piece == null ? "开局时照「补充」的份数放一个" : piece.Id + " · " + Labels.Of(typeof(Layer)).Find(layer => layer.Value == (int)piece.Layer).Name + " · 占 " + size.x + "×" + size.y, "brush-meta"));
             head.Add(text);
             head.Add(Small(holding ? "右键放下" : "只改这一颗", "brush-hint"));
             card.Add(head);
@@ -200,7 +205,12 @@ namespace Match3.LevelEditor
                     RenderBrushes();
                 }
                 else if (layers.WhyNot(piece) is string why) Say(piece.Name + "改不了：" + why);
-                else Edit("设" + piece.Name, draft => draft.Set(draft.Pieces.Single(one => one.Piece == piece && one.At == picked.At), field, how));
+                else
+                {
+                    string wrong = null;
+                    Edit("设" + piece.Name, draft => wrong = draft.Set(draft.Pieces.Single(one => one.Piece == piece && one.At == picked.At), field, how));
+                    if (wrong != null) Say(piece.Name + "转不过去：" + wrong);
+                }
             });
             if (settable == 0) card.Add(Small(marking ? "画上去，同一格的棋子不动。橡皮能擦掉。" : "没有可以单独设的", "brush-empty"));
             if (piece == null) return;

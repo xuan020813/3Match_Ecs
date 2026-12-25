@@ -175,7 +175,8 @@ namespace Match3.LevelEditor
         static GameState Alone(LevelFiles files, PieceDef piece, IReadOnlyList<Opening> settings)
         {
             int index = files.IndexOf(piece);
-            var level = new LevelDef { Width = piece.Width, Height = piece.Height, Moves = 1, Colors = Colors.None, Exists = Enumerable.Repeat(true, piece.Width * piece.Height).ToArray() };
+            var size = LevelDraft.AreaOf(piece, Vector2Int.zero, settings).size;
+            var level = new LevelDef { Width = size.x, Height = size.y, Moves = 1, Colors = Colors.None, Exists = Enumerable.Repeat(true, size.x * size.y).ToArray() };
             level.Placements = new[] { Settled(files, new Placement(index, 0, settings.ToArray())) };
             return Sandbox.Lay(new GameConfig(files.Pieces, files.Rules, level));
         }

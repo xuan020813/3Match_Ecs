@@ -195,8 +195,8 @@ namespace Match3.Tests.PlayMode
             yield return null;
             Assert.IsTrue(Option("右").ClassListContains("on"), "卡片马上跟着变");
             Click(Option("新的").worldBound.center);
-            Drag(editor.Frame, At(4, 4), At(5, 4));
-            CollectionAssert.AreEqual(new[] { "1 右", "1 右" }, Shown());
+            Drag(editor.Frame, At(2, 4), At(5, 4));
+            CollectionAssert.AreEqual(new[] { "1 右", "1 右" }, Shown(), "朝右的横着占两格，框四格正好两颗");
             Press(KeyCode.R);
             CollectionAssert.AreEqual(new[] { "1 右", "1 右" }, Shown(), "已经摆下的不变");
             Drag(editor.Frame, At(6, 4), At(6, 4));
@@ -204,7 +204,7 @@ namespace Match3.Tests.PlayMode
             Press(KeyCode.Z, EventModifiers.Control);
 
             yield return LetGo();
-            Click(Middle(editor.Frame, At(4, 4)));
+            Click(Middle(editor.Frame, At(3, 4)));   // 第一颗后面那一格
             yield return null;
             Click(Option("左").worldBound.center);
             yield return null;

@@ -43,6 +43,10 @@ namespace Match3.Client
 
         public Transform Gem => gem;
         internal Transform Stand => stand;
+        /// <summary>这一颗占几格宽、几格高，朝左朝右的已经横过来了。</summary>
+        public (int Width, int Height) Size { get; private set; }
+        /// <summary>有朝向的，最前面那一格离正中多远。没有朝向，或者往前只占一格的，就是 0。</summary>
+        internal Vector3 Front { get; private set; }
         public LookView Look => look;
         /// <summary>第几次上场。棋子物体会重复使用，靠它认出是不是还是那一颗。</summary>
         internal int Life { get; private set; }
@@ -86,6 +90,8 @@ namespace Match3.Client
                 shown = piece;
                 acting = parts.Where(part => part.Serves(piece)).ToArray();
             }
+            Size = piece.SizeFacing(traits.Direction);
+            Front = Facing.StepOf(traits.Direction) * ((piece.Height - 1) / 2f);
             Life++;
             Lower();
             Rest();

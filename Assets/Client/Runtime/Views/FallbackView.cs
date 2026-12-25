@@ -37,12 +37,12 @@ namespace Match3.Client
             title.gameObject.SetActive(needed);
             if (!needed) return;
 
-            border.size = new Vector2(piece.Width - Gap, piece.Height - Gap);
+            border.size = new Vector2(View.Size.Width - Gap, View.Size.Height - Gap);
 
             // 名字长就写小一点，不超出边框；再长就分两行。
             int line = piece.Name.Length > LongestLine ? (piece.Name.Length + 1) / 2 : piece.Name.Length;
             title.text = line < piece.Name.Length ? piece.Name.Insert(line, "\n") : piece.Name;
-            title.characterSize = Mathf.Min(LargestLetter, (piece.Width - 0.25f) / Mathf.Max(1, line)) * 10f / title.fontSize;
+            title.characterSize = Mathf.Min(LargestLetter, (View.Size.Width - 0.25f) / Mathf.Max(1, line)) * 10f / title.fontSize;
         }
     }
 }

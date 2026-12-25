@@ -17,6 +17,7 @@ namespace Match3.Client
         {
             public GameEvent Event;
             public PieceDef Piece;
+            public (int Width, int Height) Size;
             /// <summary>走完第几步时动身，走完第几步时到。</summary>
             public int From, To;
             /// <summary>比时钟晚多久。</summary>
@@ -65,7 +66,7 @@ namespace Match3.Client
         Leg LegOf(in GameEvent e)
         {
             int rows = state.Board.Y(e.To) - (e.Kind == EventKind.Fell ? state.Board.Y(e.From) : e.From);   // 从顶上进来的，From 就是第几行，是负数
-            return new Leg { Event = e, Piece = state.Config.Pieces[KindOf(e.Entity)], From = e.Value - 1, To = e.Value - 1 + rows };
+            return new Leg { Event = e, Piece = state.Config.Pieces[KindOf(e.Entity)], Size = SizeOf(e.Entity), From = e.Value - 1, To = e.Value - 1 + rows };
         }
 
         /// <summary>前一段到的时间和后一段动身的时间要算得分毫不差，所以都从这里来。</summary>
@@ -114,8 +115,8 @@ namespace Match3.Client
             for (int step = leg.From; step <= leg.To; step++)
             {
                 int x = board.X(step == leg.From && e.Kind == EventKind.Fell ? e.From : e.To), y = board.Y(e.To) - (leg.To - step);
-                for (int dy = 0; dy < leg.Piece.Height; dy++)
-                    for (int dx = 0; dx < leg.Piece.Width; dx++)
+                for (int dy = 0; dy < leg.Size.Height; dy++)
+                    for (int dx = 0; dx < leg.Size.Width; dx++)
                         if (y + dy >= 0) yield return (board.Cell(x + dx, y + dy), step);
             }
         }
@@ -124,7 +125,7 @@ namespace Match3.Client
         void Fall(Leg leg, float start, float end)
         {
             var e = leg.Event;
-            var to = CenterOf(leg.Piece, e.To);
+            var to = CenterOf(leg.Size, e.To);
             if (e.Kind == EventKind.Spawned) Appear(e, to + Vector3.up * (leg.To - leg.From), made: false);
             var piece = pieces[e.Entity.Id];
             if (leg.Before == null) piece.PlayDrop();
