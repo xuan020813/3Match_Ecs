@@ -22,7 +22,7 @@ namespace Match3.Tests.EditMode
             one.Acted += (piece, act, _) => shown.Add((one.OwnerOf(piece), act, one.Time));
         }
 
-        /// <summary>每一件都正好在它等的最晚那一样到了的时候开演；演出来的，都是排好的，时间也一样。</summary>
+        /// <summary>每一件都正好在它等的最晚那一样到了的时候开演；演出来的，都是排好的，时间也一样。还在路上的，谁也不碰它。</summary>
         void CheckPlan(float frame, string text)
         {
             const float Near = 0.002f;
@@ -39,6 +39,10 @@ namespace Match3.Tests.EditMode
                 }
                 before.Add(act);
             }
+            foreach (var own in planned.Acts.Where(act => !act.Who.Entity.IsNone).GroupBy(act => act.Who.Entity))
+                foreach (var way in own.Where(act => act.Act == PieceAct.Drop || act.Act == PieceAct.Move || act.Act == PieceAct.Release))
+                    foreach (var other in own)
+                        Assert.IsFalse(other.At > way.At + Near && other.At < way.At + way.Seconds - Near, way.Who.Piece.Id + " " + way.Act + " " + way.At + " 还没有到，就 " + other.Act + " " + other.At + "\n" + text);
             var left = planned.Acts.Where(act => act.Act != null).ToList();
             foreach (var (entity, act, time) in shown)
             {
@@ -88,9 +92,11 @@ namespace Match3.Tests.EditMode
         static string Said(RecordedStep step, IEnumerable<PlannedAct> acts) => string.Join(" → ", acts.Select(act => step.NameOf(act.Who) + RecordedStep.NameOf(act.Act, act.Who)));
 
         /// <summary>点无人机，它飞去打中远处的箱子：箱子的来龙去脉就是这几件。炸到的彩球在射，和它不相干。</summary>
+        /// <param name="all">下落等全部打完。</param>
         [Test]
-        public void A_chain_tells_what_led_to_an_act()
+        public void A_chain_tells_what_led_to_an_act([Values] bool all)
         {
+            WaitForAll(falls: all);
             var recorder = new StepRecorder();
             recorder.Follow(player);
             Click(1, 2, new int[0], new[]
@@ -114,9 +120,16 @@ namespace Match3.Tests.EditMode
             CollectionAssert.DoesNotContain(step.After(chain[1]), shoot.Plan);
             CollectionAssert.Contains(step.After(chain[0]), shoot.Plan);
 
-            // 下落等的是最后演完的那一件：彩球射完。
             var fall = step.Clips.Where(clip => clip.Act == PieceAct.Drop).OrderBy(clip => clip.Start).First();
             var held = fall.Plan.Held.Value;
+            if (!all)   // 最先掉的，等的是下面被十字炸掉的水果
+            {
+                Assert.AreEqual((WaitKind.Cell, "fruit", PieceAct.Die), (held.Kind, held.By.Who.Piece.Id, held.By.Act.Value));
+                Assert.AreEqual(fall.Who.Cell % 6, held.By.Who.Cell % 6, "同一列的");
+                CollectionAssert.Contains(step.After(chain[0]), fall.Plan);
+                return;
+            }
+            // 等的是最后演完的那一件：彩球射完。
             Assert.AreEqual((WaitKind.Rest, "rainbow"), (held.Kind, held.By.Who.Piece.Id));
             CollectionAssert.DoesNotContain(step.After(chain[0]), fall.Plan, "等前面都演完的，不算是被它引起的");
         }

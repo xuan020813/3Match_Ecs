@@ -243,6 +243,26 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(new BoardTiming().Grow, ActsOf(ViewOf(held), PieceAct.Release).Single().Seconds);
         }
 
+        /// <summary>壳里还有壳，「打到空」一口气全打穿：里面的一层一层露出来，再一层一层没有。</summary>
+        [Test]
+        public void Shells_in_shells_open_one_after_another()
+        {
+            Say('>', "anchor-launcher", With("开局朝向", Directions.Right));
+            Say('n', "cage", Holding("chest", Holding("box")));
+            var sandbox = Set(Laid(new[] { ">n" }));
+            var result = sandbox.Destroy(0);
+            Assert.IsTrue(result.Legal);
+            var opened = result.Events.Where(e => e.Kind == EventKind.Released).ToList();   // 先是木箱，再是里面的箱子
+            Assert.AreEqual(2, opened.Count);
+            var acts = new List<(Entity Entity, PieceAct Act, float Time)>();
+            player.Acted += (piece, act, _) => acts.Add((player.OwnerOf(piece), act, now));
+            Watch(result.Events, Frame);
+            float TimeOf(Entity entity, PieceAct act) => acts.Single(one => one.Entity == entity && one.Act == act).Time;
+            Assert.AreEqual(TimeOf(opened[0].Entity, PieceAct.Die), TimeOf(opened[1].Entity, PieceAct.Release));
+            Assert.GreaterOrEqual(TimeOf(opened[1].Entity, PieceAct.Die), TimeOf(opened[1].Entity, PieceAct.Release) + Timing.Grow);
+            CollectionAssert.IsEmpty(player.Pieces);
+        }
+
         /// <summary>连壳带里面的一起被顶替：都等新的落下来才没有，里面的不会闪一下；它是炸弹，照样炸。</summary>
         [Test]
         public void A_shell_is_replaced_together_with_what_is_in_it()

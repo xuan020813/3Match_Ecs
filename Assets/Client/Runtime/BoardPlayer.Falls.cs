@@ -7,8 +7,8 @@ namespace Match3.Client
 {
     /// <summary>
     /// 排一批下落。整批照同一个时钟走，核心说走完第几步，就查 <see cref="BoardTiming.Fall"/> 是多久：一路直落的越来越快，一前一后的始终隔着一格。
-    /// <para>要经过的格子还被占着，这一段就推迟到它空出来；走进别人让出来的格子的，至少和那一颗推迟得一样多，自己后面的几段也是。
-    /// 所以谁也不会撞上谁，没有关系的照常掉。</para>
+    /// <para>自己还有事没演完，或者要经过的格子还被占着、还有攻击没有打到，这一段就推迟到那以后；走进别人让出来的格子的，至少和那一颗推迟得一样多，自己后面的几段也是。
+    /// 所以谁也不会撞上谁，没有关系的照常掉。勾了 <see cref="BoardTiming.FallsWaitForAll"/> 的，时钟从这一轮全部打完才开始走。</para>
     /// <para>从顶上补进来的，还没进棋盘就看得见。补充口在棋盘中间的，上面有别的棋子、有洞，所以只画补充口上边以下的那一截。</para>
     /// </summary>
     public sealed partial class BoardPlayer
@@ -35,11 +35,14 @@ namespace Match3.Client
             public bool Last;
         }
 
+        Due clock;   // 这一批的时钟从什么时候开始走
+
         /// <summary>排好从第 <paramref name="i"/> 个事件开始的一批下落，返回排到了哪里。</summary>
         int PlanFalls(IReadOnlyList<GameEvent> events, int i)
         {
             var legs = new List<Leg>();
             for (; i < events.Count && Falls(events[i]); i++) legs.Add(LegOf(events[i]));
+            clock = timing.FallsWaitForAll ? settled.As(WaitKind.Rest) : begin;
             var waits = new List<(Leg Before, Leg After)>();   // 后一个至少和前一个推迟得一样多
             Link(legs, waits);
             for (bool changed = true; changed;)
@@ -47,22 +50,32 @@ namespace Match3.Client
                 changed = false;
                 foreach (var (before, after) in waits)
                 {
-                    if (before.Delay <= after.Delay) continue;
-                    (after.Delay, after.Held) = (before.Delay, before.Held);
-                    changed = true;
+                    float delay = after.Delay;
+                    if (before.Delay > after.Delay) (after.Delay, after.Held) = (before.Delay, before.Held);
+                    if (!WaitsForAll && before.Delay > 0f) Hold(after, before.Held);   // 也不能比那件事还早动身
+                    changed |= after.Delay > delay;
                 }
             }
 
-            begin = Due.Last(settled, last);
             foreach (var leg in legs)
             {
                 float start = TimeOf(leg, leg.From), end = TimeOf(leg, leg.To);
-                var due = Due.Both(settled.As(WaitKind.Rest).Until(settled + timing.Fall(leg.From)), leg.Held.Until(start));
+                var due = Due.Both(clock.Until(clock + timing.Fall(leg.From)), leg.Held.Until(start));
                 if (leg.Before != null) due = Due.Both(due, leg.Before.Done);
                 leg.Done = Plan(due.Exactly(start), leg.Event.Entity, leg.Event.Kind == EventKind.Fell ? leg.Event.From : leg.Event.To, PieceAct.Drop, time => Fall(leg, time, end), end - start).Until(end);
-                begin = Due.Last(begin, leg.Done);
             }
-            last = begin = begin.As(WaitKind.Rest);
+            last = Due.Last(settled, last);
+            foreach (var leg in legs) last = Due.Last(last, leg.Done);
+            if (timing.RoundsWaitForAll) last = begin = last.As(WaitKind.Rest);
+            else foreach (var leg in legs)
+            {
+                latest = leg.Done;
+                foreach (var (cell, _) in PathOf(leg))
+                {
+                    Occupy(leg.Event.Entity, cell, leg.Done);
+                    Bar(cell, leg.Done);
+                }
+            }
             return i;
         }
 
@@ -78,34 +91,52 @@ namespace Match3.Client
         }
 
         /// <summary>前一段到的时间和后一段动身的时间要算得分毫不差，所以都从这里来。</summary>
-        float TimeOf(Leg leg, int step) => settled + leg.Delay + timing.Fall(step);
+        float TimeOf(Leg leg, int step) => clock + leg.Delay + timing.Fall(step);
+
+        /// <summary>时钟开始走的时候，前面的全都打完、落稳了，只剩刚消失的还占着格子。</summary>
+        bool WaitsForAll => timing.FallsWaitForAll && timing.RoundsWaitForAll;
+
+        /// <summary>到 <paramref name="until"/> 才能动身。</summary>
+        void Hold(Leg leg, Due until)
+        {
+            float delay = until - clock - timing.Fall(leg.From);
+            if (delay <= leg.Delay) return;
+            (leg.Delay, leg.Held) = (delay, until);
+            // 减了再加回来会差一点点。早了一点点也不行：它上一段还没有走完，两段就抢着摆它的位置。
+            if (!WaitsForAll) for (float more = 1e-5f; TimeOf(leg, leg.From) < until; more *= 2f) leg.Delay += more;
+        }
+
+        /// <summary>到 <paramref name="until"/> 为止，下落的不能进这一格。</summary>
+        void Bar(int cell, Due until) => barred[cell] = Due.Last(barred[cell], until);
 
         /// <summary>看清楚谁跟着谁，和各自经过的格子什么时候空出来。</summary>
         void Link(List<Leg> legs, List<(Leg Before, Leg After)> waits)
         {
-            var latest = new Dictionary<int, Leg>();   // 实体 → 它的上一段
+            var newest = new Dictionary<int, Leg>();   // 实体 → 它的上一段
             var left = new List<(int Step, Leg Leg)>[state.Board.CellCount];   // 每一格：棋子层的哪几段从这里走开，走完第几步时动身
             foreach (var leg in legs)
             {
-                if (latest.TryGetValue(leg.Event.Entity.Id, out var before)) waits.Add((before, leg));
+                if (newest.TryGetValue(leg.Event.Entity.Id, out var before)) waits.Add((before, leg));
                 leg.Before = before;
-                latest[leg.Event.Entity.Id] = leg;
+                newest[leg.Event.Entity.Id] = leg;
+                if (!WaitsForAll) Hold(leg, ReadyOf(leg.Event.Entity));
                 if (leg.Piece.Layer != Layer.Main) continue;
                 foreach (var (cell, step) in PathOf(leg))
                 {
-                    var free = holds.Until(cell);
-                    float delay = free - settled - timing.Fall(leg.From);
-                    if (delay > leg.Delay) (leg.Delay, leg.Held) = (delay, free.As(WaitKind.Cell));
+                    Hold(leg, holds.Until(cell).As(WaitKind.Cell));
+                    if (!WaitsForAll) Hold(leg, barred[cell].As(WaitKind.Cell));
                     if (step < leg.To) (left[cell] ??= new List<(int, Leg)>()).Add((step, leg));
                 }
             }
-            foreach (var leg in latest.Values) leg.Last = true;
+            foreach (var leg in newest.Values) leg.Last = true;
 
             foreach (var leg in legs)
             {
                 if (leg.Piece.Layer != Layer.Main)   // 跟着走的覆盖物，和托着它的那一颗分不开
                 {
-                    waits.Add((left[leg.Event.From].Single(one => one.Step == leg.From).Leg, leg));
+                    var carrier = left[leg.Event.From].Single(one => one.Step == leg.From).Leg;
+                    waits.Add((carrier, leg));
+                    if (!WaitsForAll) waits.Add((leg, carrier));   // 它自己还有事没演完，托着它的也要等
                     continue;
                 }
                 foreach (var (cell, step) in PathOf(leg))

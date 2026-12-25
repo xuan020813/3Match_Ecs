@@ -32,6 +32,7 @@ namespace Match3.Tests.EditMode
         Transform root;
         BoardPlayer player;
         BoardRunner runner;
+        BoardTiming pace;   // player 用的那一份
         Goal[] goals;   // 下一次点击用的关卡目标
 
         // 开局时在哪一格的棋子，什么时候做了什么。
@@ -64,7 +65,7 @@ namespace Match3.Tests.EditMode
             scene = EditorSceneManager.NewPreviewScene();
             root = new GameObject("Board").transform;
             SceneManager.MoveGameObjectToScene(root.gameObject, scene);
-            player = new BoardPlayer(root, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
+            player = new BoardPlayer(root, Cell, Ground, Color.white, Color.white, pace = new BoardTiming(), views, preparedFx: 0);
             player.Acted += (piece, act, seconds) =>
             {
                 all.Add((piece, act, now, seconds));
@@ -128,10 +129,14 @@ namespace Match3.Tests.EditMode
 
         float TimeOf(int x, int y, PieceAct act) => acts.First(one => one.Place == new Vector2Int(x, y) && one.Act == act).Time;
 
-        /// <summary>点无人机，十字炸到彩球：彩球还在射，无人机已经飞出去，打完了远处的箱子。下落等两边都完。</summary>
+        /// <summary>
+        /// 点无人机，十字炸到彩球：彩球还在射，无人机已经飞出去，打完了远处的箱子。十字空出来的那一列马上就掉，彩球要射的那一列等它射完。
+        /// 选了等全盘的，每一列都等到彩球射完。
+        /// </summary>
         [Test]
-        public void A_drone_does_not_wait_for_a_ball_that_is_none_of_its_business()
+        public void A_drone_does_not_wait_for_a_ball_that_is_none_of_its_business([Values] bool all)
         {
+            WaitForAll(falls: all);
             Click(1, 2,
                 "xYGBYG",
                 "YGBGRB",
@@ -144,7 +149,8 @@ namespace Match3.Tests.EditMode
             Assert.Less(TimeOf(1, 2, PieceAct.Hit), over - 0.5f);
             Assert.AreEqual(TimeOf(1, 2, PieceAct.Hit), TimeOf(0, 0, PieceAct.Hurt), Frame / 2f, "箱子没有死，被打中的那一刻要换样子");
             Assert.Greater(over, 1.5f, "彩球要射七根");
-            Assert.GreaterOrEqual(acts.Where(one => one.Act == PieceAct.Drop).Min(one => one.Time), over);
+            Assert.AreEqual(!all, TimeOf(1, 0, PieceAct.Drop) < 0.5f);
+            foreach (var drop in acts.Where(one => one.Act == PieceAct.Drop && (all || one.Place.x == 5))) Assert.GreaterOrEqual(drop.Time, over, "第 " + drop.Place + " 格的");
         }
 
         /// <summary>箱子挨着被射中的，要先受溅射，才轮到无人机打它：早早起飞，慢慢飞，射完的那一刻落地。</summary>
@@ -319,7 +325,7 @@ namespace Match3.Tests.EditMode
 
         static Entity Main(GameState state, int cell) => state.Board.At(Layer.Main, cell);
 
-        /// <summary>炸弹死后放出两个：一起起飞，走抛物线，盖在别的上面，同时落地；被顶替的等落到了才不见。都落地了才开始下落。</summary>
+        /// <summary>炸弹死后放出两个：一起起飞，走抛物线，盖在别的上面，同时落地；被顶替的等落到了才不见。要落到的那两列，落地了才开始下落。</summary>
         [Test]
         public void Released_pieces_fly_together_and_take_the_place_of_others_when_they_land()
         {
@@ -352,7 +358,7 @@ namespace Match3.Tests.EditMode
             Assert.AreEqual(2, all.Count(one => one.Act == PieceAct.Land && one.Time == TimeOf(6, 0, PieceAct.Die) && flights.Any(flight => flight.Piece == one.Piece)));
             Assert.That(highest, Is.InRange(0.1f, timing.ReleaseHeight), "从第 4 行飞到第 1 行，要拱到第 1 行上面");
             Assert.IsFalse(flights[0].Piece.GetComponent<SortingGroup>().enabled, "落地以后放回平常的层");
-            Assert.GreaterOrEqual(all.Where(one => one.Act == PieceAct.Drop).Min(one => one.Time), TimeOf(6, 0, PieceAct.Die));
+            foreach (var drop in acts.Where(one => one.Act == PieceAct.Drop && (one.Place.x == 6 || one.Place.x == 8))) Assert.GreaterOrEqual(drop.Time, TimeOf(6, 0, PieceAct.Die));
         }
 
         /// <summary>箱子打掉以后在原地放出一个：没有等别的，从小变大。</summary>

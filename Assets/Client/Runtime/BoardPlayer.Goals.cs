@@ -75,7 +75,7 @@ namespace Match3.Client
             {
                 foreach (var member in group.Members) if (pieces.TryGetValue(member.Id, out var piece)) piece.PlayCollected(line, e.Value, Fx);
             });
-            foreach (var member in group.Members) ready[member.Id] = Due.Last(ReadyOf(member), at);
+            foreach (var member in group.Members) Occupy(member, at);
             last = Due.Last(last, at);
         }
     }

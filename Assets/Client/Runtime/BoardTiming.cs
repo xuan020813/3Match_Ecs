@@ -3,7 +3,10 @@ using UnityEngine;
 
 namespace Match3.Client
 {
-    /// <summary>棋盘移动棋子的快慢，单位都是秒。动画和特效的快慢在各棋子的预制体上。</summary>
+    /// <summary>
+    /// 棋盘移动棋子的快慢，单位都是秒；还有哪些事要等整个棋盘。动画和特效的快慢在各棋子的预制体上。
+    /// <para>怎么等只影响播放的先后，不影响核心算出的结果。改了从下一步起就生效。</para>
+    /// </summary>
     [Serializable]
     public sealed class BoardTiming
     {
@@ -26,6 +29,14 @@ namespace Match3.Client
         [Tooltip("搬到别的格用多久，远近都一样")]
         [SerializeField, Min(0.01f)] float move = 0.2f;
 
+        [Header("要不要等整个棋盘")]
+        [Tooltip("下落。勾上：等这一轮全部打完，包括飞得最远的无人机。不勾：只等自己和要经过的格子，哪一列打完了哪一列先掉")]
+        [SerializeField] bool fallsWaitForAll = false;
+        [Tooltip("落下来以后的下一轮。勾上：等全部棋子落稳。不勾：要打的那几颗落稳了就打，别处可以还在掉")]
+        [SerializeField] bool roundsWaitForAll = false;
+        [Tooltip("说不出是哪一颗引起的，例如传送带、蔓延，回合结束时的回血、换色、重新藏。勾上：等前面的全部打完。不勾：只等它自己、要去的格子，和核心记录里排在它前面的那一件")]
+        [SerializeField] bool othersWaitForAll = false;
+
         public float Swap => swap;
         public float Merge => merge;
         public float Shrink => shrink;
@@ -34,6 +45,9 @@ namespace Match3.Client
         public float ReleaseHeight => releaseHeight;
         public float Grow => grow;
         public float Move => move;
+        public bool FallsWaitForAll => fallsWaitForAll;
+        public bool RoundsWaitForAll => roundsWaitForAll;
+        public bool OthersWaitForAll => othersWaitForAll;
         /// <summary>一次下落里，走完第几步时过了多久。一步走一行。</summary>
         public float Fall(int steps) => fall * Mathf.Sqrt(steps);
     }

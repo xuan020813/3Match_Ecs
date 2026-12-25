@@ -374,9 +374,18 @@ namespace Match3.Tests.EditMode
         [Test]
         public void Falling_pieces_never_run_into_anything([Values(Frame, 0.07f)] float frame, [Values] bool middle)
         {
+            var (slides, waits, entered) = FallAnyhow(1, 25, frame, middle);
+            Assert.Greater(slides, 300);
+            Assert.Greater(waits, 300);
+            Assert.That(entered, middle ? Is.GreaterThan(100) : Is.Zero);
+        }
+
+        /// <returns>斜着滑了几次，不是一开始就动身的几次，从中间进来了几颗。</returns>
+        (int Slides, int Waits, int Entered) FallAnyhow(ulong first, ulong last, float frame, bool middle)
+        {
             int slides = 0, waits = 0, entered = 0;
             if (middle) tweak = level => level.Entrances = Enumerable.Range(0, level.Exists.Length).Where(cell => level.Exists[cell] && (cell < level.Width || !level.Exists[cell - level.Width])).Select(cell => new Entrance(cell)).ToArray();
-            for (ulong seed = 1; seed <= 25; seed++)
+            for (ulong seed = first; seed <= last; seed++)
             {
                 var picker = new Rng(seed);
                 string[] main = Paired(Dug(Scatter("RYGBPKRYGBPK...***xx##ohv"))), cover = main.Select(row => string.Concat(row.Select(mark => mark == ' ' || picker.Range(5) > 0 ? '.' : "ilkk"[picker.Range(4)]))).ToArray();
@@ -396,9 +405,7 @@ namespace Match3.Tests.EditMode
 
                 string[] Scatter(string letters) => Enumerable.Range(0, 8).Select(y => string.Concat(Enumerable.Range(0, 7).Select(x => letters[picker.Range(letters.Length)]))).ToArray();
             }
-            Assert.Greater(slides, 300);
-            Assert.Greater(waits, 300);
-            Assert.That(entered, middle ? Is.GreaterThan(100) : Is.Zero);
+            return (slides, waits, entered);
         }
 
         /// <summary>挖掉固定的几格。</summary>
