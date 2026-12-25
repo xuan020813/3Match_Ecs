@@ -43,6 +43,9 @@ namespace Match3.Client.Editor
                 StripUnityVersion = true,
                 BuiltinShadersBundleName = DefaultPackRule.CreateShadersPackRuleResult()
                     .GetBundleName(GameAssets.PackageName, AssetBundleCollectorSettingData.Setting.UniqueBundleName),
+                // 脚本单独一个包。不分出来的话，有的棋子资产会找不到自己是哪个脚本，从资源包里载入不了。
+                MonoScriptsBundleName = DefaultPackRule.CreateMonosPackRuleResult()
+                    .GetBundleName(GameAssets.PackageName, AssetBundleCollectorSettingData.Setting.UniqueBundleName),
             }, enableLog: true);
             if (!result.Success) throw new InvalidOperationException("打资源包失败：" + result.ErrorInfo);
 

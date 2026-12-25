@@ -18,7 +18,7 @@ namespace Match3.Client
     /// <summary>
     /// 资源的唯一入口。能热更的资源都在 <see cref="Root"/> 下，打成 YooAsset 资源包，不放 Resources。
     /// 位置写相对 <see cref="Root"/> 的路径，带扩展名，例如 <c>Pieces/fruit.asset</c>。
-    /// <para>加载过的一直留着，<see cref="Dispose"/> 时一起放掉。</para>
+    /// <para>加载过的一直留着，<see cref="Dispose"/> 时一起放掉。同一时间只能开着一份：再开会先把上一份剩下的清干净，一关一关玩下去才不会越占越多。</para>
     /// </summary>
     public sealed class GameAssets : IDisposable
     {
@@ -43,6 +43,7 @@ namespace Match3.Client
             if (!YooAssets.Initialized) YooAssets.Initialize();
             var package = YooAssets.TryGetPackage(PackageName) ?? YooAssets.CreatePackage(PackageName);
             if (package.InitializeStatus != EOperationStatus.Succeed) await Finish(package.InitializeAsync(Parameters(source, server)), "打开资源包");
+            if (package.PackageValid) await Finish(package.UnloadAllAssetsAsync(), "清掉上一次的资源");
             var version = package.RequestPackageVersionAsync();
             await Finish(version, "查询资源版本");
             await Finish(package.UpdatePackageManifestAsync(version.PackageVersion), "读取资源清单");
@@ -74,6 +75,7 @@ namespace Match3.Client
         {
             foreach (var handle in handles.Values) handle.Release();
             handles.Clear();
+            package.UnloadUnusedAssetsAsync();   // 放掉只是不再用，图还在内存里。互相引用的包这样卸不掉，要等下次打开时一起清
         }
 
         static async Task Finish(AsyncOperationBase operation, string what)

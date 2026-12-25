@@ -50,6 +50,22 @@ namespace Match3.Tests.PlayMode
             Debug.Log("录像：" + play.SaveReplay());
         }
 
+        /// <summary>图很占内存，所以只载入这一关可能出现的棋子，别的放底板。带着 key 才会换成的也要有，重开时换 key 不用重新载入。</summary>
+        [UnityTest, Timeout(60000)]
+        public IEnumerator Only_the_pieces_this_level_can_use_are_loaded()
+        {
+            yield return SceneManager.LoadSceneAsync("Play");
+            var play = Object.FindAnyObjectByType<PlayController>();
+            for (float limit = Time.realtimeSinceStartup + 30f; play.State == null && Time.realtimeSinceStartup < limit;) yield return null;
+            Assert.IsNotNull(play.State, "资源没有载入");
+            var loaded = (LevelAssets)typeof(PlayController).GetField("loaded", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(play);
+            var used = PiecesInPlay.Of(loaded.Config, anyKey: true);
+            Assert.IsTrue(used.Any(piece => loaded.Config.Pieces[piece].Id == "super-rainbow"));
+            Assert.Less(used.Count, loaded.Config.Pieces.Count / 2);
+            string fallback = System.IO.Path.GetFileNameWithoutExtension(LevelAssets.Fallback);
+            for (int i = 0; i < loaded.Views.Count; i++) Assert.AreEqual(used.Contains(i), loaded.Views[i].name != fallback, loaded.Config.Pieces[i].Id);
+        }
+
         /// <summary>把其中一格的占用调长：只有这一列晚掉，别的列照常。</summary>
         [UnityTest, Timeout(60000)]
         public IEnumerator A_held_cell_only_delays_its_own_column()

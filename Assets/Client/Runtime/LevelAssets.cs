@@ -14,7 +14,7 @@ namespace Match3.Client
     public sealed class LevelAssets
     {
         const string ContentTag = "content", ContentFolder = "Content/", PieceTag = "piece";
-        /// <summary>没有预制体的棋子用它，也就是什么都没有配的底板，只有边框和名字。</summary>
+        /// <summary>没有预制体的、没有载入的棋子用它，也就是什么都没有配的底板，只有边框和名字。</summary>
         public const string Fallback = "Art/Pieces/Common/Fallback/Fallback.prefab";
         /// <summary>草地、出口、出生格的图。</summary>
         public const string GroundPlace = "Art/Pieces/Common/Ground/Ground.prefab";
@@ -22,41 +22,47 @@ namespace Match3.Client
         LevelAssets(GameConfig config, IReadOnlyList<PieceView> views, BoardGround ground) { Config = config; Views = views; Ground = ground; }
 
         public GameConfig Config { get; }
-        /// <summary>和 <see cref="GameConfig.Pieces"/> 一一对应。</summary>
+        /// <summary>和 <see cref="GameConfig.Pieces"/> 一一对应。这一关不会出现的没有载入，放的是底板。</summary>
         public IReadOnlyList<PieceView> Views { get; }
         public BoardGround Ground { get; }
 
         public static async Task<LevelAssets> LoadAsync(GameAssets assets, string level)
         {
-            // 规则和全部棋子都要读，关卡只读要玩的这一关。后端读的是同一批文件。
-            var files = new Dictionary<string, string>();
-            foreach (var path in assets.Tagged(ContentTag))
-            {
-                string name = Path.ChangeExtension(path.Substring(ContentFolder.Length), null);
-                if (name.StartsWith("levels/", StringComparison.Ordinal) && name != "levels/" + level) continue;
-                files.Add(name, (await assets.LoadAsync<TextAsset>(path)).text);
-            }
-            var config = new ContentPack(files).Level(level);
-            return new LevelAssets(config, await LoadViewsAsync(assets, config.Pieces), await LoadGroundAsync(assets));
+            // 规则和全部棋子都要读，关卡只读要玩的这一关。后端读的是同一批文件。一起读：一个一个等的话，一帧只读得到一个。
+            var paths = assets.Tagged(ContentTag).ToDictionary(path => Path.ChangeExtension(path.Substring(ContentFolder.Length), null));
+            var names = paths.Keys.Where(name => !name.StartsWith("levels/", StringComparison.Ordinal) || name == "levels/" + level).ToList();
+            var texts = await Task.WhenAll(names.Select(name => assets.LoadAsync<TextAsset>(paths[name])));
+            var config = new ContentPack(names.Zip(texts, (name, file) => new KeyValuePair<string, string>(name, file.text))).Level(level);
+            var views = LoadViewsAsync(assets, config.Pieces, PiecesInPlay.Of(config, anyKey: true));
+            var ground = LoadGroundAsync(assets);
+            return new LevelAssets(config, await views, await ground);
         }
 
         public static async Task<BoardGround> LoadGroundAsync(GameAssets assets) => (await assets.LoadAsync<GameObject>(GroundPlace)).GetComponent<BoardGround>();
 
         /// <summary>每种棋子的预制体，和 <paramref name="pieces"/> 一一对应。</summary>
-        public static async Task<IReadOnlyList<PieceView>> LoadViewsAsync(GameAssets assets, IReadOnlyList<PieceDef> pieces)
+        /// <param name="used">只载入这几种，别的放底板：图很占内存。不给就是全部。</param>
+        public static async Task<IReadOnlyList<PieceView>> LoadViewsAsync(GameAssets assets, IReadOnlyList<PieceDef> pieces, ICollection<int> used = null)
         {
             var places = new Dictionary<string, string>();   // 棋子资产按目录放，只有文件名是编号
             foreach (var path in assets.Tagged(PieceTag)) places[Path.GetFileNameWithoutExtension(path)] = path;
-            return await Task.WhenAll(pieces.Select(piece => LoadView(assets, piece.Id, places)));
+            return await Task.WhenAll(pieces.Select((piece, i) => used == null || used.Contains(i) ? LoadView(assets, piece.Id, places) : LoadFallback(assets)));
         }
 
         static async Task<PieceView> LoadView(GameAssets assets, string id, IReadOnlyDictionary<string, string> places)
         {
             if (!places.TryGetValue(id, out string place)) throw new InvalidOperationException("找不到棋子 " + id + " 的资产。");
             var piece = await assets.LoadAsync<PieceAsset>(place);
-            var prefab = piece.Prefab != null ? piece.Prefab : await assets.LoadAsync<GameObject>(Fallback);
+            if (piece.Prefab == null) return await LoadFallback(assets);
+            if (piece.Prefab.TryGetComponent(out PieceView view)) return view;
+            throw new InvalidOperationException("棋子 " + id + " 的预制体 " + piece.Prefab.name + " 上没有 PieceView。");
+        }
+
+        static async Task<PieceView> LoadFallback(GameAssets assets)
+        {
+            var prefab = await assets.LoadAsync<GameObject>(Fallback);
             if (prefab.TryGetComponent(out PieceView view)) return view;
-            throw new InvalidOperationException("棋子 " + id + " 的预制体 " + prefab.name + " 上没有 PieceView。");
+            throw new InvalidOperationException("底板 " + Fallback + " 上没有 PieceView。");
         }
     }
 }
