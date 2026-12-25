@@ -13,7 +13,8 @@ namespace Match3.Tests
     /// </summary>
     public class LegacyLevelTests
     {
-        static readonly IReadOnlyList<PieceDef> Pieces = new ContentPack(ContentFiles.FromDirectory(Repo.Path("Assets/HotUpdate/Content"))).PieceDefs;
+        static readonly ContentPack Pack = new ContentPack(ContentFiles.FromDirectory(Repo.Path("Assets/HotUpdate/Content")));
+        static readonly IReadOnlyList<PieceDef> Pieces = Pack.PieceDefs;
 
         const string RedGreen = "{ \"type\": \"1\", \"amount\": 20 }, { \"type\": \"2\", \"amount\": 20 }";
         const string Exit = "77,1", FrogExit = "101,1";
@@ -135,9 +136,21 @@ namespace Match3.Tests
             var level = Whole(Text("", Cell(3, 7, "51,1,5,1"), Cell(4, 7, "51,1,5,7"), Cell(3, 5, "58,1")));
             Assert.Equal((2, 3, 20, "试", ""), (level.Width, level.Height, level.Moves, level.Name, level.Id));
             Assert.Equal(new[] { true, true, false, false, true, false }, level.Exists);
-            Assert.Equal(new[] { "0,0 fruit 开局颜色=Red", "2,0 bomb" }, Show(level));
-            Assert.Equal(new[] { 1 }, level.RandomCells);
+            Assert.Equal(new[] { "0,0 fruit 开局颜色=Red", "0,1 fruit", "2,0 bomb" }, Show(level));
             Assert.Equal("fruit", Pieces[Assert.Single(level.Spawns).Piece].Id);
+        }
+
+        /// <summary>颜色随机的水果一定是水果。写成「随机」的格子会照「补充」抽，往「补充」里加了别的，开局就不一样了。</summary>
+        [Fact]
+        public void A_fruit_of_any_color_stays_a_fruit()
+        {
+            var level = Whole(Text("", Cell(0, 0, "51,1,5,7"), Cell(1, 0, "51,1,5,7"), Cell(2, 0, "51,1,5,7")));
+            Assert.Equal(new[] { "0,0 fruit", "0,1 fruit", "0,2 fruit" }, Show(level));
+            Assert.Empty(level.RandomCells);
+
+            level.Spawns = new[] { new SpawnWeight(Pieces.ToList().FindIndex(piece => piece.Id == "bomb"), 1) };
+            var state = new BoardRunner().NewGame(new GameConfig(Pieces, Pack.BoardRules, level, "v"), 1);
+            Assert.All(Enumerable.Range(0, 3), cell => Assert.Equal("fruit", Pieces[state.World.Get<Unit>(state.Board.At(Layer.Main, cell)).Piece].Id));
         }
 
         /// <summary>每一种写法：旧编号，后来改成标签的，单独设的。</summary>
@@ -455,8 +468,7 @@ namespace Match3.Tests
             var coins = Assert.Single(lost);
             Assert.Equal("金币", coins.Title);
             Assert.Equal("我们还没有金币；随机的颜色里原来每 50 份有 10 份是金币，现在由别的颜色照比例分；金币颜色的棋子改成了随机颜色：第 1 行第 1、3 格；金币颜色的木箱改成了普通的木箱：第 1 行第 2 格；目标里原来要收集 30 个金币，去掉了", coins.Detail);
-            Assert.Equal(new[] { "0,1 crate 开局血量=1" }, Show(level));
-            Assert.Equal(new[] { 0, 2 }, level.RandomCells);
+            Assert.Equal(new[] { "0,0 fruit", "0,1 crate 开局血量=1", "0,2 fruit" }, Show(level));
             Assert.Equal(new[] { "fruit Cleared 5 Red" }, ShowGoals(level));
             Assert.Equal(Colors.None, level.ColorShares.Left);
         }

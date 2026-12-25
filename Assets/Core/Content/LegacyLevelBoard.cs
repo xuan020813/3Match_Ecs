@@ -51,18 +51,13 @@ namespace Match3.Content
             AddHarvesters();
             Hold();
 
-            var random = new List<int>();
             var placements = new List<Placement>();
             var taken = new Dictionary<Layer, Put[]>();
             foreach (var layer in puts.GroupBy(put => put.Made.Def.Layer))
             {
                 taken[layer.Key] = new Put[level.Exists.Length];
                 foreach (var put in layer.OrderBy(GivesWay))
-                {
-                    if (!Take(put, taken[layer.Key])) continue;
-                    if (put.Made.IsRandomFruit) random.Add(CellOf(put.X, put.Y));
-                    else placements.Add(new Placement(put.Made.Index, CellOf(put.X, put.Y), put.Made.Openings));
-                }
+                    if (Take(put, taken[layer.Key])) placements.Add(new Placement(put.Made.Index, CellOf(put.X, put.Y), put.Made.Openings));
             }
             if (taken.TryGetValue(Layer.Ground, out var ground))
                 foreach (var old in file.Pieces.Where(old => old.Code == LegacyCode.Grass && ground[CellOf(old.X, old.Y)] != null))
@@ -71,7 +66,6 @@ namespace Match3.Content
                     lost.Add("叠在一起的棋子", "草地和" + ground[CellOf(old.X, old.Y)].Made.Def.Name + "叠在一格，我们只能留一样，去掉了草地", old);
                 }
             level.Placements = placements.OrderBy(p => made.LayerOf(p.Piece)).ThenBy(p => p.Cell).ToList();   // 和读取器读出来的先后一样
-            level.RandomCells = random.OrderBy(cell => cell).ToList();
             level.ExitCells = exits.ToList();
             level.BirthCells = births.ToList();
             level.WaterCells = waters.ToList();

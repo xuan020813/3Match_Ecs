@@ -30,7 +30,7 @@ namespace Match3.Content
         public int Index { get; }
         public PieceDef Def { get; }
         public Opening[] Openings => openings.ToArray();
-        /// <summary>随机颜色的水果，和「随机放棋子的格子」是一回事。</summary>
+        /// <summary>颜色随机的水果。它和 <see cref="LevelDef.RandomCells"/> 不是一回事：那种格子照「补充」抽，不一定是水果。</summary>
         public bool IsRandomFruit => Def.Id == LegacyPieces.Fruit && openings.Count == 0;
 
         public bool Has<T>() where T : unmanaged => Def.Components.TryGet(out T _);
