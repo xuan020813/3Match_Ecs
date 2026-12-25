@@ -10,7 +10,8 @@ namespace Match3.Client
     /// <summary>
     /// 挂在棋子预制体的根上。自己不管长什么样，只把棋盘播到的时刻转给同一个物体上的 <see cref="PieceViewPart"/>，
     /// 并保证同一时间只播一个动画。
-    /// <para>固定三层：根由棋盘移动，停在自己占的那块地方的正中；子物体 <c>Gem</c> 由交换、下落这些动画动；再里面是 <see cref="LookView"/> 选出来的外观。</para>
+    /// <para>固定三层：根由棋盘移动，停在自己占的那块地方的正中；子物体 <c>Gem</c> 由交换、下落这些动画动；再里面是 <see cref="LookView"/> 选出来的外观。
+    /// 图没有对准格子的，在预制体里挪 <c>Gem</c>，也可以转、缩放，对这种棋子的全部外观都算数。</para>
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PieceView : MonoBehaviour
@@ -36,10 +37,12 @@ namespace Match3.Client
         [System.NonSerialized] PieceViewPart[] parts, acting;
         PieceDef shown;
         LookView look;
+        Transform stand;                 // 外观放在这里面
         SortingGroup group;              // 整个并成一组来排画的先后；棋子层平常用不着，各种图和特效各有各的先后
         readonly Dictionary<(AnimationClip, float), string> guests = new Dictionary<(AnimationClip, float), string>();   // 别的棋子让它播的，登记以后叫什么
 
         public Transform Gem => gem;
+        internal Transform Stand => stand;
         public LookView Look => look;
         /// <summary>第几次上场。棋子物体会重复使用，靠它认出是不是还是那一颗。</summary>
         internal int Life { get; private set; }
@@ -54,9 +57,24 @@ namespace Match3.Client
         public void Prepare()
         {
             if (parts != null) return;
+            stand = Settle();
             look = GetComponent<LookView>();
             acting = parts = GetComponents<PieceViewPart>().OrderBy(part => part is FallbackView).ToArray();   // 占位的放最后，别的都摆好了才知道要不要它
             foreach (var part in parts) part.Attach(this);
+        }
+
+        /// <summary>
+        /// 预制体里挪过 <c>Gem</c> 的，挪了多少改放在它里面的一层上，外观就放在那一层里。
+        /// 不能留在 <c>Gem</c> 上：动画写的是它从原位动到哪里，一播就没了。
+        /// </summary>
+        Transform Settle()
+        {
+            if (gem.localPosition == Vector3.zero && gem.localRotation == Quaternion.identity && gem.localScale == Vector3.one) return gem;
+            var inner = new GameObject("Offset").transform;
+            inner.SetParent(gem, false);
+            (inner.localPosition, inner.localRotation, inner.localScale) = (gem.localPosition, gem.localRotation, gem.localScale);
+            (gem.localPosition, gem.localRotation, gem.localScale) = (Vector3.zero, Quaternion.identity, Vector3.one);
+            return inner;
         }
 
         /// <summary>成为这种棋子、这一颗的颜色、方向和血量的样子，回到没有动画的状态。</summary>

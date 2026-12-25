@@ -27,7 +27,8 @@ namespace Match3.Authoring.Editor
             public string NeededBy;
         }
 
-        readonly PreviewPanel preview = new PreviewPanel();
+        readonly PieceEdits edits;
+        readonly PreviewPanel preview;
         readonly Dictionary<GameObject, string> names = new Dictionary<GameObject, string>();
         List<Card> cards = new List<Card>();
         List<GameObject> parents;   // 可以沿用哪些
@@ -35,6 +36,12 @@ namespace Match3.Authoring.Editor
         SerializedObject common;
         LookTable looks;
         Vector2 scroll;
+
+        public PrefabPane(PieceEdits edits)
+        {
+            this.edits = edits;
+            preview = new PreviewPanel(edits);
+        }
 
         /// <summary>预览正在播，窗口要不停重画。</summary>
         public bool Playing => preview.Playing;
@@ -56,7 +63,7 @@ namespace Match3.Authoring.Editor
             }
             if (Event.current.type == EventType.Layout)
             {
-                PiecePrefab.Sync(piece, undoable: false);   // 在别处改过数据，或者撤销过
+                if (PiecePrefab.Sync(piece, undoable: false)) edits.Look(piece);   // 在别处改过数据，或者撤销过
                 Collect(piece, root);
             }
             DrawParent(piece.Prefab);

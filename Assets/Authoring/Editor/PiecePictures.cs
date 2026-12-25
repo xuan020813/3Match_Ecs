@@ -18,8 +18,11 @@ namespace Match3.Authoring.Editor
         const float Detail = 2f;
 
         readonly Dictionary<PieceAsset, (int Version, Texture2D Picture)> made = new Dictionary<PieceAsset, (int, Texture2D)>();
+        readonly PieceEdits edits;
         PieceAsset wanted;
         int wantedPixels;
+
+        public PiecePictures(PieceEdits edits) { this.edits = edits; }
 
         /// <summary>还没有画好就先空着，记下来等 <see cref="MakeNext"/>。</summary>
         public void Draw(Rect rect, PieceAsset piece)
@@ -28,7 +31,7 @@ namespace Match3.Authoring.Editor
             bool has = made.TryGetValue(piece, out var last) && last.Picture != null;
             if (has) GUI.DrawTexture(rect, last.Picture);
             else EditorGUI.DrawRect(rect, new Color(0.5f, 0.5f, 0.5f, 0.18f));
-            if (wanted != null || piece.HasBrokenCards || has && last.Version == VersionOf(piece)) return;
+            if (wanted != null || piece.HasBrokenCards || has && last.Version == edits.VersionOf(piece)) return;
             wanted = piece;
             wantedPixels = Mathf.CeilToInt(rect.width * EditorGUIUtility.pixelsPerPoint * Detail);
         }
@@ -41,7 +44,7 @@ namespace Match3.Authoring.Editor
             wanted = null;
             var picture = PreviewStage.PictureOf(piece, wantedPixels);
             if (made.TryGetValue(piece, out var last)) Object.DestroyImmediate(last.Picture);
-            made[piece] = (VersionOf(piece), picture);
+            made[piece] = (edits.VersionOf(piece), picture);
             return true;
         }
 
@@ -58,10 +61,5 @@ namespace Match3.Authoring.Editor
         }
 
         public void Dispose() => Refresh(Array.Empty<PieceAsset>());
-
-        /// <summary>数据、预制体和外观一共改过几次。</summary>
-        public static int VersionOf(PieceAsset piece)
-            => EditorUtility.GetDirtyCount(piece) + PiecePrefab.FilesOf(piece.Prefab).Sum(file =>
-                EditorUtility.GetDirtyCount(file) + file.GetComponentsInChildren<Component>(true).Where(component => component != null).Sum(EditorUtility.GetDirtyCount));
     }
 }

@@ -12,10 +12,20 @@ namespace Match3.Authoring.Editor
     /// <summary>固定文件夹里的全部棋子资产：列出、新建、删除、分目录、存盘。目录就是子文件夹，写相对路径，最外层是空字符串。</summary>
     public static class PieceLibrary
     {
+        static List<PieceAsset> all;   // 找一遍要一两毫秒，画一次窗口要问很多次，所以记着
+
+        /// <summary>按编号排。</summary>
         public static List<PieceAsset> All()
-            => AssetDatabase.FindAssets("t:" + nameof(PieceAsset), new[] { PieceAsset.Folder })
-                .Select(guid => AssetDatabase.LoadAssetAtPath<PieceAsset>(AssetDatabase.GUIDToAssetPath(guid)))
-                .Where(piece => piece != null).OrderBy(piece => piece.name, StringComparer.Ordinal).ToList();
+        {
+            if (all == null || all.Exists(piece => piece == null))
+                all = AssetDatabase.FindAssets("t:" + nameof(PieceAsset), new[] { PieceAsset.Folder })
+                    .Select(guid => AssetDatabase.LoadAssetAtPath<PieceAsset>(AssetDatabase.GUIDToAssetPath(guid)))
+                    .Where(piece => piece != null).OrderBy(piece => piece.name, StringComparer.Ordinal).ToList();
+            return all.ToList();
+        }
+
+        /// <summary>工程里的文件动过，记着的不算数了。</summary>
+        internal static void Forget() => all = null;
 
         /// <summary>这个编号为什么不能用；能用就是 null。</summary>
         public static string ProblemWithId(string id)
@@ -127,9 +137,31 @@ namespace Match3.Authoring.Editor
         // ---- 存盘 ----
 
         /// <summary>棋子、它的预制体或外观改过，还没有存盘。</summary>
-        public static bool IsUnsaved(PieceAsset piece)
-            => EditorUtility.IsDirty(piece) || PiecePrefab.FilesOf(piece.Prefab).Any(file =>
-                EditorUtility.IsDirty(file) || file.GetComponentsInChildren<Component>(true).Any(component => component != null && EditorUtility.IsDirty(component)));
+        public static bool IsUnsaved(PieceAsset piece) => EditsOf(piece).Unsaved;
+
+        static readonly List<Component> parts = new List<Component>();   // 反复用同一个，免得每次都留下一堆垃圾
+
+        /// <summary>数据、预制体和外观一共改过几次，有没有还没存盘的。要翻遍里面的全部组件，画窗口时用 <see cref="PieceEdits"/>。</summary>
+        internal static (int Version, bool Unsaved) EditsOf(PieceAsset piece)
+        {
+            int version = 0;
+            bool unsaved = false;
+            Add(piece);
+            foreach (var file in PiecePrefab.FilesOf(piece.Prefab))
+            {
+                Add(file);
+                file.GetComponentsInChildren(true, parts);
+                foreach (var part in parts) if (part != null) Add(part);
+            }
+            parts.Clear();
+            return (version, unsaved);
+
+            void Add(UnityEngine.Object one)
+            {
+                version += EditorUtility.GetDirtyCount(one);
+                unsaved = unsaved || EditorUtility.IsDirty(one);
+            }
+        }
 
         /// <summary>全部棋子、它们的预制体和外观，还有棋盘规则。存盘就会导出。</summary>
         public static void Save()

@@ -246,27 +246,39 @@ namespace Match3.Client
         public void Play(IReadOnlyList<GameEvent> events)
         {
             Busy = true;
+            StartPlan(events);
             PlanStep(events);
+            NoteMoved(events);
+            EndPlan();
             RunDue();
         }
 
         /// <summary>换了没有效果：换过去再换回来。</summary>
         public void PlaySwapBack(int from, int to)
         {
-            var a = pieces[state.Board.Top(from).Id];
-            var b = pieces[state.Board.Top(to).Id];
+            Entity one = state.Board.Top(from), other = state.Board.Top(to);
+            var a = pieces[one.Id];
+            var b = pieces[other.Id];
             Busy = true;
-            float back = now + timing.Swap;
-            agenda.Add(now, start => Swap(a, b, from, to, start));
-            agenda.Add(back, start => Swap(a, b, to, from, start));
+            StartPlan(null);
+            var back = Due.Both(Plan(new Due(now), one, from, PieceAct.Swap, start => Swap(a, b, from, to, start), timing.Swap), Note(new Due(now), other, to, PieceAct.Swap, timing.Swap)) + timing.Swap;
+            Plan(back, one, to, PieceAct.Swap, start => Swap(a, b, to, from, start), timing.Swap);
+            Note(back, other, from, PieceAct.Swap, timing.Swap);
             last = back + timing.Swap;
+            NoteFailed((one, from), (other, to));
+            EndPlan();
             RunDue();
         }
 
         /// <summary>对面的棋子换不动：原地顶一下。</summary>
         public void PlayBlocked(int from, int to)
         {
-            if (!pieces.TryGetValue(state.Board.Top(from).Id, out var piece)) return;
+            var entity = state.Board.Top(from);
+            if (!pieces.TryGetValue(entity.Id, out var piece)) return;
+            StartPlan(null);
+            Note(new Due(now), entity, from, PieceAct.Blocked);
+            NoteFailed((entity, from));
+            EndPlan();
             piece.PlayBlocked(PositionOf(to) - PositionOf(from));
             Acted?.Invoke(piece, PieceAct.Blocked, 0f);
         }
@@ -527,6 +539,7 @@ namespace Match3.Client
             piece.PlayColorsLeft(now.Colors);
             if (made) piece.PlayMade();
             pieces.Add(entity.Id, piece);
+            owners[piece] = entity;
             if (Busy) Acted?.Invoke(piece, PieceAct.Appear, 0f);   // 开局摆上去的不算
         }
 

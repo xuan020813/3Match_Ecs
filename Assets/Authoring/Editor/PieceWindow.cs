@@ -20,9 +20,16 @@ namespace Match3.Authoring.Editor
         [SerializeField] Vector2 dataScroll;
         [SerializeField] float listWidth = 200f, dataWidth;   // 数据栏是 0 就还没有拖过，跟着窗口大小走
 
-        readonly PrefabPane prefabPane = new PrefabPane();
-        readonly PiecePictures pictures = new PiecePictures();
+        readonly PieceEdits edits = new PieceEdits();
+        readonly PrefabPane prefabPane;
+        readonly PiecePictures pictures;
         UnityEditor.Editor inspector;
+
+        PieceWindow()
+        {
+            prefabPane = new PrefabPane(edits);
+            pictures = new PiecePictures(edits);
+        }
 
         [MenuItem("Match3/棋子", priority = 0)]
         static void Open()
@@ -69,13 +76,21 @@ namespace Match3.Authoring.Editor
         void Reload()
         {
             list.Reload();
+            edits.Forget();
             prefabPane.Refresh();
             pictures.Refresh(list.Pieces.ToList());
             if (!list.Pieces.Contains(selected)) selected = list.Pieces.FirstOrDefault();
         }
 
+        /// <summary>一秒十次。玩的时候不看，免得游戏跟着卡。</summary>
+        void OnInspectorUpdate()
+        {
+            if (!EditorApplication.isPlaying && edits.LookOn(list.Pieces, 2.0)) Repaint();
+        }
+
         void OnGUI()
         {
+            if (Event.current.type == EventType.Layout && selected != null) edits.Look(selected);
             DrawToolbar();
             var (listed, data) = Columns();
             using (new EditorGUILayout.HorizontalScope())
@@ -84,7 +99,7 @@ namespace Match3.Authoring.Editor
                 {
                     DrawRulesRow();
                     EditorGUILayout.Space(4f);
-                    list.Draw(this, showRules ? null : selected, pictures);
+                    list.Draw(this, showRules ? null : selected, pictures, edits);
                 }
                 if (DragDivider(out float x))
                 {
@@ -108,7 +123,7 @@ namespace Match3.Authoring.Editor
                 var create = new GUIContent("新建");
                 var rect = GUILayoutUtility.GetRect(create, EditorStyles.toolbarDropDown, GUILayout.Width(56f));
                 if (EditorGUI.DropdownButton(rect, create, FocusType.Passive, EditorStyles.toolbarDropDown)) list.ShowNew(rect, selected);
-                bool unsaved = RulesUnsaved || list.Pieces.Any(PieceLibrary.IsUnsaved);
+                bool unsaved = RulesUnsaved || list.Pieces.Any(edits.IsUnsaved);
                 if (Event.current.type == EventType.Layout) titleContent.text = unsaved ? Title + "*" : Title;
                 using (new EditorGUI.DisabledScope(!unsaved))
                     if (GUILayout.Button(new GUIContent("保存", "Ctrl+S。全部棋子、预制体和棋盘规则一起存，名字后面带 * 的就是还没存的"), EditorStyles.toolbarButton, GUILayout.Width(48f)))
@@ -130,6 +145,7 @@ namespace Match3.Authoring.Editor
         void Save()
         {
             PieceLibrary.Save();
+            edits.Forget();
             bool held = list.Pieces.Any(piece => PieceExport.Problems(piece).Count > 0)
                         || (RulesExport.Asset != null && RulesExport.Problems(RulesExport.Asset, out _).Count > 0);
             ShowNotification(new GUIContent(held ? "已保存，但有的没配好，没有导出，原因看控制台" : "已保存"), held ? 3.0 : 0.8);

@@ -49,6 +49,13 @@ namespace Match3.Tests.EditMode
             CollectionAssert.IsEmpty(PieceExport.Problems(ball));
             StringAssert.Contains("\"转换为\": \"" + Id + "\"", File.ReadAllText(PieceExport.OutputOf(PieceAsset.PathOf(Other))));
 
+            // 查过的结果是记着的，用到的那个改了就要重新查，还没存盘也算。
+            string takes = "cards.Array.data[" + target.Cards.ToList().FindIndex(one => one.Component.Type == typeof(Health)) + "].value.Takes";
+            Set(target, takes, field => field.intValue = 0);
+            CollectionAssert.IsNotEmpty(PieceExport.Problems(ball));
+            Set(target, takes, field => field.intValue = (int)DamageKinds.Explosion);
+            CollectionAssert.IsEmpty(PieceExport.Problems(ball));
+
             LogAssert.Expect(LogType.Error, new Regex("棋子没有导出"));
             Assert.IsTrue(AssetDatabase.DeleteAsset(Asset));
             Assert.AreEqual(Other + "：「彩球」选的棋子已经被删掉了", PieceExport.Problems(ball).Single());
@@ -77,9 +84,14 @@ namespace Match3.Tests.EditMode
             PiecePrefab.Sync(piece, undoable: false);
             PieceLibrary.Save();
             Assert.IsFalse(PieceLibrary.IsUnsaved(piece));
+            var edits = new PieceEdits();   // 窗口里记着的那一份
+            edits.LookOn(PieceLibrary.All(), double.MaxValue);
+            Assert.IsFalse(edits.LookOn(PieceLibrary.All(), double.MaxValue), "没有人改，再看一圈也没有变");
 
             Set(piece.Prefab.GetComponent<PieceView>(), "holdSeconds", field => field.floatValue = 0.375f);
             Assert.IsTrue(PieceLibrary.IsUnsaved(piece), "只改了预制体");
+            Assert.IsTrue(edits.LookOn(PieceLibrary.All(), double.MaxValue));
+            Assert.IsTrue(edits.IsUnsaved(piece));
             Set(piece, "displayName", field => field.stringValue = "测试用二");
             StringAssert.DoesNotContain("测试用二", File.ReadAllText(Exported));
 

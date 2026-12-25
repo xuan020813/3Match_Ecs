@@ -34,15 +34,22 @@ namespace Match3.Authoring.Editor
 
         static List<PieceDef> DefsOf(IEnumerable<PieceAsset> pieces) => pieces.Select(piece => piece.ToDef()).ToList();
 
+        // 上次查出来的，和当时牵扯到的东西各改过几次。查一个要一毫秒，换个棋子看就要全部查一遍，所以记着。工程里的文件一动就全部忘掉。
+        static readonly Dictionary<PieceAsset, (List<(UnityEngine.Object Thing, int Edits)> Seen, IReadOnlyList<string> Found)> known
+            = new Dictionary<PieceAsset, (List<(UnityEngine.Object, int)>, IReadOnlyList<string>)>();
+
         /// <summary>没有预制体、没有配图都不算问题，游戏里显示边框和名字；预制体不能当棋子用才算。</summary>
         public static IReadOnlyList<string> Problems(PieceAsset piece)
         {
+            if (known.TryGetValue(piece, out var last) && last.Seen.TrueForAll(one => one.Thing != null && EditorUtility.GetDirtyCount(one.Thing) == one.Edits)) return last.Found;
             var problems = OwnProblems(piece).ToList();
             // 用到的棋子没有导出，这一个导出了游戏也读不了。
             var reached = new List<PieceAsset> { piece };
             for (int i = 0; i < reached.Count; i++) reached.AddRange(UsedBy(reached[i]).Except(reached).ToList());
             foreach (var other in reached.Skip(1))
                 if (OwnProblems(other).Count > 0) problems.Add(piece.name + "：用到的「" + other.DisplayName + "」自己还没配好");
+            var seen = reached.Concat(reached.Where(one => one.Prefab != null).Select(one => (UnityEngine.Object)one.Prefab));
+            known[piece] = (seen.Select(one => (one, EditorUtility.GetDirtyCount(one))).ToList(), problems);
             return problems;
         }
 
@@ -61,6 +68,8 @@ namespace Match3.Authoring.Editor
 
         static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
         {
+            PieceLibrary.Forget();
+            known.Clear();
             foreach (var path in imported.Concat(moved).Where(IsPiece)) Export(path);
             foreach (var path in deleted.Concat(movedFrom).Where(IsPiece))
             {

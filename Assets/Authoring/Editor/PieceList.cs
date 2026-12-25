@@ -23,10 +23,10 @@ namespace Match3.Authoring.Editor
         [NonSerialized] List<PieceAsset> pieces = new List<PieceAsset>();
         [NonSerialized] List<string> folders = new List<string>();
         [NonSerialized] readonly Dictionary<PieceAsset, string> homes = new Dictionary<PieceAsset, string>();   // 在哪个目录
-        [NonSerialized] readonly Dictionary<PieceAsset, (int Edits, bool Unready)> checks = new Dictionary<PieceAsset, (int, bool)>();
         [NonSerialized] EditorWindow window;
         [NonSerialized] PieceAsset selected;
         [NonSerialized] PiecePictures pictures;
+        [NonSerialized] PieceEdits edits;
         [NonSerialized] Action next;       // 菜单里选了什么，等窗口收到 Command 再做
         [NonSerialized] string dropOn;     // 正拖到哪个目录上
         [NonSerialized] Rect viewport;
@@ -46,7 +46,6 @@ namespace Match3.Authoring.Editor
             folders = PieceLibrary.Folders();
             homes.Clear();
             foreach (var piece in pieces) homes[piece] = PieceLibrary.FolderOf(piece);
-            checks.Clear();
         }
 
         /// <summary>把它所在的目录都打开。</summary>
@@ -56,11 +55,12 @@ namespace Match3.Authoring.Editor
         }
 
         /// <param name="chosen">右边正在编辑的棋子，没有就是 null。</param>
-        public void Draw(EditorWindow owner, PieceAsset chosen, PiecePictures shared)
+        public void Draw(EditorWindow owner, PieceAsset chosen, PiecePictures shared, PieceEdits seen)
         {
             window = owner;
             selected = chosen;
             pictures = shared;
+            edits = seen;
             RunNext();
             DrawSearch();
             var now = Event.current;
@@ -77,8 +77,9 @@ namespace Match3.Authoring.Editor
                     DrawBlank();
                 }
             }
+            var wasSeen = viewport.size;
             if (now.type == EventType.Repaint) viewport = GUILayoutUtility.GetLastRect();
-            if (dropOn != wasOn) window.Repaint();
+            if (dropOn != wasOn || viewport.size != wasSeen) window.Repaint();   // 变大了，刚露出来的那几行还没有画
         }
 
         // ---- 画 ----
@@ -140,16 +141,17 @@ namespace Match3.Authoring.Editor
         Rect DrawPiece(PieceAsset piece, float indent, string where)
         {
             var rect = GUILayoutUtility.GetRect(0f, RowHeight, GUILayout.ExpandWidth(true));
-            if (piece == selected) EditorGUI.DrawRect(rect, CardStyles.Selected);
             HandlePiece(rect, piece);
+            if (Event.current.type != EventType.Repaint || rect.yMax < scroll.y || rect.y > scroll.y + viewport.height) return rect;   // 滚出去的不画，也不用给它做缩略图、查有没有配好
 
+            if (piece == selected) EditorGUI.DrawRect(rect, CardStyles.Selected);
             float x = rect.x + 6f + indent, y = rect.y + (RowHeight - PictureSize) / 2f;
             pictures.Draw(new Rect(x, y, PictureSize, PictureSize), piece);
             x += PictureSize + 8f;
             float width = rect.xMax - x - 26f;
-            GUI.Label(new Rect(x, y, width, 18f), TitleOf(piece) + (PieceLibrary.IsUnsaved(piece) ? " *" : ""), EditorStyles.label);
+            GUI.Label(new Rect(x, y, width, 18f), TitleOf(piece) + (edits.IsUnsaved(piece) ? " *" : ""), EditorStyles.label);
             GUI.Label(new Rect(x, y + 18f, width, 16f), new GUIContent(piece.name + where, where.Length > 0 ? piece.name + where : ""), EditorStyles.miniLabel);
-            if (Unready(piece)) GUI.Label(new Rect(rect.xMax - 24f, rect.y + 13f, 18f, 18f), new GUIContent(EditorGUIUtility.IconContent("console.warnicon.sml").image, "还没配好，没有导出"));
+            if (PieceExport.Problems(piece).Count > 0) GUI.Label(new Rect(rect.xMax - 24f, rect.y + 13f, 18f, 18f), new GUIContent(EditorGUIUtility.IconContent("console.warnicon.sml").image, "还没配好，没有导出"));
             return rect;
         }
 
@@ -178,16 +180,6 @@ namespace Match3.Authoring.Editor
             EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 1.5f, rect.width, 1.5f), color);
             EditorGUI.DrawRect(new Rect(rect.x, rect.y, 1.5f, rect.height), color);
             EditorGUI.DrawRect(new Rect(rect.xMax - 1.5f, rect.y, 1.5f, rect.height), color);
-        }
-
-        /// <summary>只有改过以后才重新检查。</summary>
-        bool Unready(PieceAsset piece)
-        {
-            int edits = EditorUtility.GetDirtyCount(piece);
-            if (checks.TryGetValue(piece, out var last) && last.Edits == edits) return last.Unready;
-            bool unready = PieceExport.Problems(piece).Count > 0;
-            checks[piece] = (edits, unready);
-            return unready;
         }
 
         public static string TitleOf(PieceAsset piece) => piece.DisplayName.Length == 0 ? "（没有名字）" : piece.DisplayName;

@@ -141,9 +141,7 @@ namespace Match3.Tests.PlayMode
         {
             Assert.AreEqual((9, 9), (editor.Session.Draft.Width, editor.Session.Draft.Height));
 
-            Press(KeyCode.Alpha2);
-            yield return null;
-            Click(Tile("rocket").worldBound.center);
+            yield return TakeBrush("rocket");
             Drag(editor.Frame, At(3, 2), At(5, 3));
             Assert.AreEqual(6, editor.Session.Draft.Pieces.Count);
             Press(KeyCode.Z, EventModifiers.Control);
@@ -342,18 +340,14 @@ namespace Match3.Tests.PlayMode
         [UnityTest, Timeout(120000)]
         public IEnumerator A_piece_of_any_color_has_its_own_picture()
         {
-            Press(KeyCode.Alpha9);
-            yield return null;
-            Click(Tile("fruit").worldBound.center);
+            yield return TakeBrush("fruit");
             Drag(editor.Frame, At(3, 2), At(4, 2));
             var picture = Fruits().First().Random;
             Assert.IsNotNull(picture, "水果没有配「随机颜色」的图");
             CollectionAssert.AreEqual(new[] { picture, picture }, Fruits().Select(fruit => fruit.Shown));
             CollectionAssert.AreEqual(new[] { "", "" }, Badges());
 
-            Press(KeyCode.Escape);
-            Press(KeyCode.Escape);
-            yield return null;
+            yield return LetGo();
             Click(Middle(editor.Frame, At(3, 2)));
             yield return null;
             Click(Option("红").worldBound.center);

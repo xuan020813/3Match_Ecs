@@ -41,6 +41,7 @@ namespace Match3.LevelEditor
         bool paused;       // 录像停着
         bool stopped;      // 单步停着，等着点「下一步」
         bool endSeen;
+        float pace = 1f;   // 写进 Time.timeScale 的快慢
         int shownStep;     // 目标的数字是第几步演完时的，−1 是还没有写
 
         public TrialView(VisualElement view, LevelFiles files, BoardView board, IReadOnlyList<PieceView> views, GoalLooks looks, Action closed)
@@ -129,7 +130,7 @@ namespace Match3.LevelEditor
             Open = false;
             play = null;
             watched = null;
-            Time.timeScale = 1f;
+            Time.timeScale = pace = 1f;
             Frame.Unmark("selected");
             view.style.display = DisplayStyle.None;
             closed();
@@ -141,7 +142,8 @@ namespace Match3.LevelEditor
             if (play == null) return;
             Frame.Fit(config.Level.Width, config.Level.Height, Mathf.Clamp(Mathf.Floor(Mathf.Min(Frame.layout.width / config.Level.Width, Frame.layout.height / config.Level.Height)), 1f, LargestCell));
             if (watched != null && !paused && !board.Busy) StepReplay();
-            Time.timeScale = stopped ? 0f : speed.index == 1 ? Fast : 1f;
+            float wanted = stopped ? 0f : speed.index == 1 ? Fast : 1f;
+            if (wanted != pace) Time.timeScale = pace = wanted;   // 没有变就不写，动画监视还要用它放慢、暂停
 
             moves.text = "剩余步数 " + play.State.MovesLeft;
             status.text = watched != null ? "录像 " + nextStep + " / " + watched.Steps.Count + (paused ? "（停着）" : "") : stopped ? "单步：点「下一步」接着演" : "";

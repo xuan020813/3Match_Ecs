@@ -21,8 +21,14 @@ namespace Match3.Client
             public int From, To;
             /// <summary>比时钟晚多久。</summary>
             public float Delay;
-            /// <summary>这一颗在它之前、之后没有别的段。</summary>
-            public bool First, Last;
+            /// <summary>推迟是在等哪一格空出来。跟着别的一起推迟的，等的是同一格。</summary>
+            public Due Held;
+            /// <summary>同一颗的上一段，没有就是 null。</summary>
+            public Leg Before;
+            /// <summary>这一段演到完的那一刻。</summary>
+            public Due Done;
+            /// <summary>这一颗在它之后没有别的段。</summary>
+            public bool Last;
         }
 
         /// <summary>排好从第 <paramref name="i"/> 个事件开始的一批下落，返回排到了哪里。</summary>
@@ -38,19 +44,21 @@ namespace Match3.Client
                 foreach (var (before, after) in waits)
                 {
                     if (before.Delay <= after.Delay) continue;
-                    after.Delay = before.Delay;
+                    (after.Delay, after.Held) = (before.Delay, before.Held);
                     changed = true;
                 }
             }
 
-            begin = Mathf.Max(settled, last);
+            begin = Due.Last(settled, last);
             foreach (var leg in legs)
             {
-                float end = TimeOf(leg, leg.To);
-                agenda.Add(TimeOf(leg, leg.From), time => Fall(leg, time, end));
-                begin = Mathf.Max(begin, end);
+                float start = TimeOf(leg, leg.From), end = TimeOf(leg, leg.To);
+                var due = Due.Both(settled.As(WaitKind.Rest).Until(settled + timing.Fall(leg.From)), leg.Held.Until(start));
+                if (leg.Before != null) due = Due.Both(due, leg.Before.Done);
+                leg.Done = Plan(due.Exactly(start), leg.Event.Entity, leg.Event.Kind == EventKind.Fell ? leg.Event.From : leg.Event.To, PieceAct.Drop, time => Fall(leg, time, end), end - start).Until(end);
+                begin = Due.Last(begin, leg.Done);
             }
-            last = begin;
+            last = begin = begin.As(WaitKind.Rest);
             return i;
         }
 
@@ -71,12 +79,14 @@ namespace Match3.Client
             foreach (var leg in legs)
             {
                 if (latest.TryGetValue(leg.Event.Entity.Id, out var before)) waits.Add((before, leg));
-                leg.First = before == null;
+                leg.Before = before;
                 latest[leg.Event.Entity.Id] = leg;
                 if (leg.Piece.Layer != Layer.Main) continue;
                 foreach (var (cell, step) in PathOf(leg))
                 {
-                    leg.Delay = Mathf.Max(leg.Delay, holds.Until(cell) - settled - timing.Fall(leg.From));
+                    var free = holds.Until(cell);
+                    float delay = free - settled - timing.Fall(leg.From);
+                    if (delay > leg.Delay) (leg.Delay, leg.Held) = (delay, free.As(WaitKind.Cell));
                     if (step < leg.To) (left[cell] ??= new List<(int, Leg)>()).Add((step, leg));
                 }
             }
@@ -117,7 +127,7 @@ namespace Match3.Client
             var to = CenterOf(leg.Piece, e.To);
             if (e.Kind == EventKind.Spawned) Appear(e, to + Vector3.up * (leg.To - leg.From), made: false);
             var piece = pieces[e.Entity.Id];
-            if (leg.First) piece.PlayDrop();
+            if (leg.Before == null) piece.PlayDrop();
             if (e.Kind == EventKind.Fell) Quiver(e.From);
             Quiver(e.To);
             tweens.Fall(piece.transform, to, start, end, timing.Fall(leg.From), leg.Last ? land : null);

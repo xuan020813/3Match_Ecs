@@ -28,8 +28,7 @@ namespace Match3.Authoring.Editor
         readonly IReadOnlyCollection<string> keys;
         readonly BoardPlayer player;
         readonly EditorFxClock clock = new EditorFxClock();
-        readonly HashSet<GameObject> knownFx = new HashSet<GameObject>();
-        readonly HashSet<FxClipPlayer> knownBodies = new HashSet<FxClipPlayer>();   // 这一帧刚开始播、已经记过的
+        readonly ActTimer timer = new ActTimer();
         readonly Dictionary<PieceView, string> names = new Dictionary<PieceView, string>();   // 别的棋子怎么称呼
 
         IReadOnlyList<PreviewMove> before = Array.Empty<PreviewMove>();
@@ -224,7 +223,7 @@ namespace Match3.Authoring.Editor
             clock.Clear();
             var sandbox = Replay(before, out focus);
             player.Show(sandbox.State);
-            knownFx.Clear();
+            timer.Clear();
             player.TryGetView(focus, out focusView);
             NameOthers(sandbox.State);
             if (last is PreviewMove move) Play(sandbox, move);
@@ -276,8 +275,7 @@ namespace Match3.Authoring.Editor
         void Advance(float seconds)
         {
             Time += seconds;
-            RememberFx();
-            knownBodies.Clear();
+            timer.NextFrame(player);
             player.Advance(seconds);
             foreach (var piece in player.Seen) Animate(piece, seconds);
             if (!recording) clock.Advance(player.Fx, player.Seen, seconds);
@@ -294,12 +292,7 @@ namespace Match3.Authoring.Editor
 
             // 移动多久由棋盘告诉，动画和特效看它刚刚开始了什么。
             string name = Labels.Of(typeof(PieceAct)).First(label => label.Value == (int)act).Name;
-            var playing = Playing(piece);
-            float animation = playing != null && playing.time == 0f ? playing.length / playing.speed : 0f;
-            foreach (var body in piece.GetComponentsInChildren<FxClipPlayer>())
-                if (body.Clip != null && body.Time == 0f && knownBodies.Add(body)) animation = Mathf.Max(animation, body.Clip.length / body.Speed);
-            var effects = player.Fx.Active.Where(fx => !knownFx.Contains(fx.Instance)).Select(fx => fx.Left).ToList();
-            RememberFx();
+            var (animation, effects) = timer.Read(player, piece);
 
             if (piece != focusView)
             {
@@ -330,12 +323,6 @@ namespace Match3.Authoring.Editor
                 case PieceAct.Move: return "搬动";
                 default: return "缩小";
             }
-        }
-
-        void RememberFx()
-        {
-            knownFx.Clear();
-            foreach (var (instance, _) in player.Fx.Active) knownFx.Add(instance);
         }
 
         /// <summary>别的棋子按手势开始前和本棋子的位置来称呼。</summary>
@@ -370,16 +357,10 @@ namespace Match3.Authoring.Editor
             return (dx == 0 && dy == 0 ? "同一格的" : dx == 0 ? y + "面的" : dy == 0 ? x + "边的" : x + y + "的") + what;
         }
 
-        static AnimationState Playing(PieceView piece)
-        {
-            var player = piece.GetComponentInChildren<Animation>();
-            return player == null ? null : player.Cast<AnimationState>().FirstOrDefault(state => state.enabled);
-        }
-
         static void Animate(PieceView piece, float seconds)
         {
             foreach (var body in piece.GetComponentsInChildren<FxClipPlayer>()) body.Time += seconds * body.Speed;
-            var state = Playing(piece);
+            var state = ActTimer.Playing(piece);
             if (state == null) return;
             state.time += seconds * state.speed;
             bool finished = state.wrapMode != WrapMode.Loop && state.wrapMode != WrapMode.PingPong && state.time >= state.length;

@@ -21,6 +21,7 @@ namespace Match3.Tests.EditMode
         {
             views = views.Select((view, i) => i < content.Pieces.Count ? view : Dressed(pieces[i])).ToList();
             player = new BoardPlayer(root, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
+            Observe(player);
             runner = new BoardRunner();
             var seen = new HashSet<EventKind>();
             for (ulong seed = 1; seed <= 25; seed++)
@@ -35,6 +36,7 @@ namespace Match3.Tests.EditMode
                     try { player.Play(result.Events); for (float left = 60f; player.Busy && left > 0f; left -= frame) player.Advance(frame); }
                     catch (Exception e) { throw new Exception(text, e); }
                     Assert.IsFalse(player.Busy, text);
+                    CheckPlan(frame, text);
                     var played = Looks(state).Concat(GroundShown()).ToList();
                     player.Show(state);
                     CollectionAssert.AreEqual(Looks(state).Concat(GroundShown()), played, text);

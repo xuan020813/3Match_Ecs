@@ -21,7 +21,9 @@ namespace Match3.Authoring.Editor
         static readonly string[] Clips = { "rest", "made", "land" };
 
         readonly SerializedObject table;
-        readonly Dictionary<PieceLook, SerializedObject> looks = new Dictionary<PieceLook, SerializedObject>();
+        readonly Dictionary<Object, SerializedObject> open = new Dictionary<Object, SerializedObject>();   // 外观，和里面的描边
+        bool canAdd;
+        int checkedAt = -1;   // 全部棋子一共改过几次的时候算的
 
         public LookTable(LookView view) { table = new SerializedObject(view); }
 
@@ -44,8 +46,7 @@ namespace Match3.Authoring.Editor
             if (OptionsOf(typeof(Colors), (int)color.Options).Count > 1)
                 DrawRow(piece, table.FindProperty("random"), rect => GUI.Label(rect, new GUIContent("随机颜色", "关卡编辑器里，颜色留着随机的画它；空着就随便挑一种颜色来画。不会打进包"), EditorStyles.miniLabel), "random", editorOnly: true);
 
-            var adding = AddMenu(piece, rows);
-            if (adding != null && CardScope.AddButton("加一行：颜色、方向、血量、里面有没有东西不同时，换个样子", out _)) adding.ShowAsContext();
+            if (CanAdd(piece) && CardScope.AddButton("加一行：颜色、方向、血量、里面有没有东西不同时，换个样子", out _)) AddMenu(piece, rows).ShowAsContext();
             table.ApplyModifiedProperties();
             GUILayout.Label("描边和动画存在外观预制体里，用同一个外观的棋子会一起变。", CardStyles.About);
         }
@@ -85,11 +86,10 @@ namespace Match3.Authoring.Editor
         /// <summary>描边和三段动画，改的是外观预制体。</summary>
         void DrawInside(Rect[] cells, PieceLook look)
         {
-            if (!looks.TryGetValue(look, out var data)) looks.Add(look, data = new SerializedObject(look));
-            data.Update();
+            var data = Open(look);
             if (data.FindProperty("outline").objectReferenceValue is SpriteRenderer outline)
             {
-                var picture = new SerializedObject(outline);
+                var picture = Open(outline);
                 Field(cells[2], picture.FindProperty("m_Sprite"), "被彩球射中时亮出来");
                 picture.ApplyModifiedProperties();
             }
@@ -100,6 +100,13 @@ namespace Match3.Authoring.Editor
                 if (clip.objectReferenceValue != null) LookPrefab.AddPlayer(data);
             }
             data.ApplyModifiedProperties();
+        }
+
+        SerializedObject Open(Object one)
+        {
+            if (open.TryGetValue(one, out var data)) data.Update();
+            else open.Add(one, data = new SerializedObject(one));
+            return data;
         }
 
         static void Field(Rect rect, SerializedProperty property, string tooltip)
@@ -128,7 +135,7 @@ namespace Match3.Authoring.Editor
                 slot.objectReferenceValue = LookPrefab.Create(chosen, piece.name, name, editorOnly);
                 table.ApplyModifiedProperties();
             }
-            looks.Clear();
+            open.Clear();
             GUIUtility.ExitGUI();
         }
 
@@ -233,7 +240,15 @@ namespace Match3.Authoring.Editor
         static List<(string Name, int Value)> OptionsOf(Type type, int options)
             => Labels.Of(type).Where(label => (options & label.Value) != 0).Select(label => (label.Name, label.Value)).ToList();
 
-        /// <summary>能加哪些行；没有什么可加的就是 null。</summary>
+        /// <summary>有没有能加的行。接不接在链条上要看全部棋子，所以改过才重新算。</summary>
+        bool CanAdd(PieceAsset piece)
+        {
+            int edits = PieceLibrary.All().Sum(EditorUtility.GetDirtyCount);
+            if (edits != checkedAt) canAdd = ConditionsOf(piece).Any();
+            checkedAt = edits;
+            return canAdd;
+        }
+
         static GenericMenu AddMenu(PieceAsset piece, SerializedProperty rows)
         {
             var menu = new GenericMenu();
@@ -242,7 +257,7 @@ namespace Match3.Authoring.Editor
                 menu.AddItem(new GUIContent(condition.Name + "/" + condition.All), false, () => Add(condition.Field, condition.Options.Select(option => option.Value)));
                 foreach (var (name, value) in condition.Options) menu.AddItem(new GUIContent(condition.Name + "/" + name), false, () => Add(condition.Field, new[] { value }));
             }
-            return menu.GetItemCount() == 0 ? null : menu;
+            return menu;
 
             void Add(string field, IEnumerable<int> values)
             {

@@ -70,13 +70,13 @@ namespace Match3.Client
             int line = 0;
             while (group.Collects[line].Piece != e.Piece || group.Collects[line].Color != e.Traits.Color || group.Left[line] != e.Value + 1) line++;
             group.Left[line] = e.Value;
-            float at = CausedAt(e.Other);
+            var at = CausedAt(e.Other);
             agenda.Add(at, _ =>
             {
                 foreach (var member in group.Members) if (pieces.TryGetValue(member.Id, out var piece)) piece.PlayCollected(line, e.Value, Fx);
             });
-            foreach (var member in group.Members) ready[member.Id] = Mathf.Max(ReadyOf(member), at);
-            last = Mathf.Max(last, at);
+            foreach (var member in group.Members) ready[member.Id] = Due.Last(ReadyOf(member), at);
+            last = Due.Last(last, at);
         }
     }
 }

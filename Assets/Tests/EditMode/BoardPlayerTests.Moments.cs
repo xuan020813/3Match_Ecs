@@ -40,6 +40,33 @@ namespace Match3.Tests.EditMode
             Wear(id, view);
         }
 
+        // ---- 图没有对准格子 ----
+
+        /// <summary>预制体里挪过 Gem 的，图照着挪；播动画、换样子以后也还在那里。没挪过的不多垫一层。</summary>
+        [Test]
+        public void A_picture_moved_in_the_prefab_stays_moved()
+        {
+            Dress("fruit", view => (view.Gem.localPosition, view.Gem.localScale) = (new Vector3(0f, 0.5f), new Vector3(1f, 2f, 1f)));
+            Set(Laid(new[] { "RY", "YR" }));
+            var fruit = ViewOf(Main(falling, 0));
+            void Check(string when)
+            {
+                var look = fruit.GetComponentInChildren<PieceLook>().transform;
+                Assert.AreEqual(new Vector3(0f, 0.5f), fruit.transform.InverseTransformPoint(look.position), when);
+                Assert.AreEqual(new Vector3(1f, 2f, 1f), look.lossyScale, when);
+            }
+            Check("上场");
+            Assert.AreEqual((Vector3.zero, Vector3.one), (fruit.Gem.localPosition, fruit.Gem.localScale), "动画从格子正中动起");
+            fruit.PlaySwap(Vector3.right);
+            Check("播着动画");
+            fruit.Show(pieces[KindOf("fruit")], Colors.Blue);
+            Check("换了颜色再上场");
+
+            var box = Object.Instantiate(views[KindOf("box")], Wardrobe);
+            box.Prepare();
+            Assert.IsNull(box.Gem.Find("Offset"));
+        }
+
         // ---- 棋盘抖、特效跟着走 ----
 
         /// <summary>晚一会儿开始抖，抖完正好回到原位；抖的时候点哪一格还是哪一格。</summary>

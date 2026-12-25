@@ -24,6 +24,7 @@ namespace Match3.Authoring.Editor
 
         static readonly Color OwnColor = new Color(0.35f, 0.58f, 0.88f), OtherColor = new Color(0.66f, 0.55f, 0.84f), HoldColor = new Color(0.93f, 0.65f, 0.20f);
 
+        readonly PieceEdits edits;
         readonly List<PreviewMove> done = new List<PreviewMove>();
         PreviewMove? gesture;   // 时间轴上的这一个
         PreviewStage stage;
@@ -37,6 +38,8 @@ namespace Match3.Authoring.Editor
         int pressed = -1, hovered = -1, landing = -1;
         Vector2 scroll;
         GUIStyle ownLabel, otherLabel, holdLabel, spanLabel;
+
+        public PreviewPanel(PieceEdits edits) { this.edits = edits; }
 
         public bool Playing => playing;
 
@@ -74,7 +77,7 @@ namespace Match3.Authoring.Editor
                 piece = target;
                 Clear();
             }
-            int now = PiecePictures.VersionOf(target);
+            int now = edits.VersionOf(target);
             if (RulesExport.Asset != null) now += EditorUtility.GetDirtyCount(RulesExport.Asset);
             if (stage != null && now == version) return;
             version = now;

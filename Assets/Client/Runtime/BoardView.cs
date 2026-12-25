@@ -23,6 +23,8 @@ namespace Match3.Client
         /// <summary>草地、出口这些的预制体，和棋子的一样从资源包里来，第一次 <see cref="Show"/> 以前给。</summary>
         public BoardGround Ground { private get; set; }
         public BoardTiming Timing => timing;
+        /// <summary>第一次 <see cref="Show"/> 以后才有。换了一套棋子，会换成新的。</summary>
+        public BoardPlayer Player => player;
         public bool Busy => player != null && player.Busy;
 
         /// <summary>有棋子开始做一件事。</summary>

@@ -189,7 +189,7 @@ namespace Match3.Client
             Shown = look;
             now = null;
             if (look == null) return;
-            if (!made.TryGetValue(look, out now)) made.Add(look, now = Instantiate(look, View.Gem, false));
+            if (!made.TryGetValue(look, out now)) made.Add(look, now = Instantiate(look, View.Stand, false));
             now.Show();
             now.Paint(colors);
             now.Join(joined);

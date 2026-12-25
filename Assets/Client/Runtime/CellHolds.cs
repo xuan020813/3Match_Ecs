@@ -1,5 +1,3 @@
-using UnityEngine;
-
 namespace Match3.Client
 {
     /// <summary>
@@ -8,20 +6,20 @@ namespace Match3.Client
     /// </summary>
     public sealed class CellHolds
     {
-        readonly float[] until;
+        readonly Due[] until;
 
-        public CellHolds(int cells) { until = new float[cells]; }
+        public CellHolds(int cells) { until = new Due[cells]; }
 
         /// <summary>全部格子最晚什么时候空出来。</summary>
-        public float Last { get; private set; }
+        public Due Last { get; private set; }
 
-        public void Hold(int cell, float untilTime)
+        public void Hold(int cell, Due untilTime)
         {
-            until[cell] = Mathf.Max(until[cell], untilTime);
-            Last = Mathf.Max(Last, untilTime);
+            until[cell] = Due.Last(until[cell], untilTime);
+            Last = Due.Last(Last, untilTime);
         }
 
         /// <summary>这一格什么时候空出来。</summary>
-        public float Until(int cell) => until[cell];
+        public Due Until(int cell) => until[cell];
     }
 }
