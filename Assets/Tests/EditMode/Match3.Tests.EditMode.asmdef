@@ -9,6 +9,7 @@
     "Match3.Authoring",
     "Match3.Authoring.Editor",
     "Match3.LevelEditor",
+    "Match3.Tests.Progress",
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner"
   ],
