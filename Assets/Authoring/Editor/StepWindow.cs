@@ -199,7 +199,7 @@ namespace Match3.Authoring.Editor
                     return;
                 }
                 detailScroll = EditorGUILayout.BeginScrollView(detailScroll);
-                GUILayout.Label(shown.NameOf(clip.Who) + " · " + RecordedStep.NameOf(clip.Act, clip.Who) + " · " + Seconds(clip.Start) + "开始" + (clip.Seconds > 0f ? "，演 " + Seconds(clip.Seconds) : ""), EditorStyles.boldLabel);
+                GUILayout.Label(shown.DoerOf(clip.Act, clip.Who) + " · " + RecordedStep.NameOf(clip.Act, clip.Who) + " · " + Seconds(clip.Start) + "开始" + (clip.Seconds > 0f ? "，演 " + Seconds(clip.Seconds) : ""), EditorStyles.boldLabel);
                 if (shown.Finished && !clip.Played) GUILayout.Label("没有演：轮到它的时候，这颗棋子已经不在了。", EditorStyles.miniLabel);
                 if (clip.Plan == null) GUILayout.Label("跟着前一件一起来的，没有另外等什么。", EditorStyles.miniLabel);
                 else if (clip.Plan.Waits.Count == 0) GUILayout.Label("什么也没有等，这一步一开始就演。", EditorStyles.miniLabel);
@@ -207,7 +207,7 @@ namespace Match3.Authoring.Editor
                 {
                     foreach (var kind in Usual.Concat(Rare)) DrawWaits(clip.Plan, kind);
                     var path = RecordedStep.Before(clip.Plan);
-                    GUILayout.Label(string.Join(" → ", path.Select(act => shown.NameOf(act.Who) + RecordedStep.NameOf(act.Act, act.Who) + " " + Relative(act.At))), EditorStyles.wordWrappedMiniLabel);
+                    GUILayout.Label(string.Join(" → ", path.Select(act => shown.DoerOf(act.Act, act.Who) + RecordedStep.NameOf(act.Act, act.Who) + " " + Relative(act.At))), EditorStyles.wordWrappedMiniLabel);
                 }
                 EditorGUILayout.EndScrollView();
             }
@@ -226,7 +226,7 @@ namespace Match3.Authoring.Editor
                     return;
                 }
                 var last = waits[0];
-                GUILayout.Label(shown.NameOf(last.By.Who) + RecordedStep.NameOf(last.By.Act, last.By.Who) + (waits.Count > 1 ? "，还有 " + (waits.Count - 1) + " 件更早的" : ""), EditorStyles.miniLabel, GUILayout.Width(260f));
+                GUILayout.Label(shown.DoerOf(last.By.Act, last.By.Who) + RecordedStep.NameOf(last.By.Act, last.By.Who) + (waits.Count > 1 ? "，还有 " + (waits.Count - 1) + " 件更早的" : ""), EditorStyles.miniLabel, GUILayout.Width(260f));
                 GUILayout.Label("到 " + Relative(last.Until) + " 秒", EditorStyles.miniLabel, GUILayout.Width(70f));
                 if (act.Held is Wait held && held.By == last.By && held.Kind == kind) GUILayout.Label("最晚，由它决定", holding);
                 GUILayout.FlexibleSpace();

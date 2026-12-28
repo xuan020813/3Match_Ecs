@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using Match3.Authoring;
 using Match3.Authoring.Editor;
 using Match3.Game;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditorInternal;
 using UnityEngine;
 
 namespace Match3.Tests.EditMode
@@ -71,6 +73,49 @@ namespace Match3.Tests.EditMode
         }
 
         [Test]
+        public void An_unfinished_row_of_the_show_is_explained_and_skipped()
+        {
+            Assert.AreEqual(3, rules.ToRules(PieceLibrary.All(), new List<string>()).Show.Count);
+            Edit("show.Array.data[2].share", share => share.intValue = 0);
+            Assert.AreEqual("胜利秀第 3 行：份数至少是 1", Problems().Single());
+            Edit("show.Array.data[2].piece", piece => piece.objectReferenceValue = null);
+            Assert.AreEqual("胜利秀第 3 行：要选一个棋子", Problems().Single());
+            Assert.AreEqual(2, rules.ToRules(PieceLibrary.All(), new List<string>()).Show.Count);
+        }
+
+        /// <summary>面板上点加号，四张表都多出一行没有填的，新的一行胜利秀已经有份数。</summary>
+        [TestCase("matches")]
+        [TestCase("replaces")]
+        [TestCase("combines")]
+        [TestCase("show")]
+        public void Each_card_can_add_a_row(string table)
+        {
+            var editor = UnityEditor.Editor.CreateEditor(rules);
+            try
+            {
+                var list = (ReorderableList)typeof(BoardRulesEditor).GetField(table, BindingFlags.Instance | BindingFlags.NonPublic).GetValue(editor);
+                int before = list.count;
+                list.onAddCallback(list);
+                editor.serializedObject.ApplyModifiedPropertiesWithoutUndo();
+                Assert.AreEqual((before + 1, before), (list.count, list.index));
+                Assert.IsNotEmpty(Problems(), "还没有填");
+                if (table == "show") Assert.AreEqual((true, 10), (rules.Show.Last().piece == null, rules.Show.Last().share));
+            }
+            finally { Object.DestroyImmediate(editor); }
+        }
+
+        [Test]
+        public void The_share_is_shown_as_a_percentage()
+        {
+            Assert.AreEqual("30%", BoardRulesEditor.PercentOf(new[] { 30, 30, 40 }, 30));
+            Assert.AreEqual("33%", BoardRulesEditor.PercentOf(new[] { 1, 1, 1 }, 1));
+            Assert.AreEqual("100%", BoardRulesEditor.PercentOf(new[] { 7 }, 7));
+            Assert.AreEqual("不到 1%", BoardRulesEditor.PercentOf(new[] { 1, 999 }, 1));
+            Assert.AreEqual("50%", BoardRulesEditor.PercentOf(new[] { int.MaxValue, int.MaxValue }, int.MaxValue));
+            Assert.AreEqual("0%", BoardRulesEditor.PercentOf(new[] { 0 }, 0));
+        }
+
+        [Test]
         public void A_deleted_piece_is_not_the_same_as_no_piece()
         {
             var gone = ScriptableObject.CreateInstance<PieceAsset>();
@@ -87,7 +132,7 @@ namespace Match3.Tests.EditMode
             Assert.IsNotNull(mentions.First(one => one.Text == "合成").Shape);
             CollectionAssert.AreEqual(new[] { "由无人机和无人机组合成" }, RulesExport.MentionsOf(Piece("double-drone")).Select(one => one.Text));
             Assert.IsEmpty(RulesExport.MentionsOf(Piece("fruit")));
-            CollectionAssert.IsSubsetOf(new[] { "合成（竖）", "合成（横）" }, RulesExport.MentionsOf(Piece("rocket")).Select(one => one.Text));
+            CollectionAssert.IsSubsetOf(new[] { "合成（竖）", "合成（横）", "胜利秀里放（横），100 份里占 30 份" }, RulesExport.MentionsOf(Piece("rocket")).Select(one => one.Text));
             CollectionAssert.Contains(RulesExport.MentionsOf(Piece("rainbow")).Select(one => one.Text), "带有 super_ball 时，换成超级彩球");
             Assert.AreEqual("带有 super_ball 时，替换彩球", RulesExport.MentionsOf(Piece("super-rainbow")).First().Text);
         }

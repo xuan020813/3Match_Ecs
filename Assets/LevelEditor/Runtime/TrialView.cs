@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Match3.Authoring;
 using Match3.Client;
 using Match3.Content;
 using Match3.Game;
@@ -11,12 +12,12 @@ using UnityEngine.UIElements;
 namespace Match3.LevelEditor
 {
     /// <summary>
-    /// 试玩：在同一个场景里玩正在编辑的样子，不用先保存。左边是棋盘，右边是种子、key、快慢、单步和录像。
+    /// 试玩：在同一个场景里玩正在编辑的样子，不用先保存。左边是棋盘和道具，右边是种子、key、快慢、单步和录像。
     /// 规则、画面、录像都和游戏里的一样，用的是同一个 <see cref="PlaySession"/>。
     /// </summary>
-    sealed class TrialView
+    sealed partial class TrialView
     {
-        const float Fast = 3f;
+        const float Fast = 3f, BannerFade = 0.15f;
         const int LargestCell = 100;
         static readonly Color DoneGreen = new Color(89 / 255f, 230 / 255f, 115 / 255f);
 
@@ -31,7 +32,7 @@ namespace Match3.LevelEditor
         readonly Toggle single;
         readonly DropdownField speed, replays;
         readonly Button pause;
-        readonly Label moves, status, about, message;
+        readonly Label moves, status, about, message, banner;
         readonly Dictionary<string, Toggle> keys = new Dictionary<string, Toggle>();
         string id, title;
         GameConfig config;
@@ -42,14 +43,17 @@ namespace Match3.LevelEditor
         bool stopped;      // 单步停着，等着点「下一步」
         bool endSeen;
         float pace = 1f;   // 写进 Time.timeScale 的快慢
-        int shownStep;     // 目标的数字是第几步演完时的，−1 是还没有写
+        int shownStep;     // 目标的数字、能拿哪些道具，是第几步演完时的，−1 是还没有写
+        float shuffling;   // 「重排」还要横多久
+        int counted = -1;  // 胜利秀演到还剩几步没有用，不在演就是 −1
 
-        public TrialView(VisualElement view, LevelFiles files, BoardView board, IReadOnlyList<PieceView> views, GoalLooks looks, Action closed)
+        public TrialView(VisualElement view, LevelFiles files, BoardView board, IReadOnlyList<PieceView> views, IReadOnlyList<BoosterAsset> boosters, GoalLooks looks, Action closed)
         {
             this.view = view;
             this.files = files;
             this.board = board;
             this.views = views;
+            this.boosters = boosters;
             this.looks = looks;
             this.closed = closed;
             goals = view.Q("play-goals");
@@ -64,6 +68,9 @@ namespace Match3.LevelEditor
             status = view.Q<Label>("play-status");
             about = view.Q<Label>("play-draft");
             message = view.Q<Label>("replay-message");
+            banner = view.Q<Label>("play-banner");
+            boosterRow = view.Q("play-boosters");
+            boosterHint = view.Q<Label>("play-booster-hint");
 
             foreach (var key in files.Rules.Replaces.Select(rule => rule.Key).Distinct())
             {
@@ -80,16 +87,30 @@ namespace Match3.LevelEditor
             On("replay-refresh", ListReplays);
             On("replay-play", Watch);
             On("replay-pause", () => paused = !paused);
+            On("end-buy", BuyMoves);
             On("end-restart", Restart);
             On("end-look", () => end.style.display = DisplayStyle.None);
             On("end-back", Close);
             single.RegisterValueChangedCallback(_ => stopped = false);
             board.Acted += act => stopped |= Open && single.value && act != PieceAct.Land;   // 落地跟着下落，不单独算一步
+            board.Shuffling += seconds => shuffling = seconds;
+            board.ShowCounted += left => counted = left;
 
             Frame.style.flexGrow = 1f;
-            view.Q("play-board").Add(Frame);
-            Frame.RegisterCallback<PointerDownEvent>(e => { if (Takes(e.button)) { Frame.CapturePointer(e.pointerId); play.Press(CellAt(e.position)); } });
-            Frame.RegisterCallback<PointerMoveEvent>(e => { if (Takes(0) && Frame.HasPointerCapture(e.pointerId)) Do(() => play.Drag(CellAt(e.position))); });
+            view.Q("play-board").Insert(0, Frame);   // 「重排」盖在它上面
+            Frame.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button == 1) PutDown();
+                if (Takes(e.button) && endSeen && !board.Busy) end.style.display = DisplayStyle.Flex;   // 看完盘面，点一下棋盘，结束的面板再出来
+                if (Takes(e.button)) { Frame.CapturePointer(e.pointerId); play.Press(CellAt(e.position)); }
+            });
+            Frame.RegisterCallback<PointerMoveEvent>(e =>
+            {
+                pointer = e.position;
+                if (e.button == 1) PutDown();   // 按着左键再按右键，UI Toolkit 当成移动发过来
+                if (Takes(0) && Frame.HasPointerCapture(e.pointerId)) Do(() => play.Drag(CellAt(e.position)));
+            });
+            Frame.RegisterCallback<PointerLeaveEvent>(_ => pointer = null);
             Frame.RegisterCallback<PointerUpEvent>(e =>
             {
                 Frame.ReleasePointer(e.pointerId);
@@ -115,6 +136,7 @@ namespace Match3.LevelEditor
             this.id = id;
             title = name + "，" + where;
             config = files.ConfigOf(id, text);
+            ListBoosters();
             Open = true;
             view.style.display = DisplayStyle.Flex;
             view.Q<Label>("play-level").text = name;
@@ -141,26 +163,35 @@ namespace Match3.LevelEditor
         {
             if (play == null) return;
             Frame.Fit(config.Level.Width, config.Level.Height, Mathf.Clamp(Mathf.Floor(Mathf.Min(Frame.layout.width / config.Level.Width, Frame.layout.height / config.Level.Height)), 1f, LargestCell));
-            if (watched != null && !paused && !board.Busy) StepReplay();
+            if (!board.Busy) (shuffling, counted) = (0f, -1);   // 演完了，跳过了，或者重开了
             float wanted = stopped ? 0f : speed.index == 1 ? Fast : 1f;
             if (wanted != pace) Time.timeScale = pace = wanted;   // 没有变就不写，动画监视还要用它放慢、暂停
 
-            moves.text = "剩余步数 " + play.State.MovesLeft;
+            moves.text = "剩余步数 " + (counted >= 0 ? counted : play.State.MovesLeft);
             status.text = watched != null ? "录像 " + nextStep + " / " + watched.Steps.Count + (paused ? "（停着）" : "") : stopped ? "单步：点「下一步」接着演" : "";
             pause.text = paused ? "继续" : "暂停";
-            int at = play.Selected;
-            if (at >= 0) Frame.Mark("selected", new[] { new RectInt(play.State.Board.X(at), play.State.Board.Y(at), 1, 1) }, Color.white, 0.12f);
+            int at = play.Held == null ? play.Selected : -1;   // 拿着道具时，框由 Aim 画
+            if (at >= 0) Frame.Mark("selected", new[] { AreaOf(at) }, Color.white, 0.12f);
             else Frame.Unmark("selected");
-            if (!board.Busy && shownStep != play.State.StepCount) ShowGoals();
+            Aim();
+            if (watched == null) play.Tick(Time.unscaledDeltaTime);   // 玩家想了多久，和动画的快慢没有关系
+            ShowHint();
+            ShowBanner();
+            if (!board.Busy && shownStep != play.State.StepCount)
+            {
+                shownStep = play.State.StepCount;
+                ShowGoals();
+                ShowTakeable();
+            }
+            if (watched != null && !paused && !board.Busy) StepReplay();   // 先把开局的样子写好，再走第一步
             if (!play.Over || board.Busy || endSeen || watched != null) return;
             endSeen = true;
-            ShowEnd(play.State.Outcome == Outcome.Won);
+            ShowEnd(play.State.Outcome);
         }
 
         /// <summary>每条目标还差几个。规则一下子就算完了，画面还要演一会儿，所以等演完再写。</summary>
         void ShowGoals()
         {
-            shownStep = play.State.StepCount;
             goals.style.display = play.State.Goals.Count > 0 ? DisplayStyle.Flex : DisplayStyle.None;
             goals.Clear();
             foreach (var one in play.State.Goals)
@@ -180,9 +211,23 @@ namespace Match3.LevelEditor
             }
         }
 
-        void ShowEnd(bool won)
+        /// <summary>洗牌的时候，棋盘中间横一条「重排」。用的是棋子的时间，所以快慢、单步都和棋子一样；一出来就是满的，单步停在这里也看得清。</summary>
+        void ShowBanner()
         {
-            end.Q<Label>(className: "end-title").text = won ? "过关" : "步数用完了";
+            banner.style.display = shuffling > 0f ? DisplayStyle.Flex : DisplayStyle.None;
+            if (shuffling <= 0f) return;
+            var place = Frame.RectOf(new RectInt(0, 0, Frame.Columns, Frame.Rows));
+            float height = Frame.Cell * 1.7f;
+            (banner.style.left, banner.style.top, banner.style.width, banner.style.height) = (place.x, place.center.y - height / 2f, place.width, height);
+            banner.style.fontSize = Frame.Cell * 0.85f;
+            banner.style.opacity = Mathf.Min(1f, shuffling / BannerFade);
+            shuffling -= Time.deltaTime;
+        }
+
+        void ShowEnd(Outcome outcome)
+        {
+            bool won = outcome == Outcome.Won;
+            end.Q<Label>(className: "end-title").text = won ? "过关" : outcome == Outcome.Stuck ? "没有能走的了" : "步数用完了";
             endNote.Clear();
             var missing = play.State.Goals.Where(one => !one.Done).ToList();
             if (won) endNote.Add(Write("还剩 " + play.State.MovesLeft + " 步", "end-word"));
@@ -193,6 +238,9 @@ namespace Match3.LevelEditor
                     endNote.Add(looks.Icon(one.Goal, 22));
                     endNote.Add(Write(one.Left.ToString(), "end-left"));
                 }
+            var buy = end.Q<Button>("end-buy");
+            buy.style.display = play.CanBuy ? DisplayStyle.Flex : DisplayStyle.None;
+            buy.text = "买 " + BoughtMoves + " 步" + (NextGifts.Length == 0 ? "" : "，送" + string.Join("和", NextGifts.Select(id => config.Pieces.First(piece => piece.Id == id).Name)));
             end.style.display = DisplayStyle.Flex;
         }
 
@@ -207,20 +255,23 @@ namespace Match3.LevelEditor
 
         void Restart()
         {
-            if (seedField.value.Length == 0) Begin(BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0), ChosenKeys());
-            else if (ulong.TryParse(seedField.value, out ulong seed)) Begin(seed, ChosenKeys());
+            if (seedField.value.Length == 0) Begin(config, BitConverter.ToUInt64(Guid.NewGuid().ToByteArray(), 0), ChosenKeys());
+            else if (ulong.TryParse(seedField.value, out ulong seed)) Begin(config, seed, ChosenKeys());
             else { seedField.value = ""; Restart(); }
             watched = null;
         }
 
         string[] ChosenKeys() => keys.Where(one => one.Value.value).Select(one => one.Key).ToArray();
 
-        void Begin(ulong seed, IReadOnlyCollection<string> with)
+        /// <param name="opening">这一关，加上这一局送的。</param>
+        void Begin(GameConfig opening, ulong seed, IReadOnlyCollection<string> with)
         {
             stopped = endSeen = false;
-            shownStep = -1;
+            shownStep = aimed.Step = -1;
             end.style.display = DisplayStyle.None;
-            play = new PlaySession(config, seed, with, board, views);
+            play = new PlaySession(opening, seed, with, board, views);
+            play.Hinted += found => (hint, hinting, hintStep) = (found, HintSeconds, play.State.StepCount);
+            hinting = 0f;
             about.text = title + "\n这一局的种子：" + seed;
         }
 
@@ -266,11 +317,16 @@ namespace Match3.LevelEditor
         void Watch()
         {
             if (string.IsNullOrEmpty(replays.value)) { message.text = "这一关还没有录像"; return; }
-            try { watched = Replay.Parse(File.ReadAllText(Path.Combine(PlaySession.ReplayFolder, replays.value + ".json"))); }
-            catch (Exception e) when (e is FormatException || e is IOException) { message.text = "这个录像放不了：" + e.Message; return; }
+            GameConfig opening;
+            try
+            {
+                watched = Replay.Parse(File.ReadAllText(Path.Combine(PlaySession.ReplayFolder, replays.value + ".json")));
+                opening = config.WithGifts(watched.Streak, watched.PreBoosts);
+            }
+            catch (Exception e) when (e is FormatException || e is IOException || e is ArgumentException) { message.text = "这个录像放不了：" + e.Message; return; }
             nextStep = 0;
             paused = false;
-            Begin(watched.Seed, watched.Keys);
+            Begin(opening, watched.Seed, watched.Keys);
             message.text = watched.ContentVersion == config.Version && watched.RulesVersion == BoardRunner.RulesVersion ? "" : "录的时候，关卡、棋子或者规则和现在不一样，放到后面可能对不上";
         }
 

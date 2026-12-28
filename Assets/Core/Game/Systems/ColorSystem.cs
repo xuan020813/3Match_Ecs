@@ -17,6 +17,34 @@ namespace Match3.Game
             color.Value = Pick(state, Allowed(state, color));
         }
 
+        /// <summary>它在 <paramref name="cell"/> 连上了，换一种不会连的；怎么换都连，就随便换一种。这一关里要不止一种可选。</summary>
+        public static void Avoid(GameState state, Entity entity, int cell)
+        {
+            ref var color = ref state.World.Get<PieceColor>(entity);
+            var others = Allowed(state, color) & ~color.Value;
+            for (var left = others; left != Colors.None; left &= ~color.Value)
+            {
+                color.Value = Pick(state, left);
+                if (!MatchSystem.MatchesAt(state, cell)) return;
+            }
+            color.Value = Pick(state, others);
+        }
+
+        /// <summary>第 <paramref name="first"/> 个事件以后补下来的，都落稳了。正好连上的普通棋子换一种颜色，当它补下来时就是这种。</summary>
+        public static void KeepApart(GameState state, int first)
+        {
+            for (int i = first; i < state.Events.Count; i++)
+            {
+                var e = state.Events[i];
+                if (e.Kind != EventKind.Spawned || !state.World.TryGet(e.Entity, out PieceColor color) || color.Matchable == YesNo.No) continue;
+                if (state.World.Has<ColorHit>(e.Entity) || (Allowed(state, color) & ~color.Value) == Colors.None) continue;
+                int cell = state.World.Get<Unit>(e.Entity).Cell;
+                if (!MatchSystem.MatchesAt(state, cell)) continue;
+                Avoid(state, e.Entity, cell);
+                state.Events.Replace(i, e.With(Traits.Of(state.World, e.Entity)));
+            }
+        }
+
         /// <summary>从 <paramref name="from"/> 里照关卡写的份数抽一种，没有写份数就是一样的机会。一种都没有就是 None。</summary>
         public static Colors Pick(GameState state, Colors from)
         {

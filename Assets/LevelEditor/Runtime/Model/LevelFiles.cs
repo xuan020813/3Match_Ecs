@@ -32,7 +32,7 @@ namespace Match3.LevelEditor
         const string Levels = "levels/";
 
         readonly string root;
-        readonly Dictionary<string, string> common = new Dictionary<string, string>();   // 每一关都要用的：规则和全部棋子
+        readonly Dictionary<string, string> common = new Dictionary<string, string>();   // 每一关都要用的：规则、全部棋子和道具
 
         /// <summary>棋子或规则有问题就抛 <see cref="ContentException"/>，里面列全了。</summary>
         public LevelFiles(string root = UsualRoot)
@@ -40,6 +40,7 @@ namespace Match3.LevelEditor
             this.root = root;
             common.Add(ContentPack.Rules, File.ReadAllText(root + "/" + ContentPack.Rules + ".json"));
             foreach (var path in Directory.GetFiles(root + "/pieces", "*.json")) common.Add("pieces/" + Path.GetFileNameWithoutExtension(path), File.ReadAllText(path));
+            if (Directory.Exists(root + "/boosters")) foreach (var path in Directory.GetFiles(root + "/boosters", "*.json")) common.Add("boosters/" + Path.GetFileNameWithoutExtension(path), File.ReadAllText(path));
             var pack = new ContentPack(common);
             Pieces = pack.PieceDefs;
             Rules = pack.BoardRules;

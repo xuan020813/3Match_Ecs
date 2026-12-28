@@ -28,5 +28,10 @@
     { "棋子": ["super-rainbow", "bomb"], "生成": "super-rainbow-bomb" },
     { "棋子": ["super-rainbow", "rocket"], "生成": "super-rainbow-rocket" },
     { "棋子": ["super-rainbow", "drone"], "生成": "super-rainbow-drone" }
+  ],
+  "胜利秀": [
+    { "棋子": "rocket", "方向": "横", "份数": 30 },
+    { "棋子": "rocket", "方向": "竖", "份数": 30 },
+    { "棋子": "bomb", "份数": 40 }
   ]
 }

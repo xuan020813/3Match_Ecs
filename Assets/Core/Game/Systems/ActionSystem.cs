@@ -18,9 +18,9 @@ namespace Match3.Game
         }
 
         public Reject Run(GameState state, PlayerInput input)
-            => input.Kind == InputKind.Swap ? Swap(state, input.From, input.To) : Click(state, input.From);
+            => input.Kind == InputKind.Swap ? TrySwap(state, input.From, input.To) : Click(state, input.From);
 
-        Reject Swap(GameState state, int from, int to)
+        Reject TrySwap(GameState state, int from, int to)
         {
             var board = state.Board;
             if (!board.Exists(from) || !board.Exists(to)) return Reject.NoCell;
@@ -88,7 +88,16 @@ namespace Match3.Game
             return unit.Layer == Layer.Main && unit.IsSingleCell && state.World.Has<Swappable>(entity);
         }
 
-        static void Exchange(GameState state, Entity a, Entity b)
+        /// <summary>直接换过去，不管消不消得掉，也不触发、不组合。能不能换要先问 <see cref="CanSwap"/>。</summary>
+        public static void Swap(GameState state, int from, int to)
+        {
+            Entity a = state.Board.Top(from), b = state.Board.Top(to);
+            Exchange(state, a, b);
+            state.Events.Add(GameEvent.Swapped(a, b, from, to));
+        }
+
+        /// <summary>只把两颗对调，不记事件。试完要再对调回来。</summary>
+        public static void Exchange(GameState state, Entity a, Entity b)
         {
             ref var first = ref state.World.Get<Unit>(a);
             ref var second = ref state.World.Get<Unit>(b);

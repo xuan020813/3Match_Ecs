@@ -34,6 +34,7 @@ namespace Match3.Tests.EditMode
         BoardRunner runner;
         BoardTiming pace;   // player 用的那一份
         Goal[] goals;   // 下一次点击用的关卡目标
+        BoardRules rules;   // 手搭的盘面用的。和正式的一样，只是不洗牌：它们常常本来就没有能走的
 
         // 开局时在哪一格的棋子，什么时候做了什么。
         readonly Dictionary<PieceView, Vector2Int> places = new Dictionary<PieceView, Vector2Int>();
@@ -51,6 +52,7 @@ namespace Match3.Tests.EditMode
             runner = new BoardRunner();
             goals = new Goal[0];
             content = new ContentPack(ContentFiles.FromDirectory("Assets/HotUpdate/Content")).Level("demo");
+            rules = new BoardRules(content.Rules.Matches, content.Rules.Combines, content.Rules.Replaces);
             var health = new Health { Max = 3, Takes = DamageKinds.Splash | DamageKinds.Explosion };
             pieces = content.Pieces.Append(new PieceDef("box", "箱子", new Blueprint(GameComponents.All.Value(health))))
                 .Append(new PieceDef("wide-box", "大箱子", new Blueprint(GameComponents.All.Value(health)), width: 3, height: 2))
@@ -99,7 +101,7 @@ namespace Match3.Tests.EditMode
             var placements = rows.SelectMany(row => row).Select((letter, cell) => Letters.Contains(letter)
                 ? new Placement(KindOf("fruit"), cell, new Opening(color, 1 << Letters.IndexOf(letter)))
                 : new Placement(KindOf(letter == 'd' ? "drone" : letter == '@' ? "rainbow" : letter == '*' ? "bomb" : "box"), cell));
-            var state = runner.NewGame(new GameConfig(pieces, content.Rules, new LevelDef
+            var state = runner.NewGame(new GameConfig(pieces, rules, new LevelDef
             {
                 Id = "test", Width = width, Height = rows.Length, Moves = 9, Colors = (Colors)63,
                 Exists = Enumerable.Repeat(true, width * rows.Length).ToArray(), Placements = placements.Concat(snow.Select(cell => new Placement(KindOf("snow"), cell))).ToArray(), Goals = goals,
@@ -206,7 +208,7 @@ namespace Match3.Tests.EditMode
         [Test]
         public void Layers_are_drawn_one_above_the_other()
         {
-            player.Show(new Sandbox(new GameConfig(pieces, content.Rules, new LevelDef
+            player.Show(new Sandbox(new GameConfig(pieces, rules, new LevelDef
             {
                 Id = "test", Width = 1, Height = 1, Moves = 9, Colors = (Colors)63, Exists = new[] { true },
                 Placements = new[] { new Placement(KindOf("bomb"), 0), new Placement(KindOf("snow"), 0), new Placement(KindOf("ice"), 0) },
@@ -223,7 +225,7 @@ namespace Match3.Tests.EditMode
         [Test]
         public void A_piece_of_several_cells_sits_in_the_middle_of_them()
         {
-            var sandbox = new Sandbox(new GameConfig(pieces, content.Rules, new LevelDef
+            var sandbox = new Sandbox(new GameConfig(pieces, rules, new LevelDef
             {
                 Id = "test", Width = 5, Height = 4, Moves = 9, Colors = (Colors)63, Exists = Enumerable.Repeat(true, 20).ToArray(),
                 Placements = new[] { new Placement(KindOf("wide-box"), 6) },

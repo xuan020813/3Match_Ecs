@@ -43,7 +43,7 @@ namespace Match3.Tests.EditMode
                 foreach (var way in own.Where(act => act.Act == PieceAct.Drop || act.Act == PieceAct.Move || act.Act == PieceAct.Release))
                     foreach (var other in own)
                         Assert.IsFalse(other.At > way.At + Near && other.At < way.At + way.Seconds - Near, way.Who.Piece.Id + " " + way.Act + " " + way.At + " 还没有到，就 " + other.Act + " " + other.At + "\n" + text);
-            var left = planned.Acts.Where(act => act.Act != null).ToList();
+            var left = planned.Acts.Where(act => !act.Who.Entity.IsNone).ToList();   // 长草、道具敲下去，没有哪一颗在演
             foreach (var (entity, act, time) in shown)
             {
                 int at = left.FindIndex(one => one.Act == act && one.Who.Entity == entity);

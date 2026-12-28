@@ -12,9 +12,9 @@ namespace Match3.Authoring.Editor
 {
     /// <summary>
     /// 预览区：左边是能直接上手玩的棋盘，右边是刚才那个手势的时间轴，最后一行固定是「占用该格」。
-    /// 从棋子列表拖上来的只作参考，能改的始终只有本棋子。
+    /// 从棋子列表拖上来的只作参考，能改的始终只有本棋子。试道具也用它，不同的地方在 PreviewPanel.Booster.cs。
     /// </summary>
-    sealed class PreviewPanel : IDisposable
+    sealed partial class PreviewPanel : IDisposable
     {
         const float StageSize = 270f, RowHeight = 18f, LabelWidth = 84f, SecondsWidth = 34f;
         const int LargestBoard = 20;
@@ -41,7 +41,7 @@ namespace Match3.Authoring.Editor
 
         public PreviewPanel(PieceEdits edits) { this.edits = edits; }
 
-        public bool Playing => playing;
+        public bool Playing => playing && stage != null;   // 换去看别的了，就不用再重画
 
         public void Dispose()
         {
@@ -53,19 +53,27 @@ namespace Match3.Authoring.Editor
         {
             if (target.HasBrokenCards) return;
             Refresh(target);
+            Draw(HandleBoard, DrawBoard, () =>
+            {
+                DrawControls();
+                DrawTimeline(prefab);
+            });
+        }
+
+        /// <param name="handle">棋盘上的鼠标怎么算。</param>
+        /// <param name="paint">棋盘上画什么。</param>
+        /// <param name="beside">棋盘右边是什么。</param>
+        void Draw(Action<Rect, float> handle, Action<Rect, float> paint, Action beside)
+        {
             Tick();
             using (new EditorGUILayout.HorizontalScope(EditorStyles.helpBox, GUILayout.Height(StageSize + 8f)))
             {
                 float cell = StageSize / Mathf.Max(width, height);
                 var picture = GUILayoutUtility.GetRect(cell * width, cell * height, GUILayout.Width(cell * width), GUILayout.Height(cell * height));
-                HandleBoard(picture, cell);
-                if (Event.current.type == EventType.Repaint) DrawBoard(picture, cell);
+                handle(picture, cell);
+                if (Event.current.type == EventType.Repaint) paint(picture, cell);
                 GUILayout.Space(4f);
-                using (new EditorGUILayout.VerticalScope())
-                {
-                    DrawControls();
-                    DrawTimeline(prefab);
-                }
+                using (new EditorGUILayout.VerticalScope()) beside();
             }
         }
 
@@ -77,13 +85,18 @@ namespace Match3.Authoring.Editor
                 piece = target;
                 Clear();
             }
-            int now = edits.VersionOf(target);
+            Rebuild(edits.VersionOf(target), timing => new PreviewStage(piece, width, height, timing, keys));
+        }
+
+        /// <param name="now">改过几次，没有变就不用重搭。</param>
+        void Rebuild(int now, Func<BoardTiming, PreviewStage> make)
+        {
             if (RulesExport.Asset != null) now += EditorUtility.GetDirtyCount(RulesExport.Asset);
             if (stage != null && now == version) return;
             version = now;
             Dispose();
             var board = Object.FindAnyObjectByType<BoardView>();   // 打开着游戏场景，就用场景里调过的快慢
-            stage = new PreviewStage(piece, width, height, board != null ? board.Timing : new BoardTiming(), keys);
+            stage = make(board != null ? board.Timing : new BoardTiming());
             stage.Show(done, gesture);
             time = Mathf.Min(time, stage.Timeline.Length);
             stage.Seek(time);
@@ -144,7 +157,7 @@ namespace Match3.Authoring.Editor
             int id = GUIUtility.GetControlID(FocusType.Passive);
             var now = Event.current;
             bool inside = picture.Contains(now.mousePosition);
-            int under = inside ? Mathf.Min((int)((now.mousePosition.y - picture.y) / cell), height - 1) * width + Mathf.Min((int)((now.mousePosition.x - picture.x) / cell), width - 1) : -1;
+            int under = CellUnder(picture, cell);
             switch (now.GetTypeForControl(id))
             {
                 case EventType.MouseDown when inside && now.button == 0:
@@ -194,6 +207,13 @@ namespace Match3.Authoring.Editor
                     hovered = landing = -1;
                     break;
             }
+        }
+
+        /// <summary>鼠标指着哪一格，不在棋盘上是 −1。</summary>
+        int CellUnder(Rect picture, float cell)
+        {
+            var at = Event.current.mousePosition;
+            return picture.Contains(at) ? Mathf.Min((int)((at.y - picture.y) / cell), height - 1) * width + Mathf.Min((int)((at.x - picture.x) / cell), width - 1) : -1;
         }
 
         bool Adjacent(int a, int b) => Mathf.Abs(a % width - b % width) + Mathf.Abs(a / width - b / width) == 1;
@@ -259,19 +279,7 @@ namespace Match3.Authoring.Editor
         {
             using (new EditorGUILayout.HorizontalScope())
             {
-                if (GUILayout.Button(new GUIContent("重置", "棋盘上只留本棋子"), GUILayout.Width(48f)))
-                {
-                    Clear();
-                    GUIUtility.ExitGUI();
-                }
-                using (new EditorGUI.DisabledScope(stage.Timeline.Length <= 0f))
-                    if (GUILayout.Button(playing ? "暂停" : "重播", GUILayout.Width(48f)))
-                    {
-                        if (playing) playing = false;
-                        else Play();
-                    }
-                Label(new GUIContent("速度", "只影响预览，1 是游戏里的快慢"));
-                speed = Mathf.Max(0.01f, EditorGUILayout.FloatField(speed, GUILayout.Width(40f)));
+                DrawPlayback("棋盘上只留本棋子");
                 GUILayout.FlexibleSpace();
             }
             using (new EditorGUILayout.HorizontalScope())
@@ -289,7 +297,7 @@ namespace Match3.Authoring.Editor
                     GUIUtility.ExitGUI();
                 }
                 GUILayout.FlexibleSpace();
-                GUILayout.Label(time.ToString("0.00") + " / " + stage.Timeline.Length.ToString("0.00") + " 秒", EditorStyles.miniLabel);
+                DrawTime();
             }
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -299,9 +307,30 @@ namespace Match3.Authoring.Editor
             }
             DrawKeys();
             GUILayout.Label(stage.Timeline.Title, EditorStyles.wordWrappedLabel);
-
-            void Label(GUIContent text) => GUILayout.Label(text, GUILayout.ExpandWidth(false));
         }
+
+        /// <summary>重置、重播、速度。</summary>
+        /// <param name="reset">重置以后棋盘上是什么。</param>
+        void DrawPlayback(string reset)
+        {
+            if (GUILayout.Button(new GUIContent("重置", reset), GUILayout.Width(48f)))
+            {
+                Clear();
+                GUIUtility.ExitGUI();
+            }
+            using (new EditorGUI.DisabledScope(stage.Timeline.Length <= 0f))
+                if (GUILayout.Button(playing ? "暂停" : "重播", GUILayout.Width(48f)))
+                {
+                    if (playing) playing = false;
+                    else Play();
+                }
+            Label(new GUIContent("速度", "只影响预览，1 是游戏里的快慢"));
+            speed = Mathf.Max(0.01f, EditorGUILayout.FloatField(speed, GUILayout.Width(40f)));
+        }
+
+        void DrawTime() => GUILayout.Label(time.ToString("0.00") + " / " + stage.Timeline.Length.ToString("0.00") + " 秒", EditorStyles.miniLabel, GUILayout.ExpandWidth(false));
+
+        static void Label(GUIContent text) => GUILayout.Label(text, GUILayout.ExpandWidth(false));
 
         /// <summary>替换表里有几个 key 就列几个，勾上就是开局带着它。</summary>
         void DrawKeys()
@@ -445,6 +474,8 @@ namespace Match3.Authoring.Editor
             spanLabel.alignment = TextAnchor.MiddleCenter;
             spanLabel.padding = new RectOffset();
             spanLabel.fontSize = 9;
+            besideLabel = new GUIStyle(EditorStyles.miniLabel) { alignment = TextAnchor.MiddleLeft, padding = new RectOffset(4, 4, 0, 0) };
+            insideLabel = Tinted(besideLabel, new Color(0.93f, 0.92f, 0.88f));
 
             GUIStyle Tinted(GUIStyle from, Color color)
             {

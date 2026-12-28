@@ -129,7 +129,7 @@
             </ui:VisualElement>
         </ui:VisualElement>
 
-        <!-- 试玩：左边棋盘，右边操作面板 -->
+        <!-- 试玩：左边棋盘，下面一排道具，右边操作面板 -->
         <ui:VisualElement name="play-view" class="play-view" focusable="true">
             <ui:VisualElement class="play-center">
                 <ui:VisualElement class="play-hud">
@@ -138,7 +138,11 @@
                     <ui:Label name="play-status" class="play-status" />
                 </ui:VisualElement>
                 <ui:VisualElement name="play-goals" class="play-goals" />
-                <ui:VisualElement name="play-board" class="play-board" />
+                <ui:VisualElement name="play-board" class="play-board">
+                    <ui:Label name="play-banner" text="重 排" class="play-banner" picking-mode="Ignore" />
+                </ui:VisualElement>
+                <ui:Label name="play-booster-hint" class="play-booster-hint" />
+                <ui:VisualElement name="play-boosters" class="play-boosters" />
             </ui:VisualElement>
             <ui:ScrollView class="play-side">
                 <ui:Label text="试玩" class="play-title" />
@@ -172,6 +176,7 @@
                         <ui:Button name="replay-save" text="保存录像" />
                         <ui:Button name="replay-refresh" text="刷新列表" />
                     </ui:VisualElement>
+                    <ui:Label name="replay-note" text="用了哪个道具、用在哪一格，也录进去" class="small replay-note" />
                     <ui:DropdownField name="replay-list" label="这一关的录像" />
                     <ui:VisualElement class="play-row">
                         <ui:Button name="replay-play" text="播放录像" />
@@ -185,6 +190,7 @@
                     <ui:Label text="步数用完了" class="end-title" />
                     <ui:VisualElement name="end-note" class="end-note" />
                     <ui:VisualElement class="play-row">
+                        <ui:Button name="end-buy" text="买 5 步" />
                         <ui:Button name="end-restart" text="重开" />
                         <ui:Button name="end-look" text="看看盘面" />
                         <ui:Button name="end-back" text="返回编辑" />

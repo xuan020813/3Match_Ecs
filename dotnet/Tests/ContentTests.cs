@@ -145,6 +145,16 @@ namespace Match3.Tests
                 new[] { super, ball, Find("bomb"), Find("rocket"), Find("drone") }.Select(other => pack.BoardRules.ProductOf(super, other)));
         }
 
+        /// <summary>胜利秀放什么照 Legacy：横竖火箭各三成，炸弹四成。没有写「胜利秀」的也读得了，就是没有这一段。</summary>
+        [Fact]
+        public void The_show_is_read()
+        {
+            var pack = new ContentPack(Files());
+            Assert.Equal(new[] { ("rocket", Axes.Horizontal, 30), ("rocket", Axes.Vertical, 30), ("bomb", Axes.None, 40) },
+                pack.BoardRules.Show.Select(row => (pack.PieceDefs[row.Piece].Id, row.Axis, row.Share)));
+            Assert.Empty(new ContentPack(With("rules", "\"组合\"", "\"组合\"")).BoardRules.Show);
+        }
+
         /// <summary>内容文件都是从 Unity 的资产导出的，所以读进来再写出去要一字不差。</summary>
         [Fact]
         public void Exported_files_come_back_the_same()
@@ -251,10 +261,29 @@ namespace Match3.Tests
         [InlineData("rules", "\"替换\"", "\"替代\"", "缺少「替换」")]
         [InlineData("rules", "[\"drone\", \"drone\"]", "[\"drone\"]", "要写两个编号")]
         [InlineData("rules", "[\"drone\", \"drone\"]", "[\"drone\", \"double-drone\"]", "没有「可交换」")]
+        [InlineData("rules", "\"组合\"", "\"胜利秀\": [ { \"棋子\": \"drone\" } ], \"组合\"", "缺少「份数」")]
+        [InlineData("rules", "\"组合\"", "\"胜利秀\": [ { \"棋子\": \"drone\", \"份数\": 0 } ], \"组合\"", "「份数」要写不小于 1 的整数")]
+        [InlineData("rules", "\"组合\"", "\"胜利秀\": [ { \"棋子\": \"drone\", \"份数\": 1000001 } ], \"组合\"", "「份数」最多 1000000")]
+        [InlineData("rules", "\"组合\"", "\"胜利秀\": [ { \"份数\": 1 } ], \"组合\"", "缺少「棋子」")]
+        [InlineData("rules", "\"组合\"", "\"胜利秀\": [ { \"棋子\": \"dron\", \"份数\": 1 } ], \"组合\"", "没有「dron」这个棋子")]
+        [InlineData("rules", "\"组合\"", "\"胜利秀\": [ { \"棋子\": \"drone\", \"方向\": \"横\", \"份数\": 1 } ], \"组合\"", "无人机不能写这个「方向」")]
+        [InlineData("rules", "\"组合\"", "\"胜利秀\": [ { \"棋子\": \"fruit\", \"份数\": 1 } ], \"组合\"", "没有「触发」，放好以后不会一起引爆")]
+        [InlineData("rules", "\"组合\"", "\"胜利秀\": [ { \"棋子\": \"double-drone\", \"份数\": 1 } ], \"组合\"", "没有「可交换」，放好以后不会一起引爆")]
+        [InlineData("rules", "\"组合\"", "\"胜利秀\": [ { \"棋子\": \"drone\", \"份数\": 1 }, { \"棋子\": \"drone\", \"份数\": 2 } ], \"组合\"", "第 2 个：无人机写了两次")]
         public void Mistakes_are_explained(string file, string from, string to, string message)
         {
             var errors = Assert.Throws<ContentException>(() => new ContentPack(With(file, from, to))).Errors;
             Assert.Contains(errors, e => e.StartsWith(file) && e.Contains(message));
+        }
+
+        /// <summary>带着 key 开局时换成的那一种，也要能引爆。</summary>
+        [Fact]
+        public void What_a_key_makes_of_the_show_has_to_go_off_too()
+        {
+            var files = With("rules", "\"组合\"", "\"胜利秀\": [ { \"棋子\": \"rainbow\", \"份数\": 1 } ], \"组合\"");
+            Assert.Single(new ContentPack(files).BoardRules.Show);
+            files["rules"] = files["rules"].Replace("\"换成\": \"bomb\"", "\"换成\": \"double-drone\"");
+            Assert.Contains(Assert.Throws<ContentException>(() => new ContentPack(files)).Errors, e => e.Contains("「胜利秀」第 1 个：带着 k 开局，它会换成双无人机，放好以后不会一起引爆"));
         }
 
         /// <summary>原来的能触发，换成的就也要能，不然「立即触发」和组合到了那一局就不管用。</summary>

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -75,6 +76,16 @@ namespace Match3.Content
             if (token.Type == JTokenType.Boolean) return (bool)token;
             Error("「" + key + "」要写 true 或 false");
             return otherwise;
+        }
+
+        /// <summary>从枚举里标了名字的里面选一个。没有写、写错了都记下，返回头一个。</summary>
+        public T Choice<T>(string key) where T : Enum
+        {
+            var token = Take(key);
+            if (token == null) return default;
+            if (FieldCodec.TryReadOne(token, out T value, out string problem)) return value;
+            Error("「" + key + "」" + problem);
+            return default;
         }
 
         public string[] Lines(string key, bool required = true)

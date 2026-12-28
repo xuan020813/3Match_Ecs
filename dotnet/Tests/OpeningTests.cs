@@ -119,5 +119,12 @@ namespace Match3.Tests
             }
             Assert.Equal(4, answers.Count);
         }
+
+        /// <summary>只有一排五颗能换色的，抽中能走的不容易，也要一直抽到有。</summary>
+        [Fact]
+        public void A_handful_of_pieces_still_gets_a_move()
+        {
+            for (ulong seed = 0; seed < 300; seed++) Assert.True(runner.AnyMove(runner.NewGame(Fruits(5, 1, 6, _ => Colors.None, refill: false), seed)), "种子 " + seed);
+        }
     }
 }

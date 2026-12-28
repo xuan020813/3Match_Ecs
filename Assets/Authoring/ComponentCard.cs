@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Match3.Authoring
 {
-    /// <summary>棋子资产上的一张组件卡片。每种组件在 Cards 目录下有一个自己的文件，面板也写在那里。</summary>
+    /// <summary>棋子或道具资产上的一张组件卡片。每种组件在 Cards 目录下有一个自己的文件，面板也写在那里。</summary>
     [Serializable]
     public abstract class ComponentCard
     {
@@ -50,8 +50,8 @@ namespace Match3.Authoring
         /// <summary>面板上填的。选棋子的不在里面，见 <see cref="Resolve"/>。</summary>
         protected T Value => value;
 
-        public sealed override ComponentType Component => GameComponents.All.Get<T>();
-        public sealed override ComponentValue ToValue(IReadOnlyList<PieceAsset> pieces) => GameComponents.All.Value(Resolve(value, piece => PieceRef.To(IndexOf(pieces, piece))));
+        public sealed override ComponentType Component => BoosterEffects.TypeOf(typeof(T));
+        public sealed override ComponentValue ToValue(IReadOnlyList<PieceAsset> pieces) => BoosterEffects.Value(Resolve(value, piece => PieceRef.To(IndexOf(pieces, piece))));
 
         /// <summary>参数里有选棋子的，或者有时用不到的，才要重写：卡片上存的是资产，用 <paramref name="find"/> 换成组件认识的，填进 <paramref name="value"/>；用不到的清空，导出时就不写。</summary>
         protected virtual T Resolve(T value, Func<PieceAsset, PieceRef> find) => value;

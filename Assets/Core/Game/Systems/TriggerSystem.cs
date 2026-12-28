@@ -20,6 +20,13 @@ namespace Match3.Game
         public static bool GoesOffOnSwap(GameState state, Entity entity)
             => state.World.TryGet(entity, out Trigger trigger) && trigger.OnSwap == YesNo.Yes;
 
+        /// <summary>这一格上露在外面的，是不是一颗特殊棋子：能触发，也能换位置。组合出来的、机关换不了位置，不算。</summary>
+        public static bool IsLoaded(GameState state, int cell)
+        {
+            var top = state.Board.Top(cell);
+            return ActionSystem.CanSwap(state, top) && state.World.Has<Trigger>(top) && state.World.Has<Health>(top);
+        }
+
         /// <summary>让它触发。没有「触发」组件的也可以，例如组合出来的棋子；没有血量的不会有反应。</summary>
         /// <param name="other">玩家交换才触发的，给交换的另一格。组合出来的也一样，是拖过来的那一格。</param>
         public static void SetOff(GameState state, Entity entity, int other = -1)

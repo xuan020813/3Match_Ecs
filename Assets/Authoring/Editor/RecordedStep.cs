@@ -21,6 +21,8 @@ namespace Match3.Authoring.Editor
         public float End => Start + Seconds;
         /// <summary>下落，和落下来以后的落地。</summary>
         public bool Falls;
+        /// <summary>用了道具。它不是哪一颗棋子做的。</summary>
+        public bool IsUse => Act == PieceAct.Use;
     }
 
     /// <summary>对局里的一步：开播前是排好的样子，演到哪里，哪里就换成真的时长。</summary>
@@ -37,7 +39,8 @@ namespace Match3.Authoring.Editor
         public RecordedStep(PlannedStep plan)
         {
             Plan = plan;
-            clips = plan.Acts.Select(act => new Clip { Who = act.Who, Act = act.Act, Plan = act, Round = act.Round, Start = act.At - plan.Began, Seconds = act.Seconds, Played = act.Act == null, Falls = act.Act == PieceAct.Drop }).ToList();
+            // 长草和用道具没有哪一颗棋子在演，不会有人来说演到了，一排好就算。
+            clips = plan.Acts.Select(act => new Clip { Who = act.Who, Act = act.Act, Plan = act, Round = act.Round, Start = act.At - plan.Began, Seconds = act.Seconds, Played = act.Who.Entity.IsNone, Falls = act.Act == PieceAct.Drop }).ToList();
             clipOf = clips.ToDictionary(clip => clip.Plan);
             foreach (var who in plan.Moved.Concat(plan.Acts.Select(act => act.Who))) homes.TryAdd(who.Entity, who.Cell);
             Title = TitleOf(plan);
@@ -94,11 +97,13 @@ namespace Match3.Authoring.Editor
         // ---- 称呼 ----
 
         /// <summary>例如「红水果（3,4）」，第 3 列第 4 行，从左上角数。写的是它在这一步里最早在哪里，后来去了别处也不改，免得一颗有几个名字。</summary>
-        public string NameOf(Actor who)
-        {
-            int cell = homes[who.Entity];
-            return KindOf(who) + "（" + (Plan.State.Board.X(cell) + 1) + "," + (Plan.State.Board.Y(cell) + 1) + "）";
-        }
+        public string NameOf(Actor who) => KindOf(who) + PlaceOf(who.Entity.IsNone ? who.Cell : homes[who.Entity]);   // 草地没有编号，长在哪里就写哪里
+
+        /// <summary>这件事是谁做的。用道具不是哪一颗做的，写道具的名字。</summary>
+        public string DoerOf(PieceAct? act, Actor who) => act == PieceAct.Use ? Plan.Used.Name : NameOf(who);
+
+        /// <summary>第几列第几行；洗牌这样不用选的，没有位置可写。</summary>
+        string PlaceOf(int cell) => cell < 0 ? "" : "（" + (Plan.State.Board.X(cell) + 1) + "," + (Plan.State.Board.Y(cell) + 1) + "）";
 
         public static string KindOf(Actor who) => who.Piece == null ? "草地" : (ColorNames.TryGetValue((int)who.Color, out var color) ? color : "") + who.Piece.Name;
 
@@ -110,12 +115,25 @@ namespace Match3.Authoring.Editor
 
         string TitleOf(PlannedStep plan)
         {
+            if (plan.Used != null) return TitleOfUse(plan);
+            if (plan.Bought > 0) return "买 " + plan.Bought + " 步";
             var moved = plan.Moved.Select(NameOf).ToList();
             if (moved.Count == 0) return "";
             if (moved.Count == 1) return plan.Legal ? "点 " + moved[0] : moved[0] + "换不动";
             if (!plan.Legal) return "交换 " + moved[0] + " ↔ " + moved[1] + "，没有效果，换回来";
             bool swapped = plan.Acts.Count(act => act.Act == PieceAct.Swap && act.At == plan.Began) == 2;
             return swapped ? "交换 " + moved[0] + " ↔ " + moved[1] : "组合 " + moved[0] + " ＋ " + moved[1];
+        }
+
+        /// <summary>例如「锤子 → （3,4）」「洗牌」「自由交换（3,4）↔（4,4）」。</summary>
+        string TitleOfUse(PlannedStep plan)
+        {
+            if (plan.Used.Pick != BoosterPick.Pair)
+            {
+                string place = PlaceOf(plan.Acts.First(act => act.Act == PieceAct.Use).Who.Cell);
+                return plan.Used.Name + (place == "" ? "" : " → " + place);
+            }
+            return plan.Used.Name + string.Join("↔", plan.Acts.Where(act => act.Act == PieceAct.Swap).Take(2).Select(act => PlaceOf(act.Who.Cell)));
         }
     }
 }

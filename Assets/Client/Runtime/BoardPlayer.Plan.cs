@@ -48,12 +48,15 @@ namespace Match3.Client
         Due settled, landed;   // 什么时候全部打完；上一个寻路的什么时候落地
         int flown;
 
+        BoosterDef used;   // 这一步用的道具，不是用道具就是 null
+
         void PlanStep(IReadOnlyList<GameEvent> events)
         {
             LookAhead(events);
             begin = last = latest = reached = new Due(now);
             Forget();
             Array.Clear(barred, 0, barred.Length);
+            used = events.Count > 0 && events[0].Kind == EventKind.Used ? state.Config.Boosters[events[0].Piece] : null;
             for (int i = 0; i < events.Count; round++)
             {
                 int first = i;
@@ -146,13 +149,27 @@ namespace Match3.Client
                 Due at;
                 switch (e.Kind)
                 {
+                    case EventKind.Used:
+                        start = settled = begin = latest = last = PlanUse(e);
+                        break;
+                    case EventKind.ShowStarted:
+                    case EventKind.AllSetOff:
+                        // 都演完了才开始放，都放好了才一起引爆，谁也不先炸。
+                        start = begin = latest = settled = Due.Last(latest, Due.Last(settled, last)).As(WaitKind.Rest);
+                        if (e.Kind == EventKind.ShowStarted) agenda.Add(begin, _ => ShowCounted?.Invoke(e.Value));
+                        break;
+                    case EventKind.Rewarded:
+                        // 一颗接一颗；头一颗等前面的都演完，例如送的要等这一步算完，放满了引爆过的要等补下来的落稳。
+                        if (i < 3 || events[i - 3].Kind != EventKind.Rewarded) start = begin = latest = settled = Due.Last(settled, last).As(WaitKind.Rest);
+                        if (e.Value >= 0) agenda.Add(latest, _ => ShowCounted?.Invoke(e.Value));
+                        break;
                     case EventKind.Swapped:
                         at = Due.Both(Plan(begin, e.Entity, e.From, PieceAct.Swap, time => Swap(pieces[e.Entity.Id], pieces[e.Other.Id], e.From, e.To, time), timing.Swap), Note(begin, e.Other, e.To, PieceAct.Swap, timing.Swap));
                         start = settled = begin = latest = at + timing.Swap;
                         break;
                     case EventKind.Attacked:
                         start = StartOfAttack(events, first, i);
-                        center = e.Damage != DamageKinds.Explosion ? -1 : IsOwnBlast(events, i) ? CenterOfBlast(e) : e.To;
+                        center = e.Damage != DamageKinds.Explosion || (e.Entity.IsNone && BlastOfUsed == null) ? -1 : IsOwnBlast(events, i) ? CenterOfBlast(e) : e.To;
                         settled = Due.Last(settled, start);
                         BarArea(events, i, start);
                         oneByOne = IsOwnBlast(events, i) && state.Config.Pieces[KindOf(e.Entity)].Components.TryGet(out Explosion explosion) && explosion.UntilEmpty == YesNo.Yes;
@@ -223,6 +240,7 @@ namespace Match3.Client
                         break;
                     case EventKind.Left:
                         PlanLeaving(events, i, end, start);
+                        if (i > first && events[i - 1].Kind == EventKind.Rewarded) begin = latest = ReadyOf(events[i + 1].Entity) + timing.Reward;
                         break;
                     case EventKind.Flew:
                         PlanFlight(events, i);
@@ -237,6 +255,18 @@ namespace Match3.Client
             }
             if (timing.RoundsWaitForAll) agenda.Add(settled, _ => Release());
         }
+
+        /// <summary>道具先敲下去，棋盘上的事都从敲到的那一刻开始。</summary>
+        /// <returns>什么时候敲到。</returns>
+        Due PlanUse(GameEvent e)
+        {
+            var look = Boosters.FirstOrDefault(one => one.name == used.Id);
+            float seconds = look == null ? 0f : look.HitAt;
+            return Plan(begin, Entity.None, e.From, PieceAct.Use, _ => { if (look != null && look.Fx != null && e.From >= 0) Fx.Play(look.Fx, 1f, PositionOf(e.From)); }, seconds) + seconds;
+        }
+
+        /// <summary>这一步用的道具自己会爆炸，就是它的爆炸。</summary>
+        Explosion? BlastOfUsed => used != null && used.Effects.TryGet(out Explosion explosion) ? explosion : (Explosion?)null;
 
         /// <summary>第 <paramref name="attack"/> 个事件是一次攻击：它什么时候打出去。来源自己要先演什么，也在这里排好。</summary>
         /// <param name="first">这一轮从第几个事件开始。</param>
@@ -277,7 +307,12 @@ namespace Match3.Client
         void BarArea(IReadOnlyList<GameEvent> events, int attack, Due start)
         {
             var e = events[attack];
-            if (e.Damage != DamageKinds.Explosion || e.Entity.IsNone) return;
+            if (e.Damage != DamageKinds.Explosion) return;
+            if (e.Entity.IsNone)
+            {
+                if (BlastOfUsed is Explosion blast) foreach (int cell in CellsIn(blast.Area, e.To, (1, 1), default)) Bar(cell, start + Spread(e.To, cell));
+                return;
+            }
             bool own = IsOwnBlast(events, attack);
             var source = state.Config.Pieces[KindOf(e.Entity)].Components;
             Area area;
@@ -444,7 +479,8 @@ namespace Match3.Client
             var sources = new HashSet<int>();   // 动身时已经演过的
             var callers = new List<(GameEvent Gone, Entity Called, int To)>();
             bool known = true;   // 都说得出起因
-            var start = begin;
+            bool shuffled = first > 0 && events[first - 1].Kind == EventKind.Shuffled;
+            var start = shuffled ? Due.Last(settled, last).As(WaitKind.Rest) : begin;   // 洗牌动的是整个棋盘，前面的都演完才洗
             for (int i = first; i < end && events[i].Kind != EventKind.Attacked && events[i].Kind != EventKind.Flew; i++)
             {
                 var e = events[i];
@@ -482,12 +518,13 @@ namespace Match3.Client
                 start = Due.Both(start, arrive + call.Wait);
                 if (!early) perches[called.Id] = (cell, start);
             }
+            if (shuffled) agenda.Add(start, _ => Shuffling?.Invoke(timing.Shuffle));
             var landed = new List<(int Id, float At)>();   // 换位置的两颗要互相看上一次是什么时候到的，所以整批排完再记
             foreach (var e in batch)
             {
                 if (e.Kind == EventKind.Died) continue;
                 bool released = e.Kind == EventKind.Released;
-                var (wait, moves) = released ? (0f, 0f) : MoveSecondsOf(e, batch, start);
+                var (wait, moves) = released ? (0f, 0f) : shuffled ? (0f, timing.Shuffle) : MoveSecondsOf(e, batch, start);
                 var source = released && !IsReveal(e) ? EmitterOf(e.Other) : null;
                 var leave = start + (source != null && !IsLastLink(e.Other) ? source.Wait : wait);
                 var arrival = !released || (e.From != e.To && !IsStretch(e)) ? source != null && source.SpreadSeconds > 0f ? Arrival.Spreads : Arrival.Flies : e.From == e.To ? Arrival.Grows : Arrival.Stretches;
@@ -502,8 +539,8 @@ namespace Match3.Client
                 if (released) landing = Plan(leave, e.Entity, e.To, PieceAct.Release, time => Emerge(e, origin, time, seconds, arrival), seconds) + seconds;
                 else
                 {
-                    bool wrap = IsWrap(e);
-                    var moved = Plan(start, e.Entity, e.From, PieceAct.Move, time => { if (wrap) GoRound(e, time, seconds); else Move(e, time, wait, seconds); }, wrap ? seconds : wait + seconds);
+                    bool wrap = !shuffled && IsWrap(e);
+                    var moved = Plan(start, e.Entity, e.From, shuffled ? PieceAct.Shuffle : PieceAct.Move, time => { if (shuffled) Shuffle(e, time); else if (wrap) GoRound(e, time, seconds); else Move(e, time, wait, seconds); }, wrap ? seconds : wait + seconds);
                     landing = moved + wait + seconds;
                     foreach (int cell in CellsOf(e.Entity, e.From))
                     {

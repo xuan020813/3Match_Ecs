@@ -9,24 +9,25 @@ using UnityEngine;
 
 namespace Match3.Authoring.Editor
 {
-    /// <summary>棋盘规则的面板：匹配表，拖动排先后；替换表，也是；最下面是组合表。</summary>
+    /// <summary>棋盘规则的面板：匹配表，拖动排先后；替换表，也是；下面是组合表，最下面是胜利秀。</summary>
     [CustomEditor(typeof(BoardRulesAsset))]
     public sealed class BoardRulesEditor : UnityEditor.Editor
     {
         const int Side = 5;   // 形状最多涂 5×5
-        const float Line = 20f, CheckWidth = 60f, ProductWidth = 170f, AxisWidth = 58f, Gap = 8f;
+        const float Line = 20f, CheckWidth = 60f, ProductWidth = 170f, AxisWidth = 58f, ShareWidth = 58f, HeaderHeight = 18f, Gap = 8f;
         static readonly Color EmptyDot = new Color(0.5f, 0.5f, 0.5f, 0.25f);
 
-        ReorderableList matches, replaces, combines;
+        ReorderableList matches, replaces, combines, show;
         PieceChooser pieces;
         IReadOnlyList<string> problems = Array.Empty<string>();
         int checkedAt = -1;
 
         void OnEnable()
         {
-            matches = ListOf("matches", 18f, DrawMatchHeader, DrawMatch, index => HeightOf(matches.serializedProperty.GetArrayElementAtIndex(index)), NewMatch);
+            matches = ListOf("matches", HeaderHeight, DrawMatchHeader, DrawMatch, index => HeightOf(matches.serializedProperty.GetArrayElementAtIndex(index)), NewMatch);
             replaces = ListOf("replaces", 0f, null, DrawReplace, _ => Line + 6f, NewReplace);
             combines = ListOf("combines", 0f, null, DrawCombine, _ => Line + 6f, NewCombine);
+            show = ListOf("show", HeaderHeight, DrawShowHeader, DrawShow, _ => Line + 6f, NewShow);
             Refresh();
             EditorApplication.projectChanged += Refresh;
         }
@@ -35,11 +36,11 @@ namespace Match3.Authoring.Editor
 
         ReorderableList ListOf(string property, float headerHeight, ReorderableList.HeaderCallbackDelegate header, ReorderableList.ElementCallbackDelegate draw,
             ReorderableList.ElementHeightCallbackDelegate height, Action<SerializedProperty> fill)
-            => new ReorderableList(serializedObject, serializedObject.FindProperty(property), true, headerHeight > 0f, true, true)
+        {
+            var made = new ReorderableList(serializedObject, serializedObject.FindProperty(property), true, headerHeight > 0f, true, true)
             {
                 showDefaultBackground = false,   // 外面已经有卡片了
                 drawElementBackgroundCallback = (rect, index, active, focused) => ListParts.DrawRowBack(rect, index, active, focused, line: index > 0 || headerHeight > 0f),
-                drawFooterCallback = rect => ListParts.DrawButtons(rect, property == "matches" ? matches : property == "replaces" ? replaces : combines),
                 headerHeight = headerHeight,
                 drawHeaderCallback = header,
                 drawElementCallback = draw,
@@ -51,6 +52,9 @@ namespace Match3.Authoring.Editor
                     list.index = at;
                 },
             };
+            made.drawFooterCallback = rect => ListParts.DrawButtons(rect, made);
+            return made;
+        }
 
         /// <summary>棋子增减或改了名字。</summary>
         void Refresh()
@@ -65,6 +69,7 @@ namespace Match3.Authoring.Editor
             using (new CardScope("匹配", "越靠上越优先", "同色摆成形状就消除。拖左边的把手换先后；一组匹配最多生成一个棋子。")) matches.DoLayoutList();
             using (new CardScope("替换", "开局时定下，整局不变", "开局带着这个 key，原来的棋子就全部换成另一种：合成、组合出来的，关卡里摆好的，补充下来的都算。该不该带，由关卡外面判断。几行都符合时，用靠上的。")) replaces.DoLayoutList();
             using (new CardScope("组合", "谁拖谁都一样", "玩家把两个棋子互换时，两个都消失，在终点生成新的并立即触发。")) combines.DoLayoutList();
+            using (new CardScope("胜利秀", "过关后，剩下的一步换一颗", "过关时还剩几步，就随机换几颗普通棋子，全部放好以后一起引爆。每一颗照份数抽一种。一行都没有，就没有胜利秀。")) show.DoLayoutList();
             serializedObject.ApplyModifiedProperties();
 
             int edits = EditorUtility.GetDirtyCount(target);
@@ -86,30 +91,32 @@ namespace Match3.Authoring.Editor
         }
 
         /// <summary>一行里各栏的位置：形状、可旋转、可镜像、生成棋子、方向、立即触发。</summary>
-        static Rect[] Columns(Rect row)
+        static Rect[] MatchColumns(Rect row) => Columns(row, Side * CardGui.DotStep, CheckWidth, CheckWidth, ProductWidth, AxisWidth, CheckWidth);
+
+        static void DrawMatchHeader(Rect rect) => DrawTitles(rect, MatchColumns, "形状", "可旋转", "可镜像", "生成棋子", "方向", "立即触发");
+
+        static Rect[] Columns(Rect row, params float[] widths)
         {
             float x = row.x;
-            Rect Next(float width)
+            return widths.Select(width =>
             {
                 var column = new Rect(x, row.y, width, Line);
                 x += width + Gap;
                 return column;
-            }
-            return new[] { Next(Side * CardGui.DotStep), Next(CheckWidth), Next(CheckWidth), Next(ProductWidth), Next(AxisWidth), Next(CheckWidth) };
+            }).ToArray();
         }
 
-        static void DrawMatchHeader(Rect rect)
+        static void DrawTitles(Rect rect, Func<Rect, Rect[]> place, params string[] titles)
         {
             const float Handle = 14f;   // 和下面每一行的把手对齐
-            var columns = Columns(new Rect(rect.x + Handle, rect.y, rect.width, rect.height));
-            string[] titles = { "形状", "可旋转", "可镜像", "生成棋子", "方向", "立即触发" };
+            var columns = place(new Rect(rect.x + Handle, rect.y, rect.width, rect.height));
             for (int i = 0; i < titles.Length; i++) GUI.Label(columns[i], titles[i], EditorStyles.miniLabel);
         }
 
         void DrawMatch(Rect rect, int index, bool active, bool focused)
         {
             var row = matches.serializedProperty.GetArrayElementAtIndex(index);
-            var columns = Columns(new Rect(rect.x, rect.y + 3f, rect.width, rect.height));
+            var columns = MatchColumns(new Rect(rect.x, rect.y + 3f, rect.width, rect.height));
             Paint(columns[0], row.FindPropertyRelative("shape"));
             Check(columns[1], row.FindPropertyRelative("rotate"));
             Check(columns[2], row.FindPropertyRelative("mirror"));
@@ -250,6 +257,42 @@ namespace Match3.Authoring.Editor
                 GUI.Label(new Rect(x, rect.y + 2f, room, Line), text, EditorStyles.centeredGreyMiniLabel);
                 x += room;
             }
+        }
+
+        // ---- 胜利秀 ----
+
+        static void NewShow(SerializedProperty row)
+        {
+            row.FindPropertyRelative("piece").objectReferenceValue = null;
+            row.FindPropertyRelative("axis").intValue = 0;
+            row.FindPropertyRelative("share").intValue = 10;
+        }
+
+        /// <summary>一行里各栏的位置：棋子、方向、份数、大约占多少。</summary>
+        static Rect[] ShowColumns(Rect row) => Columns(row, ProductWidth, AxisWidth, ShareWidth, ShareWidth);
+
+        static void DrawShowHeader(Rect rect) => DrawTitles(rect, ShowColumns, "棋子", "方向", "份数", "大约");
+
+        void DrawShow(Rect rect, int index, bool active, bool focused)
+        {
+            var rows = show.serializedProperty;
+            var row = rows.GetArrayElementAtIndex(index);
+            var columns = ShowColumns(new Rect(rect.x, rect.y + 3f, rect.width, rect.height));
+            var piece = row.FindPropertyRelative("piece");
+            pieces.Draw(columns[0], piece, "（没有选）");
+            ChooseAxis(columns[1], row.FindPropertyRelative("axis"), piece.objectReferenceValue as PieceAsset);
+            var share = row.FindPropertyRelative("share");
+            EditorGUI.BeginChangeCheck();
+            int next = EditorGUI.DelayedIntField(new Rect(columns[2].x, columns[2].y, columns[2].width, EditorGUIUtility.singleLineHeight), share.intValue);
+            if (EditorGUI.EndChangeCheck()) share.intValue = Mathf.Max(1, next);
+            GUI.Label(columns[3], PercentOf(Enumerable.Range(0, rows.arraySize).Select(i => rows.GetArrayElementAtIndex(i).FindPropertyRelative("share").intValue), share.intValue), EditorStyles.miniLabel);
+        }
+
+        /// <summary>这么多份大约占百分之几，例如「30%」；不到百分之一的写「不到 1%」。</summary>
+        internal static string PercentOf(IEnumerable<int> all, int share)
+        {
+            double part = share / Math.Max(1d, all.Sum(one => (double)one)) * 100d;
+            return part > 0d && part < 1d ? "不到 1%" : Math.Round(part, MidpointRounding.AwayFromZero) + "%";
         }
     }
 }

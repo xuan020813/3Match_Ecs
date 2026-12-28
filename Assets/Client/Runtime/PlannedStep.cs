@@ -100,6 +100,10 @@ namespace Match3.Client
         public IReadOnlyList<PlannedAct> Acts => Planned;
         /// <summary>玩家动的是哪几颗：点的一颗，换的两颗。</summary>
         public IReadOnlyList<Actor> Moved { get; internal set; } = new Actor[0];
+        /// <summary>用的是哪个道具，不是用道具就是 null。</summary>
+        public BoosterDef Used { get; internal set; }
+        /// <summary>这一步是买了几步，不是买步就是 0。</summary>
+        public int Bought { get; internal set; }
         /// <summary>走成了没有。换了没有效果、换不动的没有走成。</summary>
         public bool Legal { get; internal set; } = true;
     }

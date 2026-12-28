@@ -12,10 +12,16 @@ namespace Match3.Game
     public sealed class BoardRunner
     {
         /// <summary>规则代码的版本。改动会让同样的操作算出不同结果时加一，旧录像就不再拿来校验。</summary>
-        public const int RulesVersion = 11;
+        public const int RulesVersion = 12;
 
         /// <summary>一步里最多消几轮。正常玩不会到，只防配置错误造成停不下来。</summary>
         const int MaxRounds = 1000;
+
+        /// <summary>连着最多洗几次牌。洗完正好连上的消掉以后可能又走不了，才会再洗；平常一次就好。</summary>
+        const int MaxShuffles = 10;
+
+        /// <summary>一次最多买几步，也最多送这么多颗。只防乱写的录像：剩下的步数最后都要在胜利秀里一颗一颗放出来。</summary>
+        public const int MostMovesBought = 99;
 
         readonly Reactions reactions;
         readonly OpeningSystem opening;
@@ -24,6 +30,9 @@ namespace Match3.Game
         readonly MergeSystem merge = new MergeSystem();
         readonly AttackSystem attack = new AttackSystem();
         readonly FallSystem fall = new FallSystem();
+        readonly ShuffleSystem shuffle;
+        readonly BoosterSystem booster;
+        readonly HintSystem hint;
 
         public BoardRunner() : this(GameSystems.Reactions) { }
 
@@ -34,9 +43,14 @@ namespace Match3.Game
             match = new MatchSystem(merge);
             action = new ActionSystem(match, merge);
             opening = new OpeningSystem(fall, action);
+            shuffle = new ShuffleSystem(match);
+            booster = new BoosterSystem(shuffle);
+            hint = new HintSystem(match);
         }
 
-        /// <summary>开一局。返回时盘面已经稳定。</summary>
+        /// <summary>
+        /// 开一局。返回时盘面已经稳定，开局送的放得下的也放好了：<see cref="GameState.Events"/> 里只有放它们的那几条，要让它们晚一点出现的，照着找是哪几颗。
+        /// </summary>
         /// <param name="keys">开局带着哪些 key，见 <see cref="BoardRules.Replaces"/>。只在这里用一次，后面全都照换好的配置走。</param>
         public GameState NewGame(GameConfig config, ulong seed, IEnumerable<string> keys = null)
         {
@@ -44,6 +58,11 @@ namespace Match3.Game
             opening.Run(state);
             Settle(state);
             state.Events.Clear();
+            RewardSystem.GiveAtStart(state);
+            int given = state.Events.Count;
+            Unstick(state);
+            state.Events.KeepFirst(given);
+            if (state.Outcome == Outcome.Stuck) RewardSystem.Forget(state);
             state.ColorsSet.Clear();
             state.Opened = true;
             GoalSystem.Open(state);
@@ -59,22 +78,96 @@ namespace Match3.Game
             return state;
         }
 
-        /// <summary>玩家操作一次，算到盘面稳定。操作不成立时局面不变，也不花步数。</summary>
+        /// <summary>玩家操作一次，算到盘面稳定。操作不成立时局面不变，也不花步数。
+        /// 用道具也是一步，成立了也不花步数。买步也是，步数用完了才能买。赢了的那一步，胜利秀也一起算完。</summary>
         public StepResult Step(GameState state, PlayerInput input)
         {
             state.Events.Clear();
             state.Input = input;
-            var reject = state.Outcome == Outcome.Playing ? action.Run(state, input) : Reject.GameOver;
+            bool used = input.Kind == InputKind.Booster, bought = input.Kind == InputKind.Buy;
+            var reject = bought ? CanBuy(state) ? RewardSystem.Buy(state, input) : Reject.CannotBuy : state.Outcome != Outcome.Playing ? Reject.GameOver : used ? booster.Run(state, input) : action.Run(state, input);
             if (reject == Reject.None)
             {
-                Settle(state, turn: true, landing: input.To, other: input.From);
-                state.StepCount++;
-                state.MovesLeft--;
-                if (GoalSystem.AllDone(state)) state.Outcome = Outcome.Won;
-                else if (state.MovesLeft == 0) state.Outcome = Outcome.OutOfMoves;
+                if (!bought)
+                {
+                    bool turn = !used || state.Config.BoosterOf(input.Booster).EndsTurn;
+                    Settle(state, turn, landing: input.To, other: input.From, falls: true);
+                    if (!used) state.MovesLeft--;
+                }
+                Finish(state);
+                state.StepCount++;   // 放在最后：洗牌、胜利秀引起的，也算这一步的
             }
             return new StepResult(reject, state.Events, state.Outcome, state.MovesLeft, state.Checksum());
         }
+
+        /// <summary>盘面稳定了：看输赢，还能接着玩的，放下等着的赠送，走不了就洗牌。</summary>
+        void Finish(GameState state)
+        {
+            if (GoalSystem.AllDone(state)) state.Outcome = Outcome.Won;
+            else if (state.MovesLeft == 0) state.Outcome = Outcome.OutOfMoves;
+            else
+            {
+                RewardSystem.GiveWaiting(state);
+                Unstick(state);
+            }
+            if (state.Outcome == Outcome.Won) Show(state);
+            if (state.Outcome == Outcome.Won || state.Outcome == Outcome.Stuck) RewardSystem.Forget(state);   // 步数用完的还可以买，所以留着
+        }
+
+        /// <summary>
+        /// 胜利秀：剩下的一步换一颗，全部放好以后，连同场上现成的一起引爆，只引爆一次，后来又合成的留着。不改 <see cref="GameState.MovesLeft"/>。
+        /// 放到一半没有地方了，先引爆一次腾地方；还是没有，剩下的就不放了。没有可放的，场上也没有可引爆的，就什么也不发生。
+        /// </summary>
+        void Show(GameState state)
+        {
+            int left = state.MovesLeft;
+            if (!RewardSystem.HasShow(state)) return;
+            state.Events.Add(GameEvent.ShowStarted(left));
+            state.Showing = true;
+            for (bool cleared = false; left > 0;)
+            {
+                if (RewardSystem.Show(state, left - 1))
+                {
+                    left--;
+                    cleared = false;
+                }
+                else if (cleared || !SetOffAll(state)) break;
+                else cleared = true;
+            }
+            SetOffAll(state);
+            state.Showing = false;
+        }
+
+        bool SetOffAll(GameState state)
+        {
+            if (!RewardSystem.SetOffAll(state)) return false;
+            Settle(state, falls: true);
+            return true;
+        }
+
+        /// <summary>
+        /// 现在能不能买步：步数用完了，而且买了还有得走。一步都走不了、又洗不出来的，买了也是马上输，所以不卖。只看，不改局面，也不抽随机数。
+        /// </summary>
+        public bool CanBuy(GameState state)
+            => state.Outcome == Outcome.OutOfMoves && (!state.Config.Rules.Shuffles || action.AnyMove(state) || shuffle.Works(state));
+
+        /// <summary>
+        /// 提示玩家走哪一步，走不了、已经结束了就是 null。只看，不改局面，也不抽随机数，什么时候问都行。
+        /// 先后是：能合成特殊棋子的，特殊棋子的交换，普通消除，点一下特殊棋子；细节写在 HintSystem 里。
+        /// </summary>
+        public Hint FindHint(GameState state) => state.Outcome == Outcome.Playing ? hint.Find(state) : null;
+
+        /// <summary>现在用不用得了这个道具，用在哪里见 <see cref="PlayerInput.Use"/>。只看，不改局面，也不抽随机数。</summary>
+        /// <param name="hits">用得了的话，写下会打到哪几格；换两格的就是那两格，洗牌没有。用不了就是空的。</param>
+        public Reject Look(GameState state, PlayerInput input, List<BoosterHit> hits = null)
+        {
+            hits?.Clear();
+            return state.Outcome == Outcome.Playing ? booster.Look(state, input, hits) : Reject.GameOver;
+        }
+
+        /// <summary>拿着这个道具，能不能选这一格。「换两格」的，说的是当两格里的一格。</summary>
+        public bool CanPick(GameState state, string id, int cell)
+            => state.Outcome == Outcome.Playing && state.Config.BoosterOf(id) is BoosterDef one && booster.CanPick(state, one, cell);
 
         /// <summary>凭空放一个棋子，算到盘面稳定。不算一步，只给 <see cref="Sandbox"/> 用。</summary>
         internal void Place(GameState state, int piece, int cell, Traits traits)
@@ -95,10 +188,23 @@ namespace Match3.Game
         /// <summary>玩家还有没有能做的操作。</summary>
         internal bool AnyMove(GameState state) => action.AnyMove(state);
 
+        /// <summary>一步都走不了就洗牌，正好连上的照常消。消掉的也推进目标，但是不会再来一次「回合结束」。</summary>
+        void Unstick(GameState state)
+        {
+            if (!state.Config.Rules.Shuffles) return;
+            for (int time = 0; !action.AnyMove(state); time++)
+            {
+                if (time == MaxShuffles || !shuffle.Run(state)) { state.Outcome = Outcome.Stuck; return; }
+                Settle(state, falls: state.Opened);
+                if (state.Opened && GoalSystem.AllDone(state)) { state.Outcome = Outcome.Won; return; }
+            }
+        }
+
         /// <summary>匹配 → <see cref="Fight"/> → 下落和补充，反复到没有新的匹配。顺序就写死在这里。</summary>
         /// <param name="turn">是玩家的一次操作，才有「每次下落结束」「第一次下落结束」和「回合结束」。</param>
+        /// <param name="falls">不是玩家的操作，也要有「每次下落结束」。</param>
         /// <param name="landing">玩家这一步的终点，<paramref name="other"/> 是起点。只有第一轮的匹配是玩家换出来的，合成时优先放在这里。</param>
-        void Settle(GameState state, bool turn = false, int landing = -1, int other = -1)
+        void Settle(GameState state, bool turn = false, int landing = -1, int other = -1, bool falls = false)
         {
             bool firstFall = turn, turnEnd = turn;   // 还没有轮到
             bool changed = false;         // 上一次下落结束时有系统动了棋盘，还要接着算
@@ -127,7 +233,7 @@ namespace Match3.Game
                 if (state.Attacks.Count > 0 || state.Reports != reports) Fight(state);
                 reports = state.Reports;
                 Drop(state);
-                changed = turn && reactions.Fallen(state);
+                changed = (turn || falls) && reactions.Fallen(state);
             }
         }
 
@@ -153,7 +259,9 @@ namespace Match3.Game
         {
             state.JustMade.Clear();
             state.SetOffBySwap.Clear();
+            int before = state.Events.Count;
             fall.Run(state);
+            if (state.Showing) ColorSystem.KeepApart(state, before);
         }
     }
 }

@@ -13,7 +13,7 @@ namespace Match3.Client
     /// <summary>玩一关要用的东西：读好的内容，每种棋子和棋盘底面的预制体。</summary>
     public sealed class LevelAssets
     {
-        const string ContentTag = "content", ContentFolder = "Content/", PieceTag = "piece";
+        const string ContentTag = "content", ContentFolder = "Content/", PieceTag = "piece", BoosterTag = "booster";
         /// <summary>没有预制体的、没有载入的棋子用它，也就是什么都没有配的底板，只有边框和名字。</summary>
         public const string Fallback = "Art/Pieces/Common/Fallback/Fallback.prefab";
         /// <summary>草地、出口、出生格的图。</summary>
@@ -26,19 +26,25 @@ namespace Match3.Client
         public IReadOnlyList<PieceView> Views { get; }
         public BoardGround Ground { get; }
 
-        public static async Task<LevelAssets> LoadAsync(GameAssets assets, string level)
+        /// <param name="streak">这一局送哪些连胜奖励，写棋子的编号，见 <see cref="GameConfig.WithGifts"/>。要在载入时就给：图是照这一局会有哪些棋子载入的。</param>
+        /// <param name="preBoosts">带进来哪些备战道具，同上。</param>
+        public static async Task<LevelAssets> LoadAsync(GameAssets assets, string level, IEnumerable<string> streak = null, IEnumerable<string> preBoosts = null)
         {
             // 规则和全部棋子都要读，关卡只读要玩的这一关。后端读的是同一批文件。一起读：一个一个等的话，一帧只读得到一个。
             var paths = assets.Tagged(ContentTag).ToDictionary(path => Path.ChangeExtension(path.Substring(ContentFolder.Length), null));
             var names = paths.Keys.Where(name => !name.StartsWith("levels/", StringComparison.Ordinal) || name == "levels/" + level).ToList();
             var texts = await Task.WhenAll(names.Select(name => assets.LoadAsync<TextAsset>(paths[name])));
-            var config = new ContentPack(names.Zip(texts, (name, file) => new KeyValuePair<string, string>(name, file.text))).Level(level);
+            var config = new ContentPack(names.Zip(texts, (name, file) => new KeyValuePair<string, string>(name, file.text))).Level(level).WithGifts(streak, preBoosts);
             var views = LoadViewsAsync(assets, config.Pieces, PiecesInPlay.Of(config, anyKey: true));
             var ground = LoadGroundAsync(assets);
             return new LevelAssets(config, await views, await ground);
         }
 
         public static async Task<BoardGround> LoadGroundAsync(GameAssets assets) => (await assets.LoadAsync<GameObject>(GroundPlace)).GetComponent<BoardGround>();
+
+        /// <summary>全部道具，照道具栏里的先后。</summary>
+        public static async Task<IReadOnlyList<BoosterAsset>> LoadBoostersAsync(GameAssets assets)
+            => BoosterAsset.Sorted(await Task.WhenAll(assets.Tagged(BoosterTag).Select(path => assets.LoadAsync<BoosterAsset>(path)))).ToList();
 
         /// <summary>每种棋子的预制体，和 <paramref name="pieces"/> 一一对应。</summary>
         /// <param name="used">只载入这几种，别的放底板：图很占内存。不给就是全部。</param>

@@ -26,17 +26,29 @@ namespace Match3.LevelEditor
         public IEnumerable<(RectInt Area, IEnumerable<VisualElement> Badges)> Badges = Enumerable.Empty<(RectInt, IEnumerable<VisualElement>)>();
     }
 
+    /// <summary>框的边怎么画。</summary>
+    enum Edge
+    {
+        /// <summary>没有边，整格盖住，用来压暗。别的框都画在它上面。</summary>
+        None,
+        Thin, Solid, Dashed,
+    }
+
     /// <summary>
     /// 界面上棋盘所在的那一块：棋盘永远在正中间，格子多大由外面定。棋子和格子不在这里，由相机画在界面下面，
     /// <see cref="Align"/> 让相机正好对上。这里管把指针变成第几格，和画盖在棋子上面的记号、框。
     /// </summary>
     sealed class BoardFrame : VisualElement
     {
+        /// <summary>格子的颜色，盖上去就像变淡了。</summary>
+        public static readonly Color CellColor = new Color(0.21f, 0.29f, 0.45f);
+
         struct Highlight
         {
             public RectInt[] Areas;
             public Color Tint;
             public float Fill;
+            public Edge Edge;
         }
 
         readonly Dictionary<string, Highlight> highlights = new Dictionary<string, Highlight>();
@@ -91,11 +103,16 @@ namespace Match3.LevelEditor
         public Rect RectOf(RectInt cells) => new Rect(Origin + (Vector2)cells.position * Cell, (Vector2)cells.size * Cell);
 
         /// <summary>同一个 <paramref name="name"/> 的换掉。一个区域都没有就是不画。</summary>
-        public void Mark(string name, IEnumerable<RectInt> areas, Color tint, float fill)
+        /// <param name="tint">边的颜色，里面也用它。</param>
+        /// <param name="fill">里面有多不透明。</param>
+        public void Mark(string name, IEnumerable<RectInt> areas, Color tint, float fill, Edge edge = Edge.Solid)
         {
-            highlights[name] = new Highlight { Areas = areas.ToArray(), Tint = tint, Fill = fill };
+            highlights[name] = new Highlight { Areas = areas.ToArray(), Tint = tint, Fill = fill, Edge = edge };
             MarkDirtyRepaint();
         }
+
+        /// <summary>这个名字现在标着哪些区域。</summary>
+        public IReadOnlyList<RectInt> Marked(string name) => highlights.TryGetValue(name, out var one) ? one.Areas : new RectInt[0];
 
         public void Unmark(string name) { if (highlights.Remove(name)) MarkDirtyRepaint(); }
 
@@ -211,13 +228,21 @@ namespace Match3.LevelEditor
         void Draw(MeshGenerationContext context)
         {
             var painter = context.painter2D;
-            foreach (var area in dimmed) Outline(painter, area, Color.clear, new Color(0.21f, 0.29f, 0.45f, 0.6f));   // 格子的颜色，盖上去就像变淡了
+            foreach (var area in dimmed) Outline(painter, area, Color.clear, Faded(CellColor, 0.6f));
             foreach (var hole in holes) Outline(painter, new RectInt(hole, Vector2Int.one), new Color(1f, 1f, 1f, 0.12f), Color.clear);
             foreach (var (at, mark, nth) in marked) Frame(painter, at, MarkLooks.LineOf(mark), nth);
             foreach (var one in grouped) Surround(painter, one.Key, one.Value);
-            foreach (var one in highlights.Values)
-                foreach (var area in one.Areas) Outline(painter, area, one.Tint, new Color(one.Tint.r, one.Tint.g, one.Tint.b, one.Fill));
+            foreach (var one in highlights.Values.OrderBy(one => one.Edge))
+                foreach (var area in one.Areas)
+                    if (one.Edge != Edge.None) Outline(painter, area, one.Tint, Faded(one.Tint, one.Fill), one.Edge);
+                    else
+                    {
+                        painter.fillColor = Faded(one.Tint, one.Fill);
+                        Fill(painter, RectOf(area));
+                    }
         }
+
+        static Color Faded(Color color, float alpha) => new Color(color.r, color.g, color.b, alpha);
 
         /// <summary>贴着格子的圆角框，一格有好几种就一个套一个。</summary>
         void Frame(Painter2D painter, Vector2Int at, Color line, int nth)
@@ -264,7 +289,7 @@ namespace Match3.LevelEditor
             painter.Fill();
         }
 
-        void Outline(Painter2D painter, RectInt area, Color line, Color fill)
+        void Outline(Painter2D painter, RectInt area, Color line, Color fill, Edge edge = Edge.Solid)
         {
             var rect = RectOf(area);
             rect.min += Vector2.one * 1.5f;
@@ -278,8 +303,29 @@ namespace Match3.LevelEditor
             painter.fillColor = fill;
             painter.Fill();
             painter.strokeColor = line;
-            painter.lineWidth = 2f;
+            painter.lineWidth = edge == Edge.Thin ? 1f : edge == Edge.Dashed ? 1.5f : 2f;
+            if (edge == Edge.Dashed)
+            {
+                Vector2 b = new Vector2(rect.xMax, rect.yMin), d = new Vector2(rect.xMin, rect.yMax);
+                painter.BeginPath();
+                Dash(painter, rect.min, b);
+                Dash(painter, b, rect.max);
+                Dash(painter, rect.max, d);
+                Dash(painter, d, rect.min);
+            }
             painter.Stroke();
+        }
+
+        /// <summary>一条边分成单数段，隔一段画一段，所以两头的角上都有线。</summary>
+        void Dash(Painter2D painter, Vector2 from, Vector2 to)
+        {
+            float size = Mathf.Max(4f, Cell * 0.08f);
+            int parts = Mathf.RoundToInt(Vector2.Distance(from, to) / size / 2f) * 2 + 1;
+            for (int i = 0; i < parts; i += 2)
+            {
+                painter.MoveTo(Vector2.Lerp(from, to, (float)i / parts));
+                painter.LineTo(Vector2.Lerp(from, to, (i + 1f) / parts));
+            }
         }
     }
 }

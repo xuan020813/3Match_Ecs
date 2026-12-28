@@ -7,7 +7,7 @@ namespace Match3.Game
     /// <summary>一局里可能出现哪几种棋子。画面照它决定载入谁的预制体、备谁的特效，所以宁可多算，不能漏。</summary>
     public static class PiecesInPlay
     {
-        /// <summary>摆的、装在里面的、补充的（补充表里的也算）、匹配生成的，和由它们组合、转换、放出、变成的。</summary>
+        /// <summary>摆的、装在里面的、补充的（补充表里的也算）、匹配生成的、胜利秀放的，开局送的，和由它们组合、转换、放出、变成的。</summary>
         /// <param name="anyKey">不管带着哪些 key 开局都够用：「替换」里换成的也算上。不勾就是照这份配置，不再换。</param>
         public static HashSet<int> Of(GameConfig config, bool anyKey = false)
         {
@@ -23,6 +23,10 @@ namespace Match3.Game
                 AddInside(item.Openings, used);
             }
             foreach (var rule in config.Rules.Matches) if (rule.Product != MatchRule.Nothing) used.Add(rule.Product);
+            foreach (var rule in config.Rules.Show) used.Add(rule.Piece);
+            used.UnionWith(config.Level.StreakGifts);
+            used.UnionWith(config.Level.PreBoosts);
+            foreach (var booster in config.Boosters) if (booster.Effects.TryGet(out ColorBall ball) && !ball.Into.IsNone) used.Add(ball.Into.Index);
             for (int before = -1; before != used.Count;)   // 组合、放出来的还能再组合、再放，找到不再变多为止
             {
                 before = used.Count;

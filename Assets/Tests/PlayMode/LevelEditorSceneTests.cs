@@ -33,9 +33,13 @@ namespace Match3.Tests.PlayMode
         {
             root = Path.Combine(Path.GetTempPath(), "match3-level-editor-scene").Replace('\\', '/');
             if (Directory.Exists(root)) Directory.Delete(root, true);
-            Directory.CreateDirectory(root + "/pieces");
+            Directory.CreateDirectory(root);
             File.Copy(LevelFiles.UsualRoot + "/rules.json", root + "/rules.json");
-            foreach (var path in Directory.GetFiles(LevelFiles.UsualRoot + "/pieces", "*.json")) File.Copy(path, root + "/pieces/" + Path.GetFileName(path));
+            foreach (string folder in new[] { "/pieces/", "/boosters/" })
+            {
+                Directory.CreateDirectory(root + folder);
+                foreach (var path in Directory.GetFiles(LevelFiles.UsualRoot + folder, "*.json")) File.Copy(path, root + folder + Path.GetFileName(path));
+            }
             LevelEditorController.ContentRoot = root;
             EditorMemory.Folder = root + "/memory";
             yield return Load();
@@ -469,9 +473,236 @@ namespace Match3.Tests.PlayMode
             Assert.AreEqual(count == 1 ? "过关" : "步数用完了", end.Q<Label>(className: "end-title").text);
             string left = count == 1 ? null : play.State.Goals.Single().Left.ToString();
             Assert.AreEqual(left, Left(), "完成了就换成勾");
+            Assert.AreEqual(count == 1 ? DisplayStyle.None : DisplayStyle.Flex, end.Q("end-buy").style.display.value, "步数用完了才能买");
             CollectionAssert.AreEqual(count == 1 ? new[] { "还剩 " + play.State.MovesLeft + " 步" } : new[] { "还差", left }, Ui.Q("end-note").Query<Label>().ToList().Where(label => !label.ClassListContains("icon-glyph")).Select(label => label.text));
 
             string Left() => Ui.Q("play-goals").Q<Label>(className: "play-goal-left")?.text;
+        }
+
+        /// <summary>赢的时候还有步数：剩余步数一颗一颗倒数到 0，演完了写回真正剩下的，结束时说的也是它。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator The_moves_left_count_down_in_the_show()
+        {
+            var level = editor.Session.Draft.ToDef();
+            level.Moves = 6;
+            level.Goals = new[] { new Goal(IndexOf("fruit"), CountKind.Cleared, 1) };
+            editor.Session.Edit("目标", draft => draft.Load(level));
+            Ui.Q<TextField>("seed-field").value = Seed.ToString();
+            Press(KeyCode.F5);
+            yield return null;
+            var play = editor.Trial.Play;
+            var picker = new Rng(Seed);
+            var scout = new BoardRunner();
+            Assert.IsTrue(RandomPlayer.TryStep(scout, scout.NewGame(play.State.Config, Seed), ref picker, out var input, out _));
+            Walk(input);
+            Assert.AreEqual((Outcome.Won, 5), (play.State.Outcome, play.State.MovesLeft));
+            yield return null;   // 数字下一帧才写
+            var seen = new List<string>();
+            var end = Ui.Q("end-panel");
+            for (float limit = Time.realtimeSinceStartup + 40f; end.style.display != DisplayStyle.Flex && Time.realtimeSinceStartup < limit;)
+            {
+                string text = Ui.Q<Label>("play-moves").text;
+                if (seen.LastOrDefault() != text) seen.Add(text);
+                yield return null;
+            }
+            CollectionAssert.AreEqual(new[] { 5, 4, 3, 2, 1, 0 }.Select(left => "剩余步数 " + left), seen);
+            Assert.AreEqual("剩余步数 5", Ui.Q<Label>("play-moves").text);
+            Assert.AreEqual("还剩 5 步", Ui.Q("end-note").Q<Label>().text);
+        }
+
+        /// <summary>步数用完了买五步接着玩，第二次开始有赠送。想久了会提示，走一步就收起来。录像放一遍还是一样。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Moves_are_bought_and_hints_are_shown()
+        {
+            const ulong mine = Seed + 2;
+            var level = editor.Session.Draft.ToDef();
+            level.Moves = 1;
+            level.Goals = new[] { new Goal(IndexOf("fruit"), CountKind.Cleared, 5000) };
+            editor.Session.Edit("目标", draft => draft.Load(level));
+            Ui.Q<TextField>("seed-field").value = mine.ToString();
+            Press(KeyCode.F5);
+            Ui.Q<DropdownField>("play-speed").index = 2;
+            yield return null;
+            var trial = editor.Trial;
+            var play = trial.Play;
+            var scout = new BoardRunner();
+            var copy = scout.NewGame(play.State.Config, mine);
+            var picker = new Rng(mine);
+            var end = Ui.Q("end-panel");
+
+            yield return PlayOut();
+            Assert.AreEqual("买 5 步", Ui.Q<Button>("end-buy").text);
+            Click("end-look");
+            Assert.AreEqual(DisplayStyle.None, end.style.display.value);
+            Click(Middle(trial.Frame, At(0, 0)));
+            Assert.AreEqual(DisplayStyle.Flex, end.style.display.value, "看完盘面，点一下就回来");
+            Click("end-buy");
+            Assert.IsTrue(scout.Step(copy, PlayerInput.Buy(5)).Legal);
+            yield return null;
+            Assert.AreEqual((DisplayStyle.None, "剩余步数 5"), (end.style.display.value, Ui.Q<Label>("play-moves").text));
+
+            CollectionAssert.IsEmpty(trial.Frame.Marked("hint"));
+            play.Tick(PlaySession.HintAfter - 1f);
+            yield return null;
+            CollectionAssert.IsEmpty(trial.Frame.Marked("hint"), "还不够久");
+            play.Tick(1f);
+            yield return null;
+            var hint = scout.FindHint(copy);
+            Assert.AreEqual(At(hint.From % 9, hint.From / 9), trial.Frame.Marked("hint").Single().position);
+            CollectionAssert.AreEquivalent(hint.Cells.Where(cell => cell != hint.From), trial.Frame.Marked("hint-cells").Select(one => one.y * 9 + one.x));
+
+            yield return PlayOut();
+            CollectionAssert.IsEmpty(trial.Frame.Marked("hint"));
+            Assert.AreEqual("买 5 步，送火箭", Ui.Q<Button>("end-buy").text);
+            Click("end-buy");
+            CollectionAssert.AreEqual(new[] { "rocket" }, play.Replay.Steps.Last().Input.Gifts);
+            Assert.AreEqual(scout.Step(copy, PlayerInput.Buy(5, "rocket")).Checksum, play.Replay.Steps.Last().Checksum);
+
+            Click("replay-save");
+            string saved = PlaySession.ReplayFolder + "/draft-" + mine + ".json";
+            Assert.IsTrue(File.Exists(saved));
+            yield return null;
+            Click("replay-play");
+            for (float limit = Time.realtimeSinceStartup + 40f; !trial.Watched && Time.realtimeSinceStartup < limit;) yield return null;
+            File.Delete(saved);
+            Assert.IsTrue(trial.Watched, "录像没有放完");
+            Assert.AreEqual("", Ui.Q<Label>("replay-message").text);
+
+            IEnumerator PlayOut()
+            {
+                while (copy.Outcome == Outcome.Playing && RandomPlayer.TryStep(scout, copy, ref picker, out var input, out var expected))
+                {
+                    Walk(input);
+                    Assert.AreEqual(expected.Checksum, play.Replay.Steps.Last().Checksum, input.ToString());
+                    yield return null;
+                }
+                Assert.AreEqual(Outcome.OutOfMoves, play.State.Outcome);
+                yield return null;
+                Assert.AreEqual(DisplayStyle.Flex, end.style.display.value);
+            }
+        }
+
+        /// <summary>用鼠标走这一步。</summary>
+        void Walk(PlayerInput input)
+        {
+            var frame = editor.Trial.Frame;
+            Vector2Int from = At(input.From % frame.Columns, input.From / frame.Columns), to = At(input.To % frame.Columns, input.To / frame.Columns);
+            if (input.Kind == InputKind.Swap) Drag(frame, from, to);
+            else Click(Middle(frame, from));
+        }
+
+        /// <summary>只有两格，怎么排都走不了：一开始就说清楚是走不了，不是步数用完。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator A_level_nobody_can_move_in_says_so()
+        {
+            var level = editor.Session.Draft.ToDef();
+            for (int cell = 0; cell < level.Exists.Length; cell++) level.Exists[cell] = cell < 2;
+            level.Placements = new Placement[0];
+            level.RandomCells = new[] { 0, 1 };
+            level.Goals = new Goal[0];
+            editor.Session.Edit("只剩两格", draft => draft.Load(level));
+            Press(KeyCode.F5);
+            yield return null;
+            Assert.AreEqual(Outcome.Stuck, editor.Trial.Play.State.Outcome);
+            yield return null;
+            Assert.AreEqual(DisplayStyle.Flex, Ui.Q("end-panel").style.display.value);
+            Assert.AreEqual("没有能走的了", Ui.Q("end-panel").Q<Label>(className: "end-title").text);
+        }
+
+        /// <summary>拿起来、放下、用掉都用鼠标和键盘做一遍。框出来的就是会打到的，用一次不花步数，录像放一遍还是一样。</summary>
+        [UnityTest, Timeout(120000)]
+        public IEnumerator Boosters_are_taken_aimed_and_used_with_the_mouse()
+        {
+            const ulong mine = Seed + 1;
+            Ui.Q<TextField>("seed-field").value = mine.ToString();
+            Ui.Q<DropdownField>("play-speed").index = 1;
+            var board = Object.FindAnyObjectByType<BoardView>();
+            Press(KeyCode.F5);
+            yield return null;
+            yield return null;
+            var trial = editor.Trial;
+            var play = trial.Play;
+            var hint = Ui.Q<Label>("play-booster-hint");
+            int moves = play.State.MovesLeft;
+            CollectionAssert.AreEqual(new[] { "booster-hammer", "booster-star-hammer", "booster-rainbow", "booster-shuffle", "booster-free-swap" }, Ui.Q("play-boosters").Children().Select(one => one.name));
+
+            Press(KeyCode.Alpha1);
+            Assert.AreEqual("hammer", play.Held.Id);
+            Press(KeyCode.Alpha1);
+            Assert.IsNull(play.Held, "再按一次就放下");
+            Press(KeyCode.Alpha1);
+            Click(Middle(trial.Frame, At(4, 4)), 1);
+            Assert.IsNull(play.Held, "右键放下");
+            Press(KeyCode.Alpha1);
+            Press(KeyCode.Escape);
+            Assert.IsNull(play.Held, "Esc 放下");
+            Assert.IsTrue(trial.Open, "Esc 只放下道具，不退出试玩");
+
+            Click("booster-hammer");
+            yield return Aim(At(4, 4));
+            StringAssert.StartsWith("锤子：", hint.text);
+            CollectionAssert.AreEqual(new[] { new RectInt(4, 4, 1, 1) }, trial.Frame.Marked("hit"));
+            CollectionAssert.AreEquivalent(new[] { At(4, 3), At(3, 4), At(5, 4), At(4, 5) }, trial.Frame.Marked("beside").Select(one => one.position));
+            Click(Middle(trial.Frame, At(4, 4)));
+            yield return Used(PlayerInput.Use("hammer", 40));
+
+            Press(KeyCode.Alpha2);
+            yield return Aim(At(2, 6));
+            CollectionAssert.AreEqual(new[] { new RectInt(2, 6, 1, 1) }, trial.Frame.Marked("hit"));
+            Assert.AreEqual(16, trial.Frame.Marked("range").Count);
+            Click(Middle(trial.Frame, At(2, 6)));
+            yield return Used(PlayerInput.Use("star-hammer", 56));
+
+            Press(KeyCode.Alpha5);
+            Assert.AreEqual("free-swap", play.Held.Id);
+            var from = Enumerable.Range(0, 80).First(cell => cell % 9 < 8 && play.CanPick(cell) && play.CanPick(cell + 1));
+            Drag(trial.Frame, At(from % 9, from / 9), At(from % 9 + 1, from / 9));
+            yield return Used(PlayerInput.Use("free-swap", from, from + 1));
+
+            var banner = Ui.Q("play-banner");
+            Assert.AreEqual(DisplayStyle.None, banner.resolvedStyle.display);
+            Click("booster-shuffle");
+            yield return null;
+            yield return null;
+            Assert.AreEqual(DisplayStyle.Flex, banner.resolvedStyle.display, "洗牌时横着「重排」");
+            yield return Used(PlayerInput.Use("shuffle"));
+            Assert.AreEqual(DisplayStyle.None, banner.resolvedStyle.display);
+
+            Assert.AreEqual(moves, play.State.MovesLeft);
+            Assert.AreEqual("", hint.text);
+
+            Click("replay-save");
+            string saved = PlaySession.ReplayFolder + "/draft-" + mine + ".json";
+            Assert.IsTrue(File.Exists(saved));
+            yield return null;
+            Click("replay-play");
+            yield return null;
+            Assert.IsTrue(Ui.Q("play-boosters").Children().All(slot => !slot.enabledSelf), "放录像时拿不了");
+            for (float limit = Time.realtimeSinceStartup + 40f; !trial.Watched && Time.realtimeSinceStartup < limit;) yield return null;
+            File.Delete(saved);
+            Assert.IsTrue(trial.Watched, "录像没有放完");
+            Assert.AreEqual("", Ui.Q<Label>("replay-message").text);
+
+            IEnumerator Aim(Vector2Int cell)
+            {
+                // 真的鼠标这时候动一下，指针就被它带走了，所以没指上就再指一次，最多等 3 秒。
+                for (float limit = Time.realtimeSinceStartup + 3f; Time.realtimeSinceStartup < limit && trial.Frame.Marked("hit").All(one => one.position != cell);)
+                {
+                    Send(PointerMoveEvent.GetPooled(Mouse(EventType.MouseMove, Middle(trial.Frame, cell), 0)));
+                    yield return null;
+                    yield return null;
+                }
+            }
+
+            IEnumerator Used(PlayerInput input)
+            {
+                Assert.AreEqual(input, play.Replay.Steps.Last().Input);
+                Assert.IsNull(play.Held, "用完就放下");
+                for (float limit = Time.realtimeSinceStartup + 20f; board.Busy && Time.realtimeSinceStartup < limit;) yield return null;
+                Assert.IsFalse(board.Busy);
+                yield return null;
+                CollectionAssert.IsEmpty(trial.Frame.Marked("hit"));
+            }
         }
 
         [UnityTest, Timeout(120000)]

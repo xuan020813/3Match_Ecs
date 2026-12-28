@@ -71,12 +71,14 @@ namespace Match3.LevelEditor
                 assets = await GameAssets.OpenAsync(AssetSource.Editor);
                 var views = await LevelAssets.LoadViewsAsync(assets, files.Pieces);
                 var ground = await LevelAssets.LoadGroundAsync(assets);
+                var boosters = await LevelAssets.LoadBoostersAsync(assets);
                 if (this == null) { assets.Dispose(); return; }   // 载入途中退出了
                 board.Ground = ground;
+                board.Boosters = boosters;
                 stage = new BoardStage(files, board, views);
                 icons = new PieceIcons(files, views, transform);
                 StartCoroutine(icons.Run());
-                Bind(views);
+                Bind(views, boosters);
             }
             catch (Exception e)
             {
@@ -92,7 +94,7 @@ namespace Match3.LevelEditor
             frame.Focus();
         }
 
-        void Bind(IReadOnlyList<PieceView> views)
+        void Bind(IReadOnlyList<PieceView> views, IReadOnlyList<BoosterAsset> boosters)
         {
             editorView = root.Q("editor-view");
             root.Add(modal = new ModalLayer());
@@ -104,7 +106,7 @@ namespace Match3.LevelEditor
             BindRefill();
             BindCollects();
             BindFiles();
-            trial = new TrialView(root.Q("play-view"), files, board, views, looks, EndTrial);
+            trial = new TrialView(root.Q("play-view"), files, board, views, boosters, looks, EndTrial);
             LoadSettings();
             root.Q("editor-cursor").BringToFront();
             keys = root.panel.visualTree;   // 焦点不在任何东西上时，按键只到这里
@@ -232,8 +234,7 @@ namespace Match3.LevelEditor
             bool typing = InField(e.target);
             if (modal.IsOpen) { if (e.keyCode == KeyCode.Escape) { modal.Cancel(); e.StopPropagation(); } return; }
             if (e.keyCode == KeyCode.F5) { if (Playing) trial.Close(); else Play(); e.StopPropagation(); return; }
-            if (Playing) return;
-            if (!OnCommand(e, typing)) return;
+            if (Playing ? typing || e.actionKey || !trial.OnKey(e.keyCode) : !OnCommand(e, typing)) return;
             e.StopPropagation();
             root.focusController.IgnoreEvent(e);
         }

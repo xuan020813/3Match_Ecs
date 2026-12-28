@@ -97,7 +97,10 @@ namespace Match3.Client
         {
             if (planning == null || events.Count == 0) return;
             var first = events[0];
+            planning.Used = used;
+            if (first.Kind == EventKind.Bought) planning.Bought = first.Value;
             planning.Moved = first.Kind == EventKind.Swapped ? new[] { ActorOf(first.Entity, first.From), ActorOf(first.Other, first.To) }
+                : first.Kind == EventKind.Used || first.Kind == EventKind.Bought ? new Actor[0]
                 : first.Kind == EventKind.Clicked ? new[] { ActorOf(first.Entity, first.To) }
                 : first.Kind != EventKind.Merged ? new Actor[0] : events.Take(2).Select(e => ActorOf(e.Entity, e.From)).ToArray();
         }

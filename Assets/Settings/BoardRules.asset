@@ -151,3 +151,13 @@ MonoBehaviour:
   - first: {fileID: 11400000, guid: a7bb72a31d2b10d469d44d5b5595516c, type: 2}
     second: {fileID: 11400000, guid: 2cce588c4b379284399521b00a438159, type: 2}
     product: {fileID: 11400000, guid: 68219b8dd6cd06241900b18990abae7c, type: 2}
+  show:
+  - piece: {fileID: 11400000, guid: 300df655c78e6cf469eadef284d89ef3, type: 2}
+    axis: 1
+    share: 30
+  - piece: {fileID: 11400000, guid: 300df655c78e6cf469eadef284d89ef3, type: 2}
+    axis: 2
+    share: 30
+  - piece: {fileID: 11400000, guid: 33ad1ccfa522a24438f7e5593bdb91db, type: 2}
+    axis: 0
+    share: 40

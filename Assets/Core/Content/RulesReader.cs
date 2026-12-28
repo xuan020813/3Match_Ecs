@@ -1,11 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
+using Match3.Ecs;
 using Match3.Game;
 using Newtonsoft.Json.Linq;
 
 namespace Match3.Content
 {
-    /// <summary>读棋盘规则：匹配表、替换表和组合表。</summary>
+    /// <summary>读棋盘规则：匹配表、替换表、组合表和胜利秀。</summary>
     static class RulesReader
     {
         public static BoardRules Read(Reader file, IReadOnlyList<PieceDef> pieces)
@@ -13,8 +14,9 @@ namespace Match3.Content
             var matches = ReadMatches(file.Children("匹配"), pieces);
             var replaces = ReadReplaces(file.Children("替换"), pieces);
             var combines = ReadCombines(file.Children("组合"), pieces);
+            var show = ReadShow(file.Children("胜利秀", required: false), pieces, replaces);
             file.Done();
-            return new BoardRules(matches, combines, replaces);
+            return new BoardRules(matches, combines, replaces, shuffles: true, show: show);
         }
 
         static List<MatchRule> ReadMatches(List<Reader> rows, IReadOnlyList<PieceDef> pieces)
@@ -31,7 +33,7 @@ namespace Match3.Content
                 int piece = product == null ? MatchRule.Nothing : FindProduct(row, product, pieces, trigger);
                 if (product == null && trigger) row.Error("没有「生成」棋子，就不能「立即触发」");
                 if (axis != Axes.None && product == null) row.Error("没有「生成」棋子，就不能写「方向」");
-                if (piece >= 0 && !new Traits(axis: axis).Suits(pieces[piece])) row.Error(pieces[piece].Name + "不能写这个「方向」，它的「方向-横竖」里没有");
+                CheckAxis(row, axis, piece, pieces);
                 row.Done();
                 if (lines == null) continue;
                 MatchShape shape;
@@ -52,6 +54,11 @@ namespace Match3.Content
             if (token == null) return Axes.None;
             if (!FieldCodec.TryReadOne(token, out Axes axis, out string problem)) row.Error("「方向」" + problem);
             return axis;
+        }
+
+        static void CheckAxis(Reader row, Axes axis, int piece, IReadOnlyList<PieceDef> pieces)
+        {
+            if (piece >= 0 && !new Traits(axis: axis).Suits(pieces[piece])) row.Error(pieces[piece].Name + "不能写这个「方向」，它的「方向-横竖」里没有");
         }
 
         static List<ReplaceRule> ReadReplaces(List<Reader> rows, IReadOnlyList<PieceDef> pieces)
@@ -96,6 +103,30 @@ namespace Match3.Content
                     if (!pieces[piece].Components.Has(GameComponents.All.Get<Swappable>())) row.Error(pieces[piece].Name + "没有「可交换」，换不了就组合不了");
                 if (rules.Any(rule => rule.Matches(a, b))) row.Error(pieces[a].Name + "和" + pieces[b].Name + "的组合写了两次");
                 rules.Add(new CombineRule(a, b, made));
+            }
+            return rules;
+        }
+
+        static List<ShowRule> ReadShow(List<Reader> rows, IReadOnlyList<PieceDef> pieces, List<ReplaceRule> replaces)
+        {
+            const int Most = 1000000;   // 加起来不会超出整数
+            var rules = new List<ShowRule>();
+            foreach (var row in rows)
+            {
+                var id = row.Take("棋子");
+                var axis = ReadAxis(row);
+                int share = row.Int("份数", 1);
+                row.Done();
+                if (share > Most) row.Error("「份数」最多 " + Most);
+                int piece = id == null ? -1 : FindProduct(row, id, pieces, trigger: true);
+                CheckAxis(row, axis, piece, pieces);
+                if (piece < 0) continue;
+                foreach (var needed in new ComponentType[] { GameComponents.All.Get<Trigger>(), GameComponents.All.Get<Swappable>() })
+                    if (!pieces[piece].Components.Has(needed)) row.Error(pieces[piece].Name + "没有「" + needed.Name + "」，放好以后不会一起引爆");
+                foreach (var rule in replaces)
+                    if (rule.From == piece && !BoardRules.CanReward(pieces[rule.To])) row.Error("带着 " + rule.Key + " 开局，它会换成" + pieces[rule.To].Name + "，放好以后不会一起引爆");
+                if (rules.Any(rule => rule.Piece == piece && rule.Axis == axis)) row.Error(pieces[piece].Name + "写了两次");
+                rules.Add(new ShowRule(piece, share, axis));
             }
             return rules;
         }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Match3.Authoring;
 using Match3.Authoring.Editor;
@@ -52,7 +53,7 @@ namespace Match3.Tests.EditMode
             return timeline;
         }
 
-        static string[] Names(System.Collections.Generic.IEnumerable<PreviewTimeline.Row> rows) => rows.Select(row => row.Name).ToArray();
+        static string[] Names(IEnumerable<PreviewTimeline.Row> rows) => rows.Select(row => row.Name).ToArray();
         static string[] Spans(PreviewTimeline.Row row) => row.Spans.Select(span => span.Name).ToArray();
 
         [Test]
@@ -171,6 +172,37 @@ namespace Match3.Tests.EditMode
                 Assert.AreEqual(new Vector3(3f, -3f, 0f), both[1].transform.localPosition);
                 CollectionAssert.AreEqual(new[] { true, false }, both.Select(piece => piece.TryGetComponent(out SortingGroup raised) && raised.enabled));
             }
+        }
+
+        /// <summary>试道具：第一行是它自己的特效，敲到以后棋盘上才有动静；用不了的说清楚，什么也不演。</summary>
+        [Test]
+        public void Trying_a_booster_shows_what_it_causes_after_it_lands()
+        {
+            stage.Dispose();
+            var hammer = AssetDatabase.LoadAssetAtPath<BoosterAsset>(BoosterAsset.Folder + "/star-hammer.asset");
+            stage = new PreviewStage(hammer, new BoardTiming());
+            var timeline = Show(PreviewMove.Use(12));
+            Assert.AreEqual("星锤 → （3,3）", timeline.Title);
+            Assert.AreEqual(hammer.HitAt, timeline.HitAt);
+            var fx = timeline.Own.Single();
+            Assert.AreEqual(("星锤 特效", 0f), (fx.Name, fx.Spans.Single().Start));
+            CollectionAssert.AreEquivalent(new[] { "水果 死亡", "炸弹 爆炸" }, Names(timeline.Others), "同一列的炸弹把上面三排都炸没了，没有要掉的");
+            Assert.AreEqual(hammer.HitAt, timeline.Others.SelectMany(row => row.Spans).Min(span => span.Start), Frame);
+
+            var hits = new List<BoosterHit>();
+            stage.Look(new PreviewMove[0], PreviewMove.Use(12), hits);
+            Assert.AreEqual(9, hits.Count(hit => !hit.Passing));
+
+            stage.Dispose();
+            stage = new PreviewStage(AssetDatabase.LoadAssetAtPath<BoosterAsset>(BoosterAsset.Folder + "/hammer.asset"), new BoardTiming());
+            timeline = Show(PreviewMove.Use(22));
+            CollectionAssert.AreEqual(new[] { "水果 死亡", "下落" }, Names(timeline.Others));
+
+            stage.Dispose();
+            stage = new PreviewStage(AssetDatabase.LoadAssetAtPath<BoosterAsset>(BoosterAsset.Folder + "/rainbow.asset"), new BoardTiming());
+            Assert.IsFalse(stage.CanPick(new PreviewMove[0], 15), "盖着冰");
+            timeline = Show(PreviewMove.Use(15));
+            Assert.AreEqual(("彩虹：这一格用不了", 0f), (timeline.Title, timeline.Length));
         }
 
         /// <summary>点无人机：先炸十字，再飞出去，落地才打到最远的那一个。</summary>

@@ -30,6 +30,7 @@ namespace Match3.Game
         /// <summary>随机数的状态。是字段，因为抽一次就要改它。</summary>
         public Rng Rng;
 
+        /// <summary>赢了以后就是结算时的剩余步数：胜利秀不扣它。</summary>
         public int MovesLeft { get; internal set; }
         /// <summary>已经走了几步。</summary>
         public int StepCount { get; internal set; }
@@ -63,6 +64,14 @@ namespace Match3.Game
         internal int[] Placed { get; }
         /// <summary>每张「份数」的补充表，每样一共放了几颗。先后和 <see cref="LevelDef.Tables"/> 一样。</summary>
         internal int[][] Used { get; }
+        /// <summary>备战道具和买步送的，还没有地方放的，先送的在前面；是横是竖已经抽好了。每走完一步再试着放，见 <see cref="RewardSystem"/>。</summary>
+        internal Queue<(int Piece, Axes Axis)> Gifts { get; } = new Queue<(int, Axes)>();
+        /// <summary>连胜奖励，还没有放的。要放就全部一起放，所以不是全都在，就是空的。</summary>
+        internal List<(int Piece, Axes Axis)> Streak { get; } = new List<(int, Axes)>();
+        /// <summary>还有几颗送的等着放。</summary>
+        public int GiftsWaiting => Streak.Count + Gifts.Count;
+        /// <summary>正在演胜利秀：这时补下来的普通棋子不会连成形状。一步走完时总是 false。</summary>
+        internal bool Showing { get; set; }
         /// <summary>开局时颜色不能动的：关卡里单独设了颜色的，连同照补充表补下来的。只有 <see cref="OpeningSystem"/> 要看，开局算完就清空。</summary>
         internal HashSet<Entity> ColorsSet { get; } = new HashSet<Entity>();
         /// <summary>开局已经算完。在那以前发生的不报数，见 <see cref="Counts"/>。不算局面。</summary>
@@ -98,6 +107,16 @@ namespace Match3.Game
             }
             foreach (int piece in Owed) checksum.Add(piece);
             foreach (int piece in Enough) checksum.Add(~piece);   // 取反，和上面的分开
+            foreach (var (piece, axis) in Gifts)
+            {
+                checksum.Add(piece);
+                checksum.Add((int)axis);
+            }
+            foreach (var (piece, axis) in Streak)
+            {
+                checksum.Add(~piece);   // 也和上面的分开
+                checksum.Add((int)axis);
+            }
             foreach (int count in Placed) checksum.Add(count);
             foreach (var table in Used) foreach (int count in table) checksum.Add(count);
             return checksum.Value;

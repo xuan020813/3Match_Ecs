@@ -72,6 +72,23 @@ namespace Match3.Game
         Hid,
         /// <summary>回合结束时，藏着的东西从 From 格的 Entity 跑到了 To 格的 Other 里。Value 是第几轮，从 1 数，同一轮的同时跑。</summary>
         Ran,
+        /// <summary>玩家用了道具，后面是它引起的。Piece 是第几种道具，见 <see cref="GameConfig.Boosters"/>；选的是 From 和 To 格，只选一格的两个相同，不用选的都是 −1。</summary>
+        Used,
+        /// <summary>没有能走的了，或者用了洗牌的道具，洗牌。紧跟着同一批的 <see cref="Moved"/>，就是换了格子的那些；没有换的不记。</summary>
+        Shuffled,
+        /// <summary>赢了，胜利秀开始：Value 是还剩几步没有用，后面一步换一颗。一步都没有剩、只引爆场上现成的，也有这一条。</summary>
+        ShowStarted,
+        /// <summary>
+        /// 奖励 To 格一颗 Piece，紧跟着就是原来那颗的 <see cref="Left"/> 和新的 <see cref="Spawned"/>。
+        /// 胜利秀里的，Value 是放完这一颗还剩几步没有用；开局送的、买步送的都是 −1。
+        /// </summary>
+        Rewarded,
+        /// <summary>胜利秀里，奖励都放好了，场上能触发的一起引爆：后面紧跟着它们各自的 <see cref="Attacked"/>。放到一半没有地方了，也会先来一次。</summary>
+        AllSetOff,
+        /// <summary>买了 Value 步，接着玩。当场放得下的赠送，后面就是它们的 <see cref="Rewarded"/>。</summary>
+        Bought,
+        /// <summary>连胜奖励有地方放了，一次全部放下：Value 是几颗，后面紧跟着它们各自的 <see cref="Rewarded"/>。平常在开局时，那时放不下的，就在后来的某一步。</summary>
+        StreakGiven,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -127,6 +144,18 @@ namespace Match3.Game
         internal static GameEvent Hid(Entity entity, int cell, bool has) => new GameEvent(EventKind.Hid, entity, cell, value: has ? 1 : 0);
         internal static GameEvent Ran(Entity from, Entity to, int fromCell, int toCell, int round) => new GameEvent(EventKind.Ran, from, toCell, fromCell, to, round);
 
+        internal static GameEvent Used(int booster, int from, int to) => new GameEvent(EventKind.Used, Entity.None, to, from, piece: booster);
+        internal static GameEvent Shuffled() => new GameEvent(EventKind.Shuffled, Entity.None, 0);
+
+        internal static GameEvent ShowStarted(int left) => new GameEvent(EventKind.ShowStarted, Entity.None, 0, value: left);
+        internal static GameEvent Rewarded(int cell, int piece, int left) => new GameEvent(EventKind.Rewarded, Entity.None, cell, value: left, piece: piece);
+        internal static GameEvent AllSetOff() => new GameEvent(EventKind.AllSetOff, Entity.None, 0);
+        internal static GameEvent Bought(int moves) => new GameEvent(EventKind.Bought, Entity.None, 0, value: moves);
+        internal static GameEvent StreakGiven(int count) => new GameEvent(EventKind.StreakGiven, Entity.None, 0, value: count);
+
+        /// <summary>同一件事，只是它的样子后来定了别的。</summary>
+        internal GameEvent With(Traits traits) => new GameEvent(Kind, Entity, To, From, Other, Value, Damage, Piece, traits);
+
         /// <summary>同一件事，只是接着落到了更下面。</summary>
         internal GameEvent Onto(int to) => new GameEvent(Kind, Entity, to, From, Other, Value, Damage, Piece, Traits);
 
@@ -151,6 +180,13 @@ namespace Match3.Game
                 case EventKind.Watered: return "铺水 @" + To + " 来自 " + Entity;
                 case EventKind.Hid: return (Value == 1 ? "藏进 " : "清空 ") + Entity + " @" + To;
                 case EventKind.Ran: return "跑动 " + Entity + "→" + Other + " " + From + "→" + To + " 第 " + Value + " 轮";
+                case EventKind.Used: return "用道具 " + Piece + " " + From + "→" + To;
+                case EventKind.Shuffled: return "洗牌";
+                case EventKind.ShowStarted: return "胜利秀 还剩 " + Value + " 步";
+                case EventKind.Rewarded: return "奖励 棋子 " + Piece + " @" + To + (Value < 0 ? "" : " 还剩 " + Value + " 步");
+                case EventKind.AllSetOff: return "一起引爆";
+                case EventKind.Bought: return "买了 " + Value + " 步";
+                case EventKind.StreakGiven: return "连胜奖励 " + Value + " 颗";
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

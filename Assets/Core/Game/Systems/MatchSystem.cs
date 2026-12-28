@@ -33,7 +33,7 @@ namespace Match3.Game
                 if (!matched[cell]) continue;
                 CollectGroup(state.Board, cell);
                 group.Sort();
-                var rule = RuleFor(state.Config.Rules.Matches, state.Board.Width);
+                var rule = state.Config.Rules.Matches[RowFor(state.Config.Rules.Matches, state.Board.Width)];
                 if (rule.Product != MatchRule.Nothing) merge.Prepare(state, rule, group, landing, other);
                 group.CopyTo(cells);
                 int count = state.Board.AddNeighbours(cells, group.Count);
@@ -42,6 +42,18 @@ namespace Match3.Game
                 var attack = new Attack(default, DamageKinds.Match, 1, group[0], colors[cell], splash: count - group.Count, start: start);
                 state.Attacks.Enqueue(attack, new ReadOnlySpan<int>(cells, 0, count));
             }
+        }
+
+        /// <summary>这一格所在的那一组同色匹配，照匹配表的第几行算；不在形状里就是 −1。只看，不改局面。</summary>
+        /// <param name="cells">写下组里是哪几格，从上到下、从左到右。</param>
+        public int Look(GameState state, int cell, List<int> cells)
+        {
+            cells.Clear();
+            if (!Scan(state, stopAtFirst: false) || !matched[cell]) return -1;
+            CollectGroup(state.Board, cell);
+            group.Sort();
+            cells.AddRange(group);
+            return RowFor(state.Config.Rules.Matches, state.Board.Width);
         }
 
         /// <summary>这一格的棋子是不是正好在某个形状里。</summary>
@@ -138,15 +150,15 @@ namespace Match3.Game
             return clears;
         }
 
-        /// <summary>这一组含有的形状里，匹配表里最靠前的那一行。组就是由这些形状拼成的，所以一定有。</summary>
-        MatchRule RuleFor(IReadOnlyList<MatchRule> rules, int width)
+        /// <summary>这一组含有的形状里，匹配表里最靠前的是第几行。组就是由这些形状拼成的，所以一定有。</summary>
+        int RowFor(IReadOnlyList<MatchRule> rules, int width)
         {
             for (int r = 0; ; r++)
             {
                 var variants = rules[r].Shape.Variants;
                 for (int v = 0; v < variants.Count; v++)
                     foreach (int cell in group)
-                        if (GroupHas(variants[v], cell, width)) return rules[r];
+                        if (GroupHas(variants[v], cell, width)) return r;
             }
         }
 

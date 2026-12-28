@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace Match3.Authoring.Editor
 {
-    /// <summary>浏览和编辑全部棋子：最左边是列表，选中的棋子分两栏，左边数据，右边画面。中间的分割线可以拖。列表最上面是棋盘规则。</summary>
+    /// <summary>浏览和编辑全部棋子：最左边是列表，选中的棋子分两栏，左边数据，右边画面。中间的分割线可以拖。列表最上面是棋盘规则，下面是道具，道具也分两栏。</summary>
     public sealed class PieceWindow : EditorWindow
     {
         const string Title = "棋子";
@@ -16,18 +16,22 @@ namespace Match3.Authoring.Editor
 
         [SerializeField] PieceAsset selected;
         [SerializeField] bool showRules;   // 右边现在是棋盘规则，不是棋子
+        [SerializeField] BoosterAsset booster;   // 右边现在是这个道具，不是棋子；没有就是 null
         [SerializeField] PieceList list = new PieceList();
         [SerializeField] Vector2 dataScroll;
         [SerializeField] float listWidth = 200f, dataWidth;   // 数据栏是 0 就还没有拖过，跟着窗口大小走
 
         readonly PieceEdits edits = new PieceEdits();
         readonly PrefabPane prefabPane;
+        readonly PreviewPanel boosterPreview;
         readonly PiecePictures pictures;
         UnityEditor.Editor inspector;
+        int boosterEdits;   // 上次看时，道具一共改过几次
 
         PieceWindow()
         {
             prefabPane = new PrefabPane(edits);
+            boosterPreview = new PreviewPanel(edits);
             pictures = new PiecePictures(edits);
         }
 
@@ -44,6 +48,12 @@ namespace Match3.Authoring.Editor
             GetWindow<PieceWindow>().Select(piece);
         }
 
+        public static void Open(BoosterAsset booster)
+        {
+            Open();
+            GetWindow<PieceWindow>().Select(booster);
+        }
+
         /// <summary>打开棋盘规则。</summary>
         public static void OpenRules()
         {
@@ -54,6 +64,7 @@ namespace Match3.Authoring.Editor
         void OnEnable()
         {
             list.Selected += Select;
+            list.BoosterSelected += Select;
             list.Changed += Reload;
             Reload();
         }
@@ -61,9 +72,11 @@ namespace Match3.Authoring.Editor
         void OnDisable()
         {
             list.Selected -= Select;
+            list.BoosterSelected -= Select;
             list.Changed -= Reload;
             DestroyImmediate(inspector);
             prefabPane.Clear();
+            boosterPreview.Dispose();
             pictures.Dispose();
         }
 
@@ -78,6 +91,7 @@ namespace Match3.Authoring.Editor
             list.Reload();
             edits.Forget();
             prefabPane.Refresh();
+            boosterPreview.Dispose();
             pictures.Refresh(list.Pieces.ToList());
             if (!list.Pieces.Contains(selected)) selected = list.Pieces.FirstOrDefault();
         }
@@ -85,12 +99,16 @@ namespace Match3.Authoring.Editor
         /// <summary>一秒十次。玩的时候不看，免得游戏跟着卡。</summary>
         void OnInspectorUpdate()
         {
-            if (!EditorApplication.isPlaying && edits.LookOn(list.Pieces, 2.0)) Repaint();
+            if (EditorApplication.isPlaying) return;
+            int now = list.Boosters.Where(one => one != null).Sum(BoosterEdits.VersionOf);
+            if (edits.LookOn(list.Pieces, 2.0) || now != boosterEdits) Repaint();
+            boosterEdits = now;
         }
 
         void OnGUI()
         {
             if (Event.current.type == EventType.Layout && selected != null) edits.Look(selected);
+            if (wantsMouseMove != (booster != null)) wantsMouseMove = wantsMouseEnterLeaveWindow = booster != null;   // 只有试道具要看鼠标指着哪一格
             DrawToolbar();
             var (listed, data) = Columns();
             using (new EditorGUILayout.HorizontalScope())
@@ -99,7 +117,7 @@ namespace Match3.Authoring.Editor
                 {
                     DrawRulesRow();
                     EditorGUILayout.Space(4f);
-                    list.Draw(this, showRules ? null : selected, pictures, edits);
+                    list.Draw(this, showRules || booster != null ? null : selected, booster, pictures, edits);
                 }
                 if (DragDivider(out float x))
                 {
@@ -110,10 +128,11 @@ namespace Match3.Authoring.Editor
                 using (new EditorGUILayout.VerticalScope())
                 {
                     if (showRules) DrawRules();
+                    else if (booster != null) DrawBooster(listed, data);
                     else DrawSelected(listed, data);
                 }
             }
-            if (pictures.MakeNext() || prefabPane.Playing) Repaint();
+            if (pictures.MakeNext() || prefabPane.Playing || boosterPreview.Playing) Repaint();
         }
 
         void DrawToolbar()
@@ -123,10 +142,10 @@ namespace Match3.Authoring.Editor
                 var create = new GUIContent("新建");
                 var rect = GUILayoutUtility.GetRect(create, EditorStyles.toolbarDropDown, GUILayout.Width(56f));
                 if (EditorGUI.DropdownButton(rect, create, FocusType.Passive, EditorStyles.toolbarDropDown)) list.ShowNew(rect, selected);
-                bool unsaved = RulesUnsaved || list.Pieces.Any(edits.IsUnsaved);
+                bool unsaved = RulesUnsaved || list.Boosters.Any(BoosterEdits.IsUnsaved) || list.Pieces.Any(edits.IsUnsaved);
                 if (Event.current.type == EventType.Layout) titleContent.text = unsaved ? Title + "*" : Title;
                 using (new EditorGUI.DisabledScope(!unsaved))
-                    if (GUILayout.Button(new GUIContent("保存", "Ctrl+S。全部棋子、预制体和棋盘规则一起存，名字后面带 * 的就是还没存的"), EditorStyles.toolbarButton, GUILayout.Width(48f)))
+                    if (GUILayout.Button(new GUIContent("保存", "Ctrl+S。全部棋子、预制体、道具和棋盘规则一起存，名字后面带 * 的就是还没存的"), EditorStyles.toolbarButton, GUILayout.Width(48f)))
                     {
                         Save();
                         GUIUtility.ExitGUI();
@@ -146,7 +165,7 @@ namespace Match3.Authoring.Editor
         {
             PieceLibrary.Save();
             edits.Forget();
-            bool held = list.Pieces.Any(piece => PieceExport.Problems(piece).Count > 0)
+            bool held = list.Pieces.Any(piece => PieceExport.Problems(piece).Count > 0) || list.Boosters.Any(one => BoosterEdits.ProblemsOf(one).Count > 0)
                         || (RulesExport.Asset != null && RulesExport.Problems(RulesExport.Asset, out _).Count > 0);
             ShowNotification(new GUIContent(held ? "已保存，但有的没配好，没有导出，原因看控制台" : "已保存"), held ? 3.0 : 0.8);
         }
@@ -192,34 +211,65 @@ namespace Match3.Authoring.Editor
         void DrawSelected(float listed, float data)
         {
             if (selected == null) { GUILayout.FlexibleSpace(); return; }
+            DrawHeader(selected, PieceList.TitleOf(selected), rect => pictures.Draw(rect, selected), () => Delete(selected));
+            DrawColumns(listed, data, DrawData, () => prefabPane.Draw(selected));
+        }
+
+        void DrawBooster(float listed, float data)
+        {
+            DrawHeader(booster, PieceList.TitleOf(booster), rect => PieceList.DrawIcon(rect, booster), () => Delete(booster));
+            DrawColumns(listed, data, DrawData, DrawBoosterLook);
+        }
+
+        /// <summary>道具的右边：画面怎么配，下面能试。</summary>
+        void DrawBoosterLook()
+        {
+            ((BoosterAssetEditor)Inspector).DrawLook();
+            if (BoosterEdits.ProblemsOf(booster).Count == 0)
+            {
+                boosterPreview.Draw(booster);
+                return;
+            }
+            boosterPreview.Dispose();
+            EditorGUILayout.HelpBox("还没配好，配好了就能在这里试。", MessageType.Info);
+        }
+
+        /// <summary>图、名字和文件名，右边是定位和删除。</summary>
+        static void DrawHeader(UnityEngine.Object asset, string title, Action<Rect> draw, Action delete)
+        {
             EditorGUILayout.Space(6f);
             using (new EditorGUILayout.HorizontalScope())
             {
-                pictures.Draw(GUILayoutUtility.GetRect(PictureSize, PictureSize, GUILayout.Width(PictureSize)), selected);
+                draw(GUILayoutUtility.GetRect(PictureSize, PictureSize, GUILayout.Width(PictureSize)));
                 using (new EditorGUILayout.VerticalScope())
                 {
-                    EditorGUILayout.LabelField(PieceList.TitleOf(selected), EditorStyles.boldLabel);
-                    EditorGUILayout.LabelField(selected.name + ".asset", EditorStyles.miniLabel);
+                    EditorGUILayout.LabelField(title, EditorStyles.boldLabel);
+                    EditorGUILayout.LabelField(asset.name + ".asset", EditorStyles.miniLabel);
                 }
                 if (GUILayout.Button("在工程里定位", GUILayout.Width(96f)))
                 {
-                    Selection.activeObject = selected;
-                    EditorGUIUtility.PingObject(selected);
+                    Selection.activeObject = asset;
+                    EditorGUIUtility.PingObject(asset);
                 }
-                if (GUILayout.Button("删除", GUILayout.Width(50f))) Delete(selected);
+                if (GUILayout.Button("删除", GUILayout.Width(50f))) delete();
             }
             EditorGUILayout.Space(6f);
+        }
+
+        /// <summary>左边数据，右边画面，中间能拖。</summary>
+        void DrawColumns(float listed, float data, Action drawData, Action drawLook)
+        {
             float labelWidth = EditorGUIUtility.labelWidth;
             EditorGUIUtility.labelWidth = 84f;
             using (new EditorGUILayout.HorizontalScope())
             {
-                using (new EditorGUILayout.VerticalScope(GUILayout.Width(data))) DrawData();
+                using (new EditorGUILayout.VerticalScope(GUILayout.Width(data))) drawData();
                 if (DragDivider(out float x))
                 {
                     listWidth = listed;
                     dataWidth = Mathf.Clamp(x - listed - DividerWidth, LeastData, Mathf.Max(LeastData, position.width - listed - 2f * DividerWidth - LeastPrefab));
                 }
-                using (new EditorGUILayout.VerticalScope()) prefabPane.Draw(selected);
+                using (new EditorGUILayout.VerticalScope()) drawLook();
             }
             EditorGUIUtility.labelWidth = labelWidth;
         }
@@ -229,9 +279,19 @@ namespace Match3.Authoring.Editor
             using (var view = new EditorGUILayout.ScrollViewScope(dataScroll))
             {
                 dataScroll = view.scrollPosition;
-                UnityEditor.Editor.CreateCachedEditor(selected, null, ref inspector);
-                if (inspector is PieceAssetEditor editor) editor.InWindow = true;
-                inspector.OnInspectorGUI();
+                Inspector.OnInspectorGUI();
+            }
+        }
+
+        /// <summary>正在编辑的那个棋子或道具的数据面板。</summary>
+        UnityEditor.Editor Inspector
+        {
+            get
+            {
+                UnityEditor.Editor.CreateCachedEditor(booster != null ? booster : (UnityEngine.Object)selected, null, ref inspector);
+                if (inspector is PieceAssetEditor piece) piece.InWindow = true;
+                if (inspector is BoosterAssetEditor used) used.InWindow = true;
+                return inspector;
             }
         }
 
@@ -272,13 +332,22 @@ namespace Match3.Authoring.Editor
             Switch(rules: false);
         }
 
+        void Select(BoosterAsset one)
+        {
+            list.Reveal(one);
+            Switch(rules: false, one);
+        }
+
         void SelectRules() => Switch(rules: true);
 
-        void Switch(bool rules)
+        /// <param name="one">换成看这个道具；没有给，就是看棋子或者棋盘规则。</param>
+        void Switch(bool rules, BoosterAsset one = null)
         {
             showRules = rules;
+            booster = one;
             dataScroll = Vector2.zero;
             prefabPane.Clear();
+            boosterPreview.Dispose();
             GUIUtility.keyboardControl = 0;   // 正在输入的框不要把旧内容写到新选中的棋子上
             Repaint();
         }
@@ -289,6 +358,17 @@ namespace Match3.Authoring.Editor
             string message = "把 " + piece.name + ".asset 移到系统回收站，导出的内容文件一起删掉。" + (PieceLibrary.TakesPrefab(piece) ? "预制体还没配过，也一起移过去。" : "预制体和图不会删。")
                              + (broken.Count == 0 ? "" : "\n\n注意，删掉以后游戏会读不出关卡：\n" + string.Join("\n", broken));
             if (EditorUtility.DisplayDialog("删除「" + PieceList.TitleOf(piece) + "」", message, "删除", "取消") && PieceLibrary.Delete(piece)) Reload();
+            GUIUtility.ExitGUI();
+        }
+
+        void Delete(BoosterAsset one)
+        {
+            string message = "把 " + one.name + ".asset 移到系统回收站，导出的内容文件一起删掉。图标和特效不会删。\n\n用过它的录像就放不了了。";
+            if (EditorUtility.DisplayDialog("删除「" + PieceList.TitleOf(one) + "」", message, "删除", "取消") && AssetDatabase.MoveAssetToTrash(AssetDatabase.GetAssetPath(one)))
+            {
+                Switch(rules: false);
+                Reload();
+            }
             GUIUtility.ExitGUI();
         }
     }

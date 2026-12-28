@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Match3.Authoring.Editor
 {
     /// <summary>
-    /// 棋盘规则：什么形状会消、消了生成什么，开局带着什么 key 就换掉哪种棋子，哪两个棋子能组合。在棋子窗口左边列表的最上面打开。
+    /// 棋盘规则：什么形状会消、消了生成什么，开局带着什么 key 就换掉哪种棋子，哪两个棋子能组合，赢了以后胜利秀里放什么。在棋子窗口左边列表的最上面打开。
     /// <para>只在编辑器里用。保存时导出成内容文件 rules.json，游戏和后端读的是导出的那份，见 <see cref="RulesExport"/>。</para>
     /// </summary>
     public sealed class BoardRulesAsset : ScriptableObject
@@ -44,13 +44,25 @@ namespace Match3.Authoring.Editor
             public PieceAsset first, second, product;
         }
 
+        /// <summary>胜利秀的一行。</summary>
+        [Serializable]
+        public sealed class ShowRow
+        {
+            public PieceAsset piece;
+            /// <summary>放的是横是竖。None 是随机，不分横竖的棋子也是它。</summary>
+            public Axes axis;
+            public int share = 1;
+        }
+
         [SerializeField] List<MatchRow> matches = new List<MatchRow>();
         [SerializeField] List<ReplaceRow> replaces = new List<ReplaceRow>();
         [SerializeField] List<CombineRow> combines = new List<CombineRow>();
+        [SerializeField] List<ShowRow> show = new List<ShowRow>();
 
         public IReadOnlyList<MatchRow> Matches => matches;
         public IReadOnlyList<ReplaceRow> Replaces => replaces;
         public IReadOnlyList<CombineRow> Combines => combines;
+        public IReadOnlyList<ShowRow> Show => show;
 
         /// <summary>
         /// 核心认识的规则。棋子编号是它在 <paramref name="pieces"/> 里排第几个。
@@ -90,7 +102,18 @@ namespace Match3.Authoring.Editor
                 int product = Find(row.product, pieces, where + "组合成的棋子", problems, toMake: true);
                 if (a >= 0 && b >= 0 && product >= 0) combined.Add(new CombineRule(a, b, product));
             }
-            return new BoardRules(made, combined, replaced);
+
+            var shown = new List<ShowRule>();
+            for (int i = 0; i < show.Count; i++)
+            {
+                var row = show[i];
+                string where = "胜利秀第 " + (i + 1) + " 行：";
+                if (PieceAsset.IsUnset(row.piece)) { problems.Add(where + "要选一个棋子"); continue; }
+                if (row.share < 1) { problems.Add(where + "份数至少是 1"); continue; }
+                int piece = Find(row.piece, pieces, where + "放的棋子", problems, toMake: true);
+                if (piece >= 0) shown.Add(new ShowRule(piece, row.share, row.axis & AxesOf(row.piece)));
+            }
+            return new BoardRules(made, combined, replaced, show: shown);
         }
 
         /// <summary>这个棋子可以是哪几个方向，不分横竖就是 None。</summary>

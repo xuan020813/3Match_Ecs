@@ -67,7 +67,7 @@ namespace Match3.Tests.EditMode
                 Exists = string.Concat(main).Select(mark => mark != ' ').ToArray(), Placements = placements, Spawns = refill ? new[] { new SpawnWeight(KindOf("fruit"), 1) } : new SpawnWeight[0], Goals = goals,
             };
             tweak?.Invoke(level);
-            return new GameConfig(pieces, content.Rules, level);
+            return new GameConfig(pieces, rules, level, boosters: content.Boosters);
         }
 
         /// <summary>打掉 <paramref name="destroyed"/> 那一格的，一帧一帧播完。</summary>

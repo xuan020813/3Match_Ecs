@@ -28,6 +28,11 @@ namespace Match3.Client
         [SerializeField, Min(0.01f)] float grow = 0.15f;
         [Tooltip("搬到别的格用多久，远近都一样")]
         [SerializeField, Min(0.01f)] float move = 0.2f;
+        [Tooltip("洗牌时，全部棋子一起滑到新的格子用多久，远近都一样")]
+        [SerializeField, Min(0.01f)] float shuffle = 1f;
+
+        [Tooltip("胜利秀里、买步送棋子时，换好一颗，隔多久换下一颗；都换好了也隔这么久才引爆")]
+        [SerializeField, Min(0f)] float reward = 0.1f;
 
         [Header("要不要等整个棋盘")]
         [Tooltip("下落。勾上：等这一轮全部打完，包括飞得最远的无人机。不勾：只等自己和要经过的格子，哪一列打完了哪一列先掉")]
@@ -45,6 +50,8 @@ namespace Match3.Client
         public float ReleaseHeight => releaseHeight;
         public float Grow => grow;
         public float Move => move;
+        public float Shuffle => shuffle;
+        public float Reward => reward;
         public bool FallsWaitForAll => fallsWaitForAll;
         public bool RoundsWaitForAll => roundsWaitForAll;
         public bool OthersWaitForAll => othersWaitForAll;

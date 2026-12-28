@@ -65,3 +65,29 @@ MonoBehaviour:
         FilterRuleName: CollectAll
         AssetTags: 
         UserData: 
+    - GroupName: Boosters
+      GroupDesc: "\u9053\u5177\u8D44\u4EA7\uFF0C\u4E00\u4E2A\u8D44\u4EA7\u4E00\u4E2A\u8D44\u6E90\u5305"
+      AssetTags: booster
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Boosters
+        CollectorGUID: bffaebb642782ba49a1836f8f2363d24
+        CollectorType: 0
+        AddressRuleName: AddressDisable
+        PackRuleName: PackSeparately
+        FilterRuleName: CollectAll
+        AssetTags: 
+        UserData: 
+    - GroupName: BoosterArt
+      GroupDesc: "\u9053\u5177\u7684\u56FE\u6807\u3001\u52A8\u753B\u548C\u7279\u6548"
+      AssetTags: 
+      ActiveRuleName: EnableGroup
+      Collectors:
+      - CollectPath: Assets/HotUpdate/Art/Boosters
+        CollectorGUID: 0ad9dc4ecd0ea354f952fdfa8554675e
+        CollectorType: 0
+        AddressRuleName: AddressDisable
+        PackRuleName: PackTopDirectory
+        FilterRuleName: CollectAll
+        AssetTags: 
+        UserData: 

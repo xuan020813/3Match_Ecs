@@ -11,7 +11,8 @@ namespace Match3.Content
         public static string Write(BoardRules rules, IReadOnlyList<PieceDef> pieces)
             => "{\n  \"匹配\": " + List(rules.Matches.Select(rule => Match(rule, pieces)))
                + ",\n  \"替换\": " + List(rules.Replaces.Select(rule => Replace(rule, pieces)))
-               + ",\n  \"组合\": " + List(rules.Combines.Select(rule => Combine(rule, pieces))) + "\n}\n";
+               + ",\n  \"组合\": " + List(rules.Combines.Select(rule => Combine(rule, pieces)))
+               + ",\n  \"胜利秀\": " + List(rules.Show.Select(rule => Show(rule, pieces))) + "\n}\n";
 
         /// <summary>这份文件有什么问题；没有问题就是空的。</summary>
         public static IReadOnlyList<string> Check(string text, IReadOnlyList<PieceDef> pieces)
@@ -39,6 +40,9 @@ namespace Match3.Content
 
         static string Combine(in CombineRule rule, IReadOnlyList<PieceDef> pieces)
             => "\"棋子\": [" + Id(rule.A, pieces) + ", " + Id(rule.B, pieces) + "], \"生成\": " + Id(rule.Product, pieces);
+
+        static string Show(in ShowRule rule, IReadOnlyList<PieceDef> pieces)
+            => "\"棋子\": " + Id(rule.Piece, pieces) + (rule.Axis == Axes.None ? "" : ", \"方向\": " + FieldCodec.Write(rule.Axis, typeof(Axes), one: true)) + ", \"份数\": " + rule.Share;
 
         static string List(IEnumerable<string> rows)
         {

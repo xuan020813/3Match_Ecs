@@ -1369,6 +1369,94 @@
     margin: 8px;
 }
 
+/* 洗牌时横在棋盘中间，大小、位置在代码里跟着格子 */
+.play-banner {
+    position: absolute;
+    margin: 0;
+    padding: 0;
+    -unity-text-align: middle-center;
+    -unity-font-style: bold;
+    color: rgb(255, 233, 176);
+    background-color: rgba(20, 22, 32, 0.86);
+    display: none;
+}
+
+/* 棋盘下面：手里的道具怎么用，再下面是全部道具。高度是定的，没有字也占着，棋盘不会跳 */
+.play-booster-hint {
+    flex-shrink: 0;
+    height: 20px;
+    margin: 2px 0 8px 0;
+    padding: 0;
+    font-size: 13px;
+    -unity-text-align: middle-center;
+    color: rgb(255, 215, 106);
+}
+
+.play-boosters {
+    flex-direction: row;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-bottom: 6px;
+}
+
+.booster {
+    width: 74px;
+    margin: 0 5px;
+}
+
+/* 现在拿不了 */
+.booster:disabled {
+    opacity: 0.35;
+}
+
+.booster-box {
+    height: 66px;
+    align-items: center;
+    justify-content: center;
+    border-width: 2px;
+    border-color: rgb(44, 47, 59);
+    background-color: rgb(44, 47, 59);
+}
+
+.booster:hover > .booster-box {
+    border-color: rgb(78, 84, 97);
+}
+
+.booster.booster--held > .booster-box {
+    border-color: rgb(240, 162, 60);
+    background-color: rgb(59, 58, 60);
+}
+
+.booster-icon {
+    width: 50px;
+    height: 50px;
+}
+
+/* 按哪个数字拿起来 */
+.booster-key {
+    position: absolute;
+    left: 5px;
+    top: 1px;
+    margin: 0;
+    padding: 0;
+    font-size: 11px;
+    color: rgb(154, 157, 176);
+}
+
+.booster-name {
+    height: 18px;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    -unity-text-align: middle-center;
+    color: rgb(195, 198, 212);
+}
+
+.booster.booster--held > .booster-name {
+    -unity-font-style: bold;
+    color: rgb(255, 255, 255);
+}
+
 .play-side {
     width: 340px;
     flex-shrink: 0;
@@ -1398,6 +1486,11 @@
 .play-row {
     flex-direction: row;
     flex-wrap: wrap;
+}
+
+.small.replay-note {
+    margin: 2px 3px 4px 3px;
+    color: rgb(143, 147, 166);
 }
 
 .back-button {

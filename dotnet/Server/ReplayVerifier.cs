@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using Match3.Content;
 using Match3.Game;
 
@@ -13,6 +15,8 @@ namespace Match3.Server
         WrongVersion,
         /// <summary>录像里开局带的 key，和后端认为该带的不同。</summary>
         WrongKeys,
+        /// <summary>录像里开局送的，和后端认为该送的不同，或者是不能送的。</summary>
+        WrongGifts,
         IllegalStep,
     }
 
@@ -39,7 +43,9 @@ namespace Match3.Server
         /// 正式接入时，关卡和种子要用后端开局时记下的，不能信客户端传来的；录像里的只适合离线核对。
         /// </summary>
         /// <param name="keys">后端自己判断这一局该带哪些 key，例如查它存的连胜。不给就信录像里的，只适合离线核对。</param>
-        public Verification Verify(Replay replay, IReadOnlyCollection<string> keys = null)
+        /// <param name="streak">后端自己判断这一局该送哪些连胜奖励，写棋子的编号；没有该送的要给空的，不能不给。不给就信录像里的，也只适合离线核对。先后不算。</param>
+        /// <param name="preBoosts">玩家这一局用掉了哪些备战道具，同上。</param>
+        public Verification Verify(Replay replay, IReadOnlyCollection<string> keys = null, IReadOnlyCollection<string> streak = null, IReadOnlyCollection<string> preBoosts = null)
         {
             if (!content.TryGetLevel(replay.Level, out var config))
                 return new Verification { Verdict = Verdict.UnknownLevel, Detail = "没有关卡 " + replay.Level };
@@ -51,8 +57,11 @@ namespace Match3.Server
             if (keys != null && !replay.HasKeys(keys))
                 return new Verification { Verdict = Verdict.WrongKeys, Detail = "开局带的 key 是 [" + string.Join("、", replay.Keys) + "]，后端是 [" + string.Join("、", keys) + "]" };
 
+            if (WrongGifts(config, "连胜奖励", replay.Streak, streak) is string wrongStreak) return new Verification { Verdict = Verdict.WrongGifts, Detail = wrongStreak };
+            if (WrongGifts(config, "备战道具", replay.PreBoosts, preBoosts) is string wrongBoosts) return new Verification { Verdict = Verdict.WrongGifts, Detail = wrongBoosts };
+
             var runner = new BoardRunner();
-            var state = runner.NewGame(config, replay.Seed, replay.Keys);
+            var state = runner.NewGame(config.WithGifts(replay.Streak, replay.PreBoosts), replay.Seed, replay.Keys);
             int? differentFrom = null;
             for (int i = 0; i < replay.Steps.Count; i++)
             {
@@ -62,6 +71,17 @@ namespace Match3.Server
                 if (differentFrom == null && result.Checksum != replay.Steps[i].Checksum) differentFrom = i + 1;
             }
             return Finish(state, Verdict.Valid, replay.Steps.Count, differentFrom);
+        }
+
+        /// <summary>送得不对的，说清楚哪里不对；对的就是 null。</summary>
+        static string WrongGifts(GameConfig config, string name, IReadOnlyList<string> gifts, IReadOnlyCollection<string> expected)
+        {
+            if (expected != null && !Sorted(gifts).SequenceEqual(Sorted(expected)))
+                return name + "是 [" + string.Join("、", gifts) + "]，后端是 [" + string.Join("、", expected) + "]";
+            var refused = gifts.FirstOrDefault(id => !config.CanGive(id));
+            return refused == null ? null : name + "里有不能送的 " + refused;
+
+            static IEnumerable<string> Sorted(IEnumerable<string> ids) => ids.OrderBy(id => id, StringComparer.Ordinal);
         }
 
         static Verification Finish(GameState state, Verdict verdict, int step, int? differentFrom, string detail = "") => new Verification

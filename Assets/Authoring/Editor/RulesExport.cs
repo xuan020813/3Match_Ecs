@@ -44,7 +44,7 @@ namespace Match3.Authoring.Editor
             AssetDatabase.ImportAsset(Output);
         }
 
-        /// <summary>规则里提到这个棋子的地方：由什么合成，换成谁，和谁组合。<c>Shape</c> 是形状，不是匹配表里的就是空的。</summary>
+        /// <summary>规则里提到这个棋子的地方：由什么合成，换成谁，和谁组合，胜利秀里放不放。<c>Shape</c> 是形状，不是匹配表里的就是空的。</summary>
         public static IEnumerable<(string[] Shape, string Text)> MentionsOf(PieceAsset piece)
         {
             var rules = Asset;
@@ -64,6 +64,10 @@ namespace Match3.Authoring.Editor
                 if (row.first == piece) yield return (null, "和" + row.second.DisplayName + "组合成" + row.product.DisplayName);
                 else if (row.second == piece) yield return (null, "和" + row.first.DisplayName + "组合成" + row.product.DisplayName);
             }
+
+            int all = rules.Show.Sum(row => row.share);
+            foreach (var row in rules.Show)
+                if (row.piece == piece) yield return (null, "胜利秀里放" + AxisText(row.axis & BoardRulesAsset.AxesOf(piece)) + "，" + all + " 份里占 " + row.share + " 份");
 
             static string AxisText(Axes axis) => axis == Axes.None ? "" : "（" + Labels.Of(typeof(Axes)).Find(label => label.Value == (int)axis).Name + "）";
         }

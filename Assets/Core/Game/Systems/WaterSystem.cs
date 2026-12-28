@@ -39,7 +39,8 @@ namespace Match3.Game
         bool Carries(GameState state, in Attack attack)
         {
             if (StartsWet(state, attack.Origin, attack.Start)) return true;
-            foreach (int cell in reached) if (state.Board.HasWater(cell) && (attack.Source.IsNone || cell == attack.Origin)) return true;
+            bool everywhere = attack.Source.IsNone && attack.Start.Width == 0;   // 说不出从哪里出发的，就是匹配。道具从选的那一格出发
+            foreach (int cell in reached) if (state.Board.HasWater(cell) && (everywhere || cell == attack.Origin)) return true;
             return false;
         }
 

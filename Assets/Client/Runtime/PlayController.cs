@@ -22,6 +22,10 @@ namespace Match3.Client
         [SerializeField] long fixedSeed;
         [Tooltip("开局带着哪些 key，棋盘规则的「替换」照它换棋子，例如 super_ball。要在关卡外面判断好再给，现在先手动填")]
         [SerializeField] string[] keys = new string[0];
+        [Tooltip("连胜奖励送哪些棋子，写编号，例如 rocket。全部放得下才一起放。要在关卡外面算好再给，现在先手动填")]
+        [SerializeField] string[] streakGifts = new string[0];
+        [Tooltip("带进来哪些备战道具，写棋子的编号。放得下几颗先放几颗")]
+        [SerializeField] string[] preBoosts = new string[0];
 
         GameAssets assets;
         LevelAssets loaded;
@@ -46,7 +50,7 @@ namespace Match3.Client
             try
             {
                 assets = await GameAssets.OpenAsync(source, server, (done, total) => message = "下载 " + done * 100 / total + "%");
-                loaded = await LevelAssets.LoadAsync(assets, level);
+                loaded = await LevelAssets.LoadAsync(assets, level, streakGifts, preBoosts);
                 board.Ground = loaded.Ground;
                 if (this == null) assets.Dispose();   // 载入途中场景关了
                 else NewGame();
@@ -118,7 +122,13 @@ namespace Match3.Client
             camera.transform.position = new Vector3(0f, 0.5f, -10f);
         }
 
-        void UpdateStatus() => status = State.Outcome == Outcome.Won ? "目标完成了" : session.Over ? "步数用完了" : "剩余步数 " + State.MovesLeft;
+        void UpdateStatus() => status = State.Outcome switch
+        {
+            Outcome.Won => "目标完成了",
+            Outcome.OutOfMoves => "步数用完了",
+            Outcome.Stuck => "没有能走的了",
+            _ => "剩余步数 " + State.MovesLeft,
+        };
 
         void OnGUI()
         {
@@ -134,6 +144,7 @@ namespace Match3.Client
             if (session == null) return;
             if (GUI.Button(new Rect(30, 90, 200, 56), "重新开始", button) && !board.Busy) NewGame();
             if (GUI.Button(new Rect(30, 160, 200, 56), saved ? "再存一次" : "保存录像", button)) SaveReplay();
+            if (session.CanBuy && GUI.Button(new Rect(250, 90, 200, 56), "买 5 步", button)) Submit(PlayerInput.Buy(5));
         }
     }
 }

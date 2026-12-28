@@ -41,10 +41,10 @@ namespace Match3.Authoring.Editor
         }
 
         static List<StepRow> PiecesIn(RecordedStep step, IEnumerable<Clip> clips)
-            => clips.GroupBy(clip => clip.Who.Entity).Select(own =>
+            => clips.GroupBy(clip => (clip.Who.Entity, clip.IsUse)).Select(own =>   // 草地和道具都没有编号，不能算成同一颗
             {
                 var sorted = own.OrderBy(clip => clip.Start).ToList();
-                return new StepRow { Name = step.NameOf(sorted[0].Who), Clips = sorted, Bars = BarsOf(sorted, sorted.Select(clip => new List<Clip> { clip })) };
+                return new StepRow { Name = step.DoerOf(sorted[0].Act, sorted[0].Who), Clips = sorted, Bars = BarsOf(sorted, sorted.Select(clip => new List<Clip> { clip })) };
             }).OrderBy(row => row.Clips[0].Start).ToList();
 
         static StepRow Merge(List<StepRow> members, Func<int, string> name)

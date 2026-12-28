@@ -9,8 +9,9 @@ namespace Match3.Game
     /// </summary>
     sealed class OpeningSystem
     {
-        /// <summary>换色最多看几遍，走不了时最多重抽几次。平常一两遍就好，只有颜色太少、地方太小的关才会用完，那就随它去。</summary>
-        const int MaxPasses = 50, MaxDraws = 20;
+        /// <summary>换色最多看几遍，走不了时最多重抽几次。平常一两遍就好，只有颜色太少、地方太小的关才会用完，那就随它去。
+        /// 只有几颗能换色的关，抽中能走的不容易，所以次数给得多。</summary>
+        const int MaxPasses = 50, MaxDraws = 200;
 
         readonly FallSystem fall;
         readonly ActionSystem action;
@@ -72,24 +73,11 @@ namespace Match3.Game
                     int cell = state.World.Get<Unit>(shell).Cell;
                     if (!MatchSystem.MatchesAt(state, cell)) continue;
                     clean = false;
-                    Recolor(state, entity, cell);
+                    ColorSystem.Avoid(state, entity, cell);
                 }
                 if (clean) return true;
             }
             return false;
-        }
-
-        /// <summary>先找换了就不再连的；怎么换都连，才随便换一种，留给下一遍。</summary>
-        static void Recolor(GameState state, Entity entity, int cell)
-        {
-            ref var color = ref state.World.Get<PieceColor>(entity);
-            var others = ColorSystem.Allowed(state, color) & ~color.Value;
-            for (var left = others; left != Colors.None; left &= ~color.Value)
-            {
-                color.Value = ColorSystem.Pick(state, left);
-                if (!MatchSystem.MatchesAt(state, cell)) return;
-            }
-            color.Value = ColorSystem.Pick(state, others);
         }
     }
 }

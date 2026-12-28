@@ -91,7 +91,7 @@ namespace Match3.Authoring.Editor
         {
             if (Selected == null) return true;
             if (OnlyChain && Selected.Plan != null && (clip.Plan == null || !Chain.Contains(clip.Plan))) return false;
-            return !OnlyPiece || clip.Who.Entity == Selected.Who.Entity;
+            return !OnlyPiece || clip.Who.Entity == Selected.Who.Entity && clip.IsUse == Selected.IsUse;
         }
 
         // ---- 画 ----
@@ -126,7 +126,8 @@ namespace Match3.Authoring.Editor
         }
 
         /// <summary>隔多久标一次，字才不会挤在一起。</summary>
-        static float TickOf(float scale)
+        /// <param name="scale">一秒多宽。</param>
+        internal static float TickOf(float scale)
         {
             foreach (float tick in new[] { 0.05f, 0.1f, 0.2f, 0.5f, 1f, 2f, 5f }) if (tick * scale >= LeastTick) return tick;
             return 10f;
@@ -193,12 +194,12 @@ namespace Match3.Authoring.Editor
                 EditorGUI.DrawRect(new Rect(x, gap.y, across, 1f), dash);
                 EditorGUI.DrawRect(new Rect(x, gap.yMax - 1f, across, 1f), dash);
             }
-            var text = new GUIContent(first.Falls && held.Kind == WaitKind.Rest ? "等这一轮打完" : "等" + step.NameOf(held.By.Who) + RecordedStep.NameOf(held.By.Act, held.By.Who));
+            var text = new GUIContent(first.Falls && held.Kind == WaitKind.Rest ? "等这一轮打完" : "等" + step.DoerOf(held.By.Act, held.By.Who) + RecordedStep.NameOf(held.By.Act, held.By.Who));
             if (waitLabel.CalcSize(text).x <= gap.width) GUI.Label(gap, text, waitLabel);
         }
 
         static string TipOf(RecordedStep step, StepRow.Bar bar)
-            => string.Join("\n", bar.Clips.OrderBy(clip => clip.Start).Take(12).Select(clip => step.NameOf(clip.Who) + " " + RecordedStep.NameOf(clip.Act, clip.Who) + "：" + clip.Start.ToString("0.00") + " 秒开始" + (clip.Seconds > 0f ? "，" + clip.Seconds.ToString("0.00") + " 秒" : ""))) + (bar.Clips.Count > 12 ? "\n……" : "");
+            => string.Join("\n", bar.Clips.OrderBy(clip => clip.Start).Take(12).Select(clip => step.DoerOf(clip.Act, clip.Who) + " " + RecordedStep.NameOf(clip.Act, clip.Who) + "：" + clip.Start.ToString("0.00") + " 秒开始" + (clip.Seconds > 0f ? "，" + clip.Seconds.ToString("0.00") + " 秒" : ""))) + (bar.Clips.Count > 12 ? "\n……" : "");
 
         /// <summary>选中的链条里，谁引起了谁。</summary>
         void DrawArrows(RecordedStep step)

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 293bfd1fc33eea044b16452b05701b6c, type: 3}
+  m_Name: free-swap
+  m_EditorClassIdentifier: Match3.Authoring::Match3.Authoring.BoosterAsset
+  displayName: "\u81EA\u7531\u4EA4\u6362"
+  pick: 1
+  targets: 0
+  endsTurn: 1
+  effects:
+  - rid: 2936638906209141060
+  icon: {fileID: 21300000, guid: 777abbe7f36342247bad9364f5083e25, type: 3}
+  fx: {fileID: 0}
+  hitAt: 0
+  order: 5
+  references:
+    version: 2
+    RefIds:
+    - rid: 2936638906209141060
+      type: {class: FreeSwapCard, ns: Match3.Authoring, asm: Match3.Authoring}
+      data: {}

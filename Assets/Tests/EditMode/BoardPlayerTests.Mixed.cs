@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Match3.Client;
@@ -7,6 +8,7 @@ using Match3.Game;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace Match3.Tests.EditMode
@@ -14,10 +16,11 @@ namespace Match3.Tests.EditMode
     public partial class BoardPlayerTests
     {
         /// <summary>
-        /// 每一种组件都在的盘面随便玩：每一步播完，和照局面重新摆一遍比，谁在哪里、多大、哪一层、什么样子都一样，草地也一样。
+        /// 每一种组件都在的盘面随便玩，隔几步用一次道具，步数用完了买，有几局赢得了，有几局带着开局放不下的连胜奖励：每一步播完，和照局面重新摆一遍比，谁在哪里、多大、哪一层、什么样子都一样，草地也一样。
+        /// 要跑十几秒，所以每玩完一局让 Unity 喘口气，不然整个编辑器都停着。
         /// </summary>
-        [Test]
-        public void Every_kind_of_piece_ends_up_like_the_board([Values(Frame, 0.35f)] float frame)
+        [UnityTest]
+        public IEnumerator Every_kind_of_piece_ends_up_like_the_board([Values(Frame, 0.35f)] float frame)
         {
             views = views.Select((view, i) => i < content.Pieces.Count ? view : Dressed(pieces[i])).ToList();
             player = new BoardPlayer(root, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
@@ -27,9 +30,17 @@ namespace Match3.Tests.EditMode
             for (ulong seed = 1; seed <= 25; seed++)
             {
                 var picker = new Rng(seed);
-                var state = runner.NewGame(Mixture(ref picker), seed);
+                var config = Mixture(ref picker, easy: seed % 3 == 0);
+                var state = runner.NewGame(config, seed);
+                if (seed % 5 == 1)
+                {
+                    // 比能放的多一颗，所以开局放不下，走几步才放得下。能放几颗：送一大堆备战道具，看放掉了几颗。
+                    int room = 81 - runner.NewGame(config.WithGifts(preBoosts: Enumerable.Repeat("rocket", 81)), seed).GiftsWaiting;
+                    state = runner.NewGame(config.WithGifts(Enumerable.Range(0, room + 1).Select(i => i % 2 == 0 ? "rocket" : "drone")), seed);
+                    Assert.AreEqual(room + 1, state.GiftsWaiting);
+                }
                 player.Show(state);
-                while (RandomPlayer.TryStep(runner, state, ref picker, out _, out var result))
+                while (TryStep(state, ref picker, out var result))
                 {
                     foreach (var e in result.Events) seen.Add(e.Kind);
                     string text = "第 " + seed + " 局第 " + state.StepCount + " 步\n" + string.Join("\n", result.Events);
@@ -41,12 +52,37 @@ namespace Match3.Tests.EditMode
                     player.Show(state);
                     CollectionAssert.AreEqual(Looks(state).Concat(GroundShown()), played, text);
                 }
+                yield return null;
             }
             CollectionAssert.IsSubsetOf(Enum.GetValues(typeof(EventKind)).Cast<EventKind>(), seen);
         }
 
+        /// <summary>五步里有一步是用道具，用哪个、用在哪里都随便；用不了就照常走一步。步数用完了买两步，买到够多了为止。</summary>
+        bool TryStep(GameState state, ref Rng picker, out StepResult result)
+        {
+            result = default;
+            if (state.Outcome == Outcome.OutOfMoves && state.StepCount < 24)
+            {
+                result = runner.Step(state, PlayerInput.Buy(2, "rocket", "bomb"));
+                Assert.IsTrue(result.Legal);
+                return true;
+            }
+            if (state.Outcome == Outcome.Playing && picker.Range(5) == 0)
+            {
+                var booster = state.Config.Boosters[picker.Range(state.Config.Boosters.Count)];
+                int cell = picker.Range(state.Board.CellCount);
+                var input = booster.Pick == BoosterPick.None ? PlayerInput.Use(booster.Id) : PlayerInput.Use(booster.Id, cell, booster.Pick == BoosterPick.Pair ? cell + 1 : -1);
+                var look = runner.Look(state, input);
+                result = runner.Step(state, input);
+                Assert.AreEqual(look, result.Reject, "看着能不能用，和真的用不一样：" + input);
+                if (result.Legal) return true;
+            }
+            return RandomPlayer.TryStep(runner, state, ref picker, out _, out result);
+        }
+
         /// <summary>9×9，棋子、朝向、组号随便摆，补充水果。</summary>
-        GameConfig Mixture(ref Rng rng)
+        /// <param name="easy">消掉一些水果就赢；不然目标多得完不成。</param>
+        GameConfig Mixture(ref Rng rng, bool easy = false)
         {
             var free = Enumerable.Range(0, 81).ToList();
             var placements = new List<Placement>();
@@ -91,14 +127,15 @@ namespace Match3.Tests.EditMode
             placements.RemoveAll(one => pieces[one.Piece].Layer == Layer.Main && covered.Contains(one.Cell));   // 只送指定棋子的那几格，棋子层的进不去
             free.RemoveAll(covered.Contains);
 
-            return new GameConfig(pieces, content.Rules, new LevelDef
+            var shown = new[] { new ShowRule(KindOf("rocket"), 1, Axes.Horizontal), new ShowRule(KindOf("rocket"), 1, Axes.Vertical), new ShowRule(KindOf("bomb"), 1) };
+            return new GameConfig(pieces, new BoardRules(rules.Matches, rules.Combines, rules.Replaces, show: shown), new LevelDef
             {
                 Id = "test", Width = 9, Height = 9, Moves = 15, Colors = Colors.Red | Colors.Green | Colors.Blue | Colors.Yellow,
                 Exists = Enumerable.Repeat(true, 81).ToArray(), Placements = placements, RandomCells = free, Spawns = new[] { new SpawnWeight(KindOf("fruit"), 1) },
                 ExitCells = new[] { 74, 77, 2, 5 }, BirthCells = new[] { 73, 76 }, WaterCells = Enumerable.Range(0, 81).Where(cell => cell % 7 == 3 && placements.All(one => one.Cell != cell || pieces[one.Piece].Layer != Layer.Ground)).ToArray(),
-                Goals = new[] { new Goal(KindOf("turtle"), CountKind.Exited, 50), new Goal(KindOf("bird"), CountKind.Exited, 50), new Goal(KindOf("shrub"), CountKind.Found, 50), Goal.AllWatered },
+                Goals = easy ? new[] { new Goal(KindOf("fruit"), CountKind.Cleared, 40) } : new[] { new Goal(KindOf("turtle"), CountKind.Exited, 50), new Goal(KindOf("bird"), CountKind.Exited, 50), new Goal(KindOf("shrub"), CountKind.Found, 50), Goal.AllWatered },
                 Groups = new[] { new GroupGoal(number + 2, new[] { new Collect(KindOf("fruit"), 20), new Collect(KindOf("fruit"), 6, Colors.Red) }) },
-            });
+            }, boosters: content.Boosters);
         }
 
         /// <summary>给没有图的棋子临时配一张外观表：每个朝向、每点血、有没有东西，各一个样子。</summary>

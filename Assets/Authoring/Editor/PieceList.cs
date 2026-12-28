@@ -8,13 +8,14 @@ namespace Match3.Authoring.Editor
 {
     /// <summary>
     /// 棋子窗口最左边的列表：按目录分级，能折叠，能搜。棋子拖到目录上是移过去，拖到预览的棋盘上是放下。
-    /// 搜索时不分级，每条注明在哪个目录。
+    /// 搜索时不分级，每条注明在哪个目录。最上面的「道具」不是真的目录，里面是全部道具，照道具栏里的先后，不能拖。
     /// </summary>
     [Serializable]
     sealed class PieceList
     {
         const string Command = "PieceListNext";
-        const float RowHeight = 44f, FolderHeight = 24f, PictureSize = 36f, Indent = 14f, LeastBlank = 40f;
+        const string BoosterFolder = "/道具";   // 真的目录前面都没有斜杠
+        const float RowHeight = 44f, FolderHeight = 24f, PictureSize = 36f, Indent = 14f, LeastBlank = 40f, BoosterHeight = 26f, IconSize = 18f;
 
         [SerializeField] string search = "";
         [SerializeField] Vector2 scroll;
@@ -24,7 +25,9 @@ namespace Match3.Authoring.Editor
         [NonSerialized] List<string> folders = new List<string>();
         [NonSerialized] readonly Dictionary<PieceAsset, string> homes = new Dictionary<PieceAsset, string>();   // 在哪个目录
         [NonSerialized] EditorWindow window;
+        [NonSerialized] List<BoosterAsset> boosters = new List<BoosterAsset>();
         [NonSerialized] PieceAsset selected;
+        [NonSerialized] BoosterAsset selectedBooster;
         [NonSerialized] PiecePictures pictures;
         [NonSerialized] PieceEdits edits;
         [NonSerialized] Action next;       // 菜单里选了什么，等窗口收到 Command 再做
@@ -35,15 +38,19 @@ namespace Match3.Authoring.Editor
 
         /// <summary>点了哪个棋子，或者刚新建了哪个。</summary>
         [field: NonSerialized] public event Action<PieceAsset> Selected;
+        /// <summary>点了哪个道具。</summary>
+        [field: NonSerialized] public event Action<BoosterAsset> BoosterSelected;
         /// <summary>动过文件，要重新读一遍。</summary>
         [field: NonSerialized] public event Action Changed;
 
         public IReadOnlyList<PieceAsset> Pieces => pieces;
+        public IReadOnlyList<BoosterAsset> Boosters => boosters;
 
         public void Reload()
         {
             pieces = PieceLibrary.All();
             folders = PieceLibrary.Folders();
+            boosters = BoosterExport.All();
             homes.Clear();
             foreach (var piece in pieces) homes[piece] = PieceLibrary.FolderOf(piece);
         }
@@ -54,16 +61,22 @@ namespace Match3.Authoring.Editor
             if (homes.TryGetValue(piece, out string home)) closed.RemoveAll(folder => Within(home, folder));
         }
 
+        /// <summary>道具都收在一起，打开就看得见。</summary>
+        public void Reveal(BoosterAsset booster) => closed.Remove(BoosterFolder);
+
         /// <param name="chosen">右边正在编辑的棋子，没有就是 null。</param>
-        public void Draw(EditorWindow owner, PieceAsset chosen, PiecePictures shared, PieceEdits seen)
+        /// <param name="chosenBooster">右边正在编辑的道具，没有就是 null。</param>
+        public void Draw(EditorWindow owner, PieceAsset chosen, BoosterAsset chosenBooster, PiecePictures shared, PieceEdits seen)
         {
             window = owner;
             selected = chosen;
+            selectedBooster = chosenBooster;
             pictures = shared;
             edits = seen;
             RunNext();
             DrawSearch();
             var now = Event.current;
+            if (now.type == EventType.Layout) boosters = BoosterExport.All();   // 「排第几」随时能改
             inside = viewport.Contains(now.mousePosition);
             string wasOn = dropOn;
             if (now.type is EventType.DragUpdated or EventType.DragPerform or EventType.DragExited) dropOn = null;
@@ -73,6 +86,7 @@ namespace Match3.Authoring.Editor
                 if (search.Trim().Length > 0) DrawFound();
                 else
                 {
+                    DrawBoosters();
                     DrawInside("", 0);
                     DrawBlank();
                 }
@@ -96,16 +110,15 @@ namespace Match3.Authoring.Editor
         void DrawFound()
         {
             var found = pieces.Where(Matches).ToList();
+            var foundBoosters = boosters.Where(booster => Matches(booster.name) || Matches(booster.DisplayName)).ToList();
+            foreach (var booster in foundBoosters) DrawBooster(booster, 0f, " · 道具");
             foreach (var piece in found) DrawPiece(piece, 0f, homes[piece].Length == 0 ? "" : " · " + PieceLibrary.NameOf(homes[piece]));
-            if (found.Count == 0) EditorGUILayout.LabelField("没有找到", EditorStyles.centeredGreyMiniLabel);
+            if (found.Count + foundBoosters.Count == 0) EditorGUILayout.LabelField("没有找到", EditorStyles.centeredGreyMiniLabel);
         }
 
-        bool Matches(PieceAsset piece)
-        {
-            string text = search.Trim();
-            return Has(piece.name) || Has(piece.DisplayName) || piece.Cards.Any(card => card != null && Has(card.Component.Name));
-            bool Has(string value) => value.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0;
-        }
+        bool Matches(PieceAsset piece) => Matches(piece.name) || Matches(piece.DisplayName) || piece.Cards.Any(card => card != null && Matches(card.Component.Name));
+
+        bool Matches(string value) => value.IndexOf(search.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
 
         /// <summary>一个目录里的东西：子目录在上，棋子在下。</summary>
         void DrawInside(string folder, int depth)
@@ -121,21 +134,73 @@ namespace Match3.Authoring.Editor
 
         void DrawFolder(string folder, int depth)
         {
-            var rect = GUILayoutUtility.GetRect(0f, FolderHeight, GUILayout.ExpandWidth(true));
-            if (Event.current.type == EventType.Repaint)
-            {
-                EditorGUI.DrawRect(rect, CardStyles.Bar);
-                EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 1f, rect.width, 1f), CardStyles.Divider);
-                float x = rect.x + 4f + depth * Indent;
-                bool open = !closed.Contains(folder);
-                EditorStyles.foldout.Draw(new Rect(x, rect.y + 3f, 14f, 18f), false, false, open, false);
-                GUI.DrawTexture(new Rect(x + 15f, rect.y + 4f, 16f, 16f), EditorGUIUtility.IconContent(open ? "FolderOpened Icon" : "Folder Icon").image, ScaleMode.ScaleToFit);
-                GUI.Label(new Rect(x + 35f, rect.y + 3f, rect.xMax - x - 65f, 18f), folder.Substring(folder.LastIndexOf('/') + 1), EditorStyles.label);
-                GUI.Label(new Rect(rect.xMax - 34f, rect.y + 3f, 28f, 18f), homes.Values.Count(home => Within(home, folder)).ToString(), CardStyles.Note);
-                if (dropOn == folder) DrawDrop(rect);
-            }
+            bool painting = Event.current.type == EventType.Repaint;
+            var rect = DrawFolderRow(folder, depth, painting ? homes.Values.Count(home => Within(home, folder)) : 0);
+            if (painting && dropOn == folder) DrawDrop(rect);
             HandleDrop(rect, folder);
-            HandleFolder(rect, folder);
+            Fold(rect, folder);
+            if (Asked(rect)) MenuOf(folder, rect).ShowAsContext();
+        }
+
+        /// <param name="count">里面一共几个，写在右边。</param>
+        Rect DrawFolderRow(string folder, int depth, int count)
+        {
+            var rect = GUILayoutUtility.GetRect(0f, FolderHeight, GUILayout.ExpandWidth(true));
+            if (Event.current.type != EventType.Repaint) return rect;
+            EditorGUI.DrawRect(rect, CardStyles.Bar);
+            EditorGUI.DrawRect(new Rect(rect.x, rect.yMax - 1f, rect.width, 1f), CardStyles.Divider);
+            float x = rect.x + 4f + depth * Indent;
+            bool open = !closed.Contains(folder);
+            EditorStyles.foldout.Draw(new Rect(x, rect.y + 3f, 14f, 18f), false, false, open, false);
+            GUI.DrawTexture(new Rect(x + 15f, rect.y + 4f, 16f, 16f), EditorGUIUtility.IconContent(open ? "FolderOpened Icon" : "Folder Icon").image, ScaleMode.ScaleToFit);
+            GUI.Label(new Rect(x + 35f, rect.y + 3f, rect.xMax - x - 65f, 18f), folder.Substring(folder.LastIndexOf('/') + 1), EditorStyles.label);
+            GUI.Label(new Rect(rect.xMax - 34f, rect.y + 3f, 28f, 18f), count.ToString(), CardStyles.Note);
+            return rect;
+        }
+
+        void DrawBoosters()
+        {
+            Fold(DrawFolderRow(BoosterFolder, 0, boosters.Count), BoosterFolder);
+            if (closed.Contains(BoosterFolder)) return;
+            foreach (var booster in boosters) DrawBooster(booster, Indent, "");
+        }
+
+        /// <summary>一行一个：图标和名字。点一下选中，不能拖。</summary>
+        void DrawBooster(BoosterAsset booster, float indent, string where)
+        {
+            var rect = GUILayoutUtility.GetRect(0f, BoosterHeight, GUILayout.ExpandWidth(true));
+            var now = Event.current;
+            if (now.type == EventType.MouseDown && now.button == 0 && inside && rect.Contains(now.mousePosition))
+            {
+                now.Use();
+                BoosterSelected?.Invoke(booster);
+            }
+            if (now.type != EventType.Repaint) return;
+
+            if (booster == selectedBooster) EditorGUI.DrawRect(rect, CardStyles.Selected);
+            float x = rect.x + 6f + indent;
+            DrawIcon(new Rect(x, rect.y + (BoosterHeight - IconSize) / 2f, IconSize, IconSize), booster);
+            x += IconSize + 6f;
+            GUI.Label(new Rect(x, rect.y + 4f, rect.xMax - x - 26f, 18f), new GUIContent(TitleOf(booster) + (BoosterEdits.IsUnsaved(booster) ? " *" : "") + where, booster.name), EditorStyles.label);
+            if (BoosterEdits.ProblemsOf(booster).Count > 0) GUI.Label(new Rect(rect.xMax - 24f, rect.y + 4f, 18f, 18f), NotReady);
+        }
+
+        static GUIContent NotReady => new GUIContent(EditorGUIUtility.IconContent("console.warnicon.sml").image, "还没配好，没有导出");
+
+        /// <summary>道具的图标，按原来的长宽放在正中。还没有配就是一块灰的。</summary>
+        public static void DrawIcon(Rect rect, BoosterAsset booster)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var icon = booster.Icon;
+            if (icon == null)
+            {
+                EditorGUI.DrawRect(rect, new Color(0.5f, 0.5f, 0.5f, 0.18f));
+                return;
+            }
+            Rect part = icon.textureRect;
+            var size = part.size * Mathf.Min(rect.width / part.width, rect.height / part.height);
+            var whole = new Vector2(icon.texture.width, icon.texture.height);
+            GUI.DrawTextureWithTexCoords(new Rect(rect.center - size / 2f, size), icon.texture, new Rect(part.position / whole, part.size / whole));
         }
 
         Rect DrawPiece(PieceAsset piece, float indent, string where)
@@ -151,7 +216,7 @@ namespace Match3.Authoring.Editor
             float width = rect.xMax - x - 26f;
             GUI.Label(new Rect(x, y, width, 18f), TitleOf(piece) + (edits.IsUnsaved(piece) ? " *" : ""), EditorStyles.label);
             GUI.Label(new Rect(x, y + 18f, width, 16f), new GUIContent(piece.name + where, where.Length > 0 ? piece.name + where : ""), EditorStyles.miniLabel);
-            if (PieceExport.Problems(piece).Count > 0) GUI.Label(new Rect(rect.xMax - 24f, rect.y + 13f, 18f, 18f), new GUIContent(EditorGUIUtility.IconContent("console.warnicon.sml").image, "还没配好，没有导出"));
+            if (PieceExport.Problems(piece).Count > 0) GUI.Label(new Rect(rect.xMax - 24f, rect.y + 13f, 18f, 18f), NotReady);
             return rect;
         }
 
@@ -182,7 +247,9 @@ namespace Match3.Authoring.Editor
             EditorGUI.DrawRect(new Rect(rect.xMax - 1.5f, rect.y, 1.5f, rect.height), color);
         }
 
-        public static string TitleOf(PieceAsset piece) => piece.DisplayName.Length == 0 ? "（没有名字）" : piece.DisplayName;
+        public static string TitleOf(PieceAsset piece) => TitleOf(piece.DisplayName);
+        public static string TitleOf(BoosterAsset booster) => TitleOf(booster.DisplayName);
+        static string TitleOf(string name) => name.Length == 0 ? "（没有名字）" : name;
 
         // ---- 鼠标 ----
 
@@ -214,15 +281,13 @@ namespace Match3.Authoring.Editor
             if (Asked(rect)) MenuOf(piece).ShowAsContext();
         }
 
-        void HandleFolder(Rect rect, string folder)
+        /// <summary>点一下折起来，再点一下打开。</summary>
+        void Fold(Rect rect, string folder)
         {
             var now = Event.current;
-            if (now.type == EventType.MouseDown && now.button == 0 && inside && rect.Contains(now.mousePosition))
-            {
-                if (!closed.Remove(folder)) closed.Add(folder);
-                now.Use();
-            }
-            if (Asked(rect)) MenuOf(folder, rect).ShowAsContext();
+            if (now.type != EventType.MouseDown || now.button != 0 || !inside || !rect.Contains(now.mousePosition)) return;
+            if (!closed.Remove(folder)) closed.Add(folder);
+            now.Use();
         }
 
         /// <summary>在这里点了右键。</summary>

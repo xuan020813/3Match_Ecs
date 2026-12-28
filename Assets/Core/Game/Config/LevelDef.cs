@@ -78,6 +78,19 @@ namespace Match3.Game
         public IReadOnlyList<Goal> Goals = new Goal[0];
         /// <summary>给哪几组写了收集要求。排在前面的优先。</summary>
         public IReadOnlyList<GroupGoal> Groups = new GroupGoal[0];
+        /// <summary>连胜奖励送哪几种棋子，可以重复。关卡文件里没有这一项：每一局都不同，开局以前由外面填，见 <see cref="GameConfig.WithGifts"/>。</summary>
+        public IReadOnlyList<int> StreakGifts { get; private set; } = new int[0];
+        /// <summary>备战道具送哪几种棋子，同上。</summary>
+        public IReadOnlyList<int> PreBoosts { get; private set; } = new int[0];
+
+        /// <summary>同一关，另外送这些。原来的不动。</summary>
+        internal LevelDef With(IReadOnlyList<int> streak, IReadOnlyList<int> preBoosts)
+        {
+            var level = (LevelDef)MemberwiseClone();
+            level.StreakGifts = streak;
+            level.PreBoosts = preBoosts;
+            return level;
+        }
 
         /// <summary>单独设过的，换成的棋子也能这样设才留着。里面装着的、要收集的也跟着换。</summary>
         /// <param name="to">每种棋子换成哪一种，不换的就是它自己。</param>
@@ -91,6 +104,8 @@ namespace Match3.Game
             level.Goals = Goals.Select(goal => goal.OfCells ? goal : new Goal(to[goal.Piece], goal.Kind, goal.Count, new Traits(goal.Colors).For(pieces[to[goal.Piece]]).Color)).ToArray();
             level.Groups = Groups.Select(group => new GroupGoal(group.Group,
                 group.Collects.Select(c => new Collect(to[c.Piece], c.Count, new Traits(c.Color).For(pieces[to[c.Piece]]).Color)).ToArray())).ToArray();
+            level.StreakGifts = StreakGifts.Select(piece => to[piece]).ToArray();
+            level.PreBoosts = PreBoosts.Select(piece => to[piece]).ToArray();
             return level;
         }
 

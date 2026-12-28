@@ -27,6 +27,13 @@ namespace Match3.Ecs
 
         public void Clear() => Count = 0;
 
+        /// <summary>只留下最前面的几件。</summary>
+        public void KeepFirst(int count)
+        {
+            if (count < 0 || count > Count) throw new ArgumentOutOfRangeException(nameof(count));
+            Count = count;
+        }
+
         public IEnumerator<T> GetEnumerator()
         {
             for (int i = 0; i < Count; i++) yield return items[i];

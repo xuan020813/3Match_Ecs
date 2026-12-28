@@ -21,7 +21,7 @@ namespace Match3.Content
                 if (FieldCodec.TryRead(layerText, typeof(Layer), out object value, out string problem)) layer = (Layer)value;
                 else file.Error("「层」" + problem);
             }
-            var components = ReadComponents(file.Child("组件"), ids);
+            var components = ReadComponents(file.Child("组件"), ids, FindComponent, "没有「{0}」这个组件");
             file.Done();
 
             var piece = new PieceDef(id, name, components, layer, width, height);
@@ -29,14 +29,18 @@ namespace Match3.Content
             return piece;
         }
 
-        static Blueprint ReadComponents(Reader list, IReadOnlyList<string> ids)
+        static ComponentType FindComponent(string name) => GameComponents.All.Find(name) is ComponentType type && type.Type != typeof(Unit) ? type : null;
+
+        /// <param name="find">按名字找组件，这里不能用的就是 null。</param>
+        /// <param name="unknown">找不到时怎么说，名字写成 {0}。</param>
+        internal static Blueprint ReadComponents(Reader list, IReadOnlyList<string> ids, Func<string, ComponentType> find, string unknown)
         {
             var values = new List<ComponentValue>();
             if (list == null) return new Blueprint(values);
             foreach (var name in list.Keys)
             {
-                var type = GameComponents.All.Find(name);
-                if (type == null || type.Type == typeof(Unit)) { list.Error("没有「" + name + "」这个组件"); continue; }
+                var type = find(name);
+                if (type == null) { list.Error(string.Format(unknown, name)); continue; }
                 var card = list.Child(name);
                 if (card == null) continue;
                 object component = type.NewBoxed();
@@ -68,6 +72,12 @@ namespace Match3.Content
             if (!piece.Components.TryGet(out ColorBall ball) || ball.Into.IsNone) return;
             var into = pieces[ball.Into.Index];
             if (!BoardRules.CanMake(piece)) error("「彩球」选了「转换为」，自己就要在棋子层上占 1x1，因为它那一格也会变出一个");
+            CheckInto(into, error);
+        }
+
+        /// <summary>「彩球」能不能转换为它。</summary>
+        internal static void CheckInto(PieceDef into, Action<string> error)
+        {
             if (!BoardRules.CanMake(into)) error("「彩球」的「转换为」只能选棋子层上占 1x1 的棋子，" + into.Name + "不行");
             if (!into.Components.Has(GameComponents.All.Get<Health>())) error("「彩球」的「转换为」选了" + into.Name + "，它没有「血量」，转换以后触发不了");
         }
@@ -150,6 +160,14 @@ namespace Match3.Content
             }
         }
 
+        /// <summary>棋子和道具的「爆炸」都要守的。</summary>
+        /// <param name="center">以什么为中心，占 <paramref name="width"/>x<paramref name="height"/>。</param>
+        internal static void CheckExplosion(in Explosion explosion, int width, int height, Action<string> error, string center)
+        {
+            if (!explosion.Area.CanCenterOn(width, height)) error("「爆炸」的范围 " + explosion.Area + " 没法以" + center + "为中心，两边差一格");
+            if (explosion.UntilEmpty == YesNo.Yes && explosion.Count != 1) error("「爆炸」勾了「打到空」，「次数」就写 1：每一格本来就会一直打到没有变化为止");
+        }
+
         static bool Turns(PieceDef piece) => piece.Components.Has(GameComponents.All.Get<PieceDirection>());
 
         static void Check(Reader file, PieceDef piece)
@@ -224,11 +242,9 @@ namespace Match3.Content
                 if (trigger.OnClick == YesNo.No && trigger.OnSwap == YesNo.No) file.Error("「触发」的「点击时」和「交换时」至少要勾一个");
                 if (trigger.OnSwap == YesNo.Yes && !piece.Components.Has(GameComponents.All.Get<Swappable>())) file.Error("「触发」勾了「交换时」，就需要「可交换」");
             }
-            if (piece.Components.TryGet(out Explosion explosion) && !explosion.Area.CanCenterOn(piece.Width, piece.Height))
-                file.Error("「爆炸」的范围 " + explosion.Area + " 没法以占 " + piece.Width + "x" + piece.Height + " 的棋子为中心，两边差一格");
+            if (piece.Components.TryGet(out Explosion explosion)) CheckExplosion(explosion, piece.Width, piece.Height, file.Error, "占 " + piece.Width + "x" + piece.Height + " 的棋子");
             if (piece.Components.TryGet(out Seek seek) && !seek.Area.CanCenterOn(1, 1))
                 file.Error("「寻路」的伤害范围 " + seek.Area + " 没法以一格为中心，大小要是单数");
-            if (explosion.UntilEmpty == YesNo.Yes && explosion.Count != 1) file.Error("「爆炸」勾了「打到空」，「次数」就写 1：每一格本来就会一直打到没有变化为止");
             if (explosion.Area.NeedsDirection && !piece.Components.Has(GameComponents.All.Get<PieceDirection>())) file.Error("「爆炸」的范围选了「" + explosion.Area + "」，就需要「方向-四向」");
             if (seek.Area.NeedsDirection) file.Error("「寻路」的伤害范围不能选「" + seek.Area + "」：它是落在一格上再打的，分不出前面");
             if (piece.Components.TryGet(out Chain chain))

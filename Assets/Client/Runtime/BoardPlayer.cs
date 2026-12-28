@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Match3.Authoring;
 using Match3.Ecs;
 using Match3.Game;
 using UnityEngine;
@@ -39,6 +40,8 @@ namespace Match3.Client
         [Label("放出")] Release,
         /// <summary>搬到别的格，不是玩家换的，也不是下落。</summary>
         [Label("搬动")] Move,
+        /// <summary>没有能走的了，和别的一起换到新的格子。</summary>
+        [Label("洗牌")] Shuffle,
         [Label("回血")] Heal,
         [Label("换色")] Recolor,
         /// <summary>里面藏着的东西被拿出来了。</summary>
@@ -47,6 +50,8 @@ namespace Match3.Client
         [Label("重新藏")] Hide,
         /// <summary>里面的跑到挨着的那一颗里去了。</summary>
         [Label("跑走")] Run,
+        /// <summary>道具敲下去。没有哪一颗棋子在演，是道具自己的特效。</summary>
+        [Label("用道具")] Use,
     }
 
     /// <summary>
@@ -110,6 +115,15 @@ namespace Match3.Client
         /// <summary>有棋子开始做一件事。最后一个参数是移动或缩小要多久，没有就是 0；它自己的动画和特效这时已经开始。</summary>
         public event Action<PieceView, PieceAct, float> Acted;
 
+        /// <summary>开始洗牌了，没有能走的时候自动洗的，和用道具洗的都算。参数是滑过去要多久。</summary>
+        public event Action<float> Shuffling;
+
+        /// <summary>胜利秀里，画面演到还剩几步没有用了。开始时先说一次总共几步，之后每换一颗说一次。局面里的剩余步数不变。</summary>
+        public event Action<int> ShowCounted;
+
+        /// <summary>道具放什么特效、第几秒敲到，从这些资产里按编号找。找不到的没有特效，马上敲到。</summary>
+        public IReadOnlyList<BoosterAsset> Boosters { private get; set; } = Array.Empty<BoosterAsset>();
+
         public FxPool Fx { get; }
         /// <summary>一步还没有播完。特效可以拖得更久，不算在内。</summary>
         public bool Busy { get; private set; }
@@ -147,6 +161,7 @@ namespace Match3.Client
             root.position = home = new Vector3(-(state.Board.Width - 1) / 2f, (state.Board.Height - 1) / 2f, 0f);
             if (!sameCells) BuildCells();
             ground.Show(state);
+            if (preparedFx > 0) foreach (var booster in Boosters) if (booster.Fx != null) Fx.Prepare(booster.Fx, 1f, 1);
             if (preparedFx > 0 && state.Board.WaterCount > 0) Fx.Prepare(ground.Laid, 1f, preparedFx);
             if (preparedFx > 0)
                 foreach (int piece in PiecesInPlay.Of(state.Config))
@@ -434,6 +449,15 @@ namespace Match3.Client
                 TurnRound(entity, piece, move);
             }, own ? move.Height : 0f, own && move.Steady);
             Acted?.Invoke(piece, PieceAct.Move, wait + seconds);
+        }
+
+        /// <summary>洗牌。不是它自己要走的，所以「搬动」配的动画、脚下的传送都不演。</summary>
+        void Shuffle(in GameEvent e, float start)
+        {
+            var piece = pieces[e.Entity.Id];
+            Settle(e.Entity, kinds[piece], e.To);
+            tweens.Move(piece.transform, PositionOf(e.To), start, timing.Shuffle);
+            Acted?.Invoke(piece, PieceAct.Shuffle, timing.Shuffle);
         }
 
         /// <summary>从传送的尾巴回到头上，不从中间横穿过去：一个照样往前滑一格出去，另一个同时从头的后面滑进来。</summary>

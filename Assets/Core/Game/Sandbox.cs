@@ -21,6 +21,9 @@ namespace Match3.Game
 
         public StepResult Swap(int from, int to) => runner.Step(State, PlayerInput.Swap(from, to));
 
+        /// <summary>用一个道具，见 <see cref="PlayerInput.Use"/>。</summary>
+        public StepResult Use(PlayerInput input) => runner.Step(State, input);
+
         /// <summary>这个棋子能不能放在这里：每一格都在棋盘里，而且同一层还空着。占哪几格要看它朝哪边。</summary>
         public bool Fits(int piece, int cell, Traits traits = default)
             => State.Board.IsFree(Lifecycle.UnitOf(State.Config.Pieces[piece], piece, cell, traits.Direction));
@@ -56,9 +59,7 @@ namespace Match3.Game
         /// </summary>
         public bool Hit(int cell, DamageKinds kind)
         {
-            Entity top = State.Board.Top(cell), ground = State.Board.At(Layer.Ground, cell);
-            bool hurts = !top.IsNone && AttackSystem.Accepts(State, top, kind, Colors.None);
-            if (!hurts && (ground.IsNone || !AttackSystem.ReachesGround(State, cell) || !AttackSystem.Accepts(State, ground, kind, Colors.None))) return false;
+            if (!AttackSystem.Hurts(State, cell, kind)) return false;
             runner.Hit(State, cell, kind, 1);
             return true;
         }

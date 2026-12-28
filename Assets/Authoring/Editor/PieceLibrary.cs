@@ -163,7 +163,7 @@ namespace Match3.Authoring.Editor
             }
         }
 
-        /// <summary>全部棋子、它们的预制体和外观，还有棋盘规则。存盘就会导出。</summary>
+        /// <summary>全部棋子、它们的预制体和外观，还有棋盘规则和道具。存盘就会导出。</summary>
         public static void Save()
         {
             foreach (var piece in All())
@@ -172,6 +172,7 @@ namespace Match3.Authoring.Editor
                 AssetDatabase.SaveAssetIfDirty(piece);
             }
             if (RulesExport.Asset != null) AssetDatabase.SaveAssetIfDirty(RulesExport.Asset);
+            foreach (var booster in BoosterExport.All()) AssetDatabase.SaveAssetIfDirty(booster);
         }
 
         // ---- 删除 ----

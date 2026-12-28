@@ -11,21 +11,22 @@ Unity 三消游戏的新工程：玩法核心是纯 C#，Unity 和后端编译�
 | `Assets/Core/Ecs` | 底层：实体、组件存取、事件队列、事件记录、随机数、校验码。不认识棋子和棋盘 |
 | `Assets/Core/Game` | 玩法：`Components` 组件、`Systems` 系统、`BoardRunner` 棋盘运行器 |
 | `Assets/Core/Content` | 读写和检查内容文件，录像的格式 |
-| `Assets/Authoring` | 棋子资产 `PieceAsset`；`Cards` 里一个组件一个卡片文件，Inspector 面板写在各自的 `#if UNITY_EDITOR` 里；`Editor` 负责导出 |
+| `Assets/Authoring` | 棋子资产 `PieceAsset`，道具资产 `BoosterAsset`；`Cards` 里一个组件一个卡片文件，Inspector 面板写在各自的 `#if UNITY_EDITOR` 里；`Editor` 负责导出 |
 | `Assets/Client` | 画面：照事件记录播放，收集玩家操作；`Views` 里是挂在棋子预制体上的画面组件，一个文件管一件事 |
 | `Assets/LevelEditor` | 关卡编辑器：`Runtime/Model` 是草稿、撤销、文件这些，`Runtime/View` 是棋盘和图标，`UI` 是界面文件。只在 Unity 编辑器里编译，不进游戏包 |
-| `Assets/HotUpdate/Content` | 内容：`rules.json` 棋盘规则、`pieces/` 棋子（这两样由资产导出，不要手改）、`levels/` 关卡（用关卡编辑器改） |
+| `Assets/HotUpdate/Content` | 内容：`rules.json` 棋盘规则、`pieces/` 棋子、`boosters/` 道具（这三样由资产导出，不要手改）、`levels/` 关卡（用关卡编辑器改） |
 | `Assets/HotUpdate/Pieces` | 全部棋子资产，可以分子文件夹，不放别的 |
+| `Assets/HotUpdate/Boosters` | 全部道具资产，不放别的 |
 | `Assets/Settings/BoardRules.asset` | 棋盘规则资产，在棋子窗口里改 |
-| `Assets/HotUpdate/Art` | `Pieces` 里每种棋子一个文件夹，放预制体、图、特效，`Common` 是共用的动画、特效、底板 `MovablePiece`（没配图时的边框和名字也在上面）和没有预制体时用的 `Fallback`；`Shaders` 是着色器 |
-| `Assets/Tests` | 在 Unity 里跑的测试 |
+| `Assets/HotUpdate/Art` | `Pieces` 里每种棋子一个文件夹，放预制体、图、特效，`Common` 是共用的动画、特效、底板 `MovablePiece`（没配图时的边框和名字也在上面）和没有预制体时用的 `Fallback`；`Boosters` 是道具的图标、动画和特效；`Shaders` 是着色器 |
+| `Assets/Tests` | 在 Unity 里跑的测试，`Progress` 是「测试进度」面板 |
 | `dotnet` | 后端校验 `Server`、开发工具 `Tools`、测试 `Tests`，以及编译 `Assets/Core` 的三个工程 |
 
 前三个程序集打开了 `No Engine References`，编译上就引用不到 Unity。
 
 ## 玩一局，再交给后端校验
 
-1. 用 Unity 打开这个目录，打开 `Assets/Scenes/Play.unity`，点播放。拖动或先后点两格是交换。想试超级彩球，先在场景里的 `PlayController` 上，往 `Keys` 里加一个 `super_ball`。
+1. 用 Unity 打开这个目录，打开 `Assets/Scenes/Play.unity`，点播放。拖动或先后点两格是交换。想试超级彩球，先在场景里的 `PlayController` 上，往 `Keys` 里加一个 `super_ball`。想试开局送的，在 `Streak Gifts`（连胜奖励）、`Pre Boosts`（备战道具）里填棋子的编号，例如 `rocket`。
 2. 一局结束会自动存下录像，中途也可以点「保存录像」。文件在 `Replays/`，不入库。
 3. 在 `dotnet` 目录下校验：
 
@@ -40,6 +41,8 @@ dotnet run --project Server -- ../Assets/HotUpdate/Content ../Replays/<录像文
 ```powershell
 dotnet test dotnet/Tests
 ```
+
+Unity 里跑的时候，菜单 Match3 → 测试进度 能看到跑到第几项、现在是哪一项、大约还要多久，没通过的一出错就列出来，点一下打开那一行。不开面板，Unity 右下角的状态栏也有一条。从哪里开始跑都算；`dotnet` 的测试不在 Unity 里，不显示。
 
 Unity 里用 Window → General → Test Runner：EditMode 用同一份固定录像核对两边结果相同，PlayMode 在场景里自动玩完一局并存下录像。
 
@@ -121,9 +124,19 @@ dotnet run -c Release --project dotnet/Tools -- bench Assets/HotUpdate/Content d
 - 组合：玩家把哪两个棋子互换，会变成什么。拖的那个移过去，对方不动。变成的棋子也分横竖，就照用掉的那个的方向。
 - 替换：开局带着某个 key，一种棋子就整局换成另一种。合成、组合出来的，关卡里摆好的，补充下来的都换；「转换为」选的和组合的原料不换。几行都符合时用靠上的，换出来的不会再换。
 
+- 胜利秀：过关后剩下的步数换成哪几种特殊棋子，是横是竖，各占几份，右边写着大约几成。一行都没有就没有胜利秀。规则见[组件字典](docs/components.md#胜利秀)。
+
 key 是一串文字，由关卡外面决定带不带，核心不管它是什么意思。`BoardRunner.NewGame` 和 `Replay.Start` 都要传同样的 key，录像会记下来。后端用 `ReplayVerifier.Verify(录像, key)` 核对，和它自己判断的不一样就不认。
 
 有问题的规则不会导出，面板下面和控制台里会说明是第几行、什么原因。
+
+## 改道具
+
+棋子窗口左边列表里，「棋盘规则」下面是「道具」。左边填怎么选、能选哪些、有哪些效果，右边配图标、特效和敲到的时刻，下面的棋盘点一下就用一次。每一项是什么意思见[组件字典](docs/components.md#道具)。
+
+- 加一个新的：在工程的 `Assets/HotUpdate/Boosters` 里右键「Create → Match3 → 道具」，文件名就是编号，写在录像里，用开了就不要再改。
+- 存盘时导出到 `Assets/HotUpdate/Content/boosters`，和棋子一样，有问题的不会导出。
+- 道具要一种新的效果：写一个没有参数或只有参数的组件，登记在 `BoosterEffects`，写一个卡片，再在 `BoosterSystem` 里写「会打到哪些」和「真的用」两处。
 
 ## 做关卡
 
@@ -164,7 +177,7 @@ key 是一串文字，由关卡外面决定带不带，核心不管它是什么�
 - **检查**（右上）：点一条，在棋盘上标出是哪几格。有错误的不能保存和试玩，因为游戏读不了；指定的棋子一开局就会消掉或掉下去的，只是提醒。
 - **自定义层**：点左下角的「配置」，在 Inspector 里把几种棋子凑成一层，用 F6–F10 置顶。
 - **打开别处的文件**：「打开」左下角的「选择文件…」，能选这个编辑器存的 `.json`，和 Legacy 的 `.txt`。原来的文件不会改动，打开以后是没有保存的新关卡，保存时用「另存为」存进工程。Legacy 有没带过来的，会一条一条列出来。
-- **试玩**：右边能指定种子、带上 key、调快慢、单步，也能存录像、放录像。写了目标的，步数下面有一行还差几个。改过关卡以后再放以前的录像，会停在第一个对不上的地方。
+- **试玩**：右边能指定种子、带上 key、调快慢、单步，也能存录像、放录像。结束时点了「看看盘面」，再点一下棋盘，面板就回来。棋盘下面是道具，点图标或者按 1～5 拿起来，再到棋盘上用，不限个数：暗下去的格子点不中，实线框是会打到的，虚线框是顺带挨一下的；右键、Esc 或者再点一次图标就放下。写了目标的，步数下面有一行还差几个。步数用完了可以点「买 5 步」接着玩，不收钱；7 秒没动，会用浅蓝色框出该走哪一步。改过关卡以后再放以前的录像，会停在第一个对不上的地方。
 - 没保存就退出，下次打开接着做，但撤销记录不在了。不想要的话点「恢复」，或者打开别的关卡时选「不保存」。
 - 播放中改了脚本，编辑器会自己退出，草稿还在。
 - 编辑器开着、焦点在 Game 窗口时，Unity 自己的快捷键不起作用，免得 Ctrl+Z 撤销到别处的资产；退出以后还原。
@@ -187,6 +200,24 @@ key 是一串文字，由关卡外面决定带不带，核心不管它是什么�
 
 窗口开着才记，关了没有开销，也不进游戏包。时间是在 `BoardPlayer` 里排的，每个时刻用 `Due` 表示，带着它为什么这么晚。加新的动画时用 `Plan` 排，它就会出现在这里；只用 `agenda.Add` 排的不会，留给看不见的收尾。
 
+## 接到别的画面上
+
+核心不认识 Unity 的画面，Legacy 的客户端接上来，只用 `BoardRunner`、`GameState` 和每一步返回的事件。开局送的、胜利秀、买步、提示这几样这样接：
+
+| 要做的 | 叫什么 | 画面听什么 |
+|---|---|---|
+| 开局送的 | `var config = pack.Level("Level_12").WithGifts(streak: new[] { "rocket", "bomb" }, preBoosts: new[] { "drone" })`，前面是连胜奖励，后面是备战道具，都写棋子的编号；再 `runner.NewGame(config, seed, keys)`、`Replay.Start(config, seed, keys)`。返回的是新的一份，原来的不动，所以重来一局不送，就用原来那份 | `NewGame` 返回时已经在盘面上了，`state.Events` 里就是放它们的那几条：连胜奖励是 `StreakGiven`（`Value` 是几颗）→ 每一颗：`Rewarded`（`Value` 是 −1，`To` 是哪一格）、`Left`、`Spawned`；备战道具没有 `StreakGiven`。想等横幅过了再出现，就先把这几颗藏着。开局没有地方放的，在以后某一步的最后，事件一样 |
+| 胜利秀 | 不用叫。赢的那一步 `Step` 返回时已经算完了 | `ShowStarted`（`Value` 是剩几步）→ 每一颗：`Rewarded`（`To` 哪一格，`Piece` 换成什么，`Value` 放完还剩几步）、`Left`、`Spawned` → `AllSetOff` → 平常的攻击和掉落。放到一半没有地方时，中间会多一次 `AllSetOff` |
+| 跳过胜利秀 | 不用叫，停掉画面，照 `GameState` 重新摆一遍 | — |
+| 能不能买步 | `runner.CanBuy(state)`。扣钱以前先问，不能买就不要弹窗 | — |
+| 买步 | 先扣钱，再 `runner.Step(state, PlayerInput.Buy(5, "rocket", "bomb"))`，后面是送的棋子编号，不送就不写 | `Bought`（`Value` 是几步）→ 每一颗：`Rewarded`（`Value` 是 −1）、`Left`、`Spawned`。返回 `CannotBuy` 或 `NoGift` 就是没有买成，局面没有变 |
+| 提示 | `runner.FindHint(state)`，没有就是 null。隔多久叫由画面定 | `From` 晃的那一颗，`To` 换去哪里，`Cells` 凑在一起的那几颗，`Input` 可以直接交给 `Step` |
+
+- 结算用的剩余步数读 `state.MovesLeft`，它不会因为胜利秀变成 0。步数框上的倒数用 `Rewarded` 的 `Value`。
+- 开局送的写在录像开头的 `streak` 和 `preBoosts` 里。后端用 `ReplayVerifier.Verify(录像, key, 连胜奖励, 备战道具)` 核对，和它自己记下的不一样就不认；没有该送的要传空的，不传就等于信了录像。
+- 录像里买步是一行 `buy 步数 棋子… 校验码`。后端会照着重算，但**钱有没有付、这一次该送什么，后端要自己拿订单去对**，和道具一样。
+- 现成的例子：`Assets/Client/Runtime/PlaySession.cs` 里的 `Buy` 和 `Tick`，`Assets/LevelEditor/Runtime/TrialView.Help.cs`。
+
 ## 加一种新玩法
 
 1. 在 `Assets/Core/Game/Components` 写组件，只放数据，字段只能是 `int`、枚举、开关 `YesNo`、选一种棋子的 `PieceRef`、选几种的 `PieceSet`，或由它们组成的结构；标上 `[Serializable]` 和 `[Component("名字", "该组件允许……")]`，后面那句话会显示在卡片上；在 `GameComponents` 末尾登记，在 [组件字典](docs/components.md) 里补一段。
@@ -204,7 +235,7 @@ key 是一串文字，由关卡外面决定带不带，核心不管它是什么�
 
 ## 还没有做
 
-- 关卡里还没有传送门、绳子、金币和重力。试玩里还没有提示、道具和续关。
+- 关卡里还没有传送门、绳子、金币和重力。游戏画面里还没有道具栏，也不画提示；道具有几个、买步收多少钱，都在关卡外面，还没有。
 - 关卡检查还不会说：雪面铺在永远不走的棋子下面，「清除全部雪面」就完不成。
 - 旧工程有、这里还没有的画面，见 [docs/to-confirm.md](docs/to-confirm.md#旧工程有这次没有搬的)。最大的一块是游戏画面上的目标栏：没有它，收集到的棋子就没有地方可飞。
 - 谁来决定带哪些 key。超级彩球要连胜够了才带 `super_ball`，连胜的数据和「满几关」的配置都还没有，现在只能手动填。`super_ball` 是暂用名。
@@ -212,4 +243,4 @@ key 是一串文字，由关卡外面决定带不带，核心不管它是什么�
 - FMOD 音效。水果的收集特效和提示动画已经搬来，要等游戏画面上有了目标栏和提示才会用到。飞到目标栏的动画也一样。
 - 资源服务器的正式地址，和资源包加密。
 - 代码热更（HybridCLR）。
-- 提示、无解时洗牌、多格棋子的交换（1x2、2x1 的已经能下落）。
+- 多格棋子的交换（1x2、2x1 的已经能下落）。

@@ -91,6 +91,13 @@ namespace Match3.Game
             return top.IsNone || state.World.Has<Trigger>(top) || state.World.Has<ExitCollect>(top) || (state.World.TryGet(top, out PieceColor color) && color.Matchable == YesNo.Yes) || ChainSystem.IsPath(state, top);
         }
 
+        /// <summary>这种伤害打这一格，有没有谁会挨到。不带颜色，也不看有没有挡住。</summary>
+        public static bool Hurts(GameState state, int cell, DamageKinds kind)
+        {
+            Entity top = state.Board.Top(cell), ground = state.Board.At(Layer.Ground, cell);
+            return (!top.IsNone && Accepts(state, top, kind, Colors.None)) || (!ground.IsNone && ReachesGround(state, cell) && Accepts(state, ground, kind, Colors.None));
+        }
+
         /// <summary>最新的实体编号。编号比它大的，就是以后才出现的。</summary>
         static int Newest(GameState state) => state.World.Count == 0 ? 0 : state.World.At(state.World.Count - 1).Id;
 

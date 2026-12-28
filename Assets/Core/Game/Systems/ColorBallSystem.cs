@@ -39,8 +39,8 @@ namespace Match3.Game
             state.Attacks.Enqueue(new Attack(entity, DamageKinds.Match, 1, unit.Cell, color, splash: count - hits, start: start), cells.Slice(0, count));
         }
 
-        /// <summary>这一次选中的颜色，全部合在一起。</summary>
-        static Colors Pick(GameState state, in ColorBall ball)
+        /// <summary>这一次选中的颜色，全部合在一起。道具的也来问，第一种是玩家点的。</summary>
+        public static Colors Pick(GameState state, in ColorBall ball)
         {
             var picked = ball.Target;
             for (int left = ball.Count - (picked == Colors.None ? 0 : 1); left > 0; left--) picked |= MostCommon(state, picked);
