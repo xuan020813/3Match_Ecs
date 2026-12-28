@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>断网流程图</title>
+<style>
+:root {
+  --paper: #f5f6f3; --sheet: #ffffff; --ink: #1c2630; --soft: #5a6672; --line: #8b96a1; --hair: #d9dedb;
+  --phone: #ffffff; --phone-b: #97a2ad;
+  --player: #fff0d2; --player-b: #c78a1e;
+  --stop: #fbe0d8; --stop-b: #b8452a;
+  --server: #e3eafb; --server-b: #4b67b5;
+  --ask: #edf0ee; --ask-b: #5a6672;
+  --on: #0b7a63;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #14191e; --sheet: #1b2127; --ink: #e8ecee; --soft: #a3aeb8; --line: #75818c; --hair: #303840;
+    --phone: #242b32; --phone-b: #75818c;
+    --player: #45351a; --player-b: #d9a544;
+    --stop: #4b261d; --stop-b: #e08066;
+    --server: #25304d; --server-b: #8ea6e6;
+    --ask: #2d353c; --ask-b: #a3aeb8;
+    --on: #4fc9ab;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.7 "Microsoft YaHei", "PingFang SC", "Noto Sans SC", system-ui, sans-serif; }
+main { max-width: 1260px; margin: 0 auto; padding: 40px 24px 80px; }
+h1 { font-size: 30px; line-height: 1.3; margin: 0 0 12px; }
+h2 { font-size: 20px; line-height: 1.4; margin: 0 0 4px; }
+p { margin: 0 0 8px; max-width: 46em; }
+a { color: inherit; }
+.lead { color: var(--soft); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 20px 0 0; padding: 0; list-style: none; font-size: 14px; }
+.legend li { display: flex; align-items: center; gap: 8px; }
+.legend i { width: 26px; height: 16px; border: 1.5px solid; border-radius: 3px; }
+.bar { position: sticky; top: 0; z-index: 2; margin: 24px -24px 0; padding: 12px 24px; background: var(--paper); border-bottom: 1px solid var(--hair); }
+.states { display: flex; flex-wrap: wrap; gap: 8px; }
+.states button { font: inherit; font-size: 14px; padding: 5px 14px; color: var(--ink); background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; cursor: pointer; }
+.states button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.states button:focus-visible, .go:focus-visible { outline: 3px solid var(--on); outline-offset: 2px; }
+#say { font-size: 14px; color: var(--soft); margin: 8px 0 0; min-height: 1.7em; }
+section { margin-top: 36px; scroll-margin-top: 120px; }
+section p { color: var(--soft); font-size: 15px; }
+.first { margin: 36px 0 12px; }
+table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 14px; line-height: 1.6; }
+th, td { padding: 9px 14px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--hair); }
+th { color: var(--soft); font-weight: 400; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+td:first-child { font-weight: 700; }
+td:nth-child(4), td:nth-child(5) { white-space: nowrap; }
+.tag { display: inline-block; padding: 0 8px; border-radius: 3px; border: 1px solid; background: var(--stop); border-color: var(--stop-b); }
+.tag.free { background: transparent; border-color: var(--line); }
+.none { display: none; font-size: 14px; color: var(--soft); }
+section.skip .none { display: block; }
+.sheet { overflow-x: auto; background: var(--sheet); border: 1px solid var(--hair); border-radius: 6px; }
+svg { display: block; width: 100%; height: auto; min-width: 960px; }
+.box { stroke-width: 1.5; }
+.c .box { fill: var(--phone); stroke: var(--phone-b); }
+.p .box { fill: var(--player); stroke: var(--player-b); }
+.x .box { fill: var(--stop); stroke: var(--stop-b); }
+.s .box { fill: var(--server); stroke: var(--server-b); }
+.d .box { fill: var(--ask); stroke: var(--ask-b); }
+.j .box { fill: var(--ink); stroke: var(--ink); }
+.open .box { stroke-dasharray: 5 4; }
+.t { font-size: 14px; font-weight: 700; fill: var(--ink); }
+.u { font-size: 12px; fill: var(--soft); }
+.j .t { fill: var(--paper); } .j .u { fill: var(--paper); }
+.go { cursor: pointer; }
+.edge { fill: none; stroke: var(--line); stroke-width: 1.5; }
+.tip { fill: var(--line); }
+.lab { font-size: 12px; fill: var(--ink); paint-order: stroke; stroke: var(--sheet); stroke-width: 5px; stroke-linejoin: round; }
+.dim { opacity: .2; }
+.on .edge { stroke: var(--on); stroke-width: 2.5; }
+.on .tip { fill: var(--on); }
+@media print { .bar { display: none; } section { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<main>
+<h1>断网流程图</h1>
+<p class="lead">从点开始到这一局结束，断网、网慢、杀进程各会怎样。规矩是：没打完就退出算输，失败扣 1 点体力，不接着玩。要定的事在 <a href="offline.md">offline.md</a>。</p>
+<h2 class="first">所有情况</h2>
+<div class="sheet"><table id="cases"><thead><tr><th>断在什么时候</th><th>断网了，没退出</th><th>杀掉再打开</th><th>体力</th><th>细看</th></tr></thead><tbody></tbody></table></div>
+<p class="lead" style="margin-top:12px">「扣 1 点」的，进关时有无限体力就不扣。判负都会断连胜，用掉的道具和买步不退。</p>
+<h2 class="first">流程图</h2>
+<ul class="legend">
+  <li><i style="background:var(--player);border-color:var(--player-b)"></i>玩家看到的</li>
+  <li><i style="background:var(--stop);border-color:var(--stop-b)"></i>玩家被拦下，或要等</li>
+  <li><i style="background:var(--phone);border-color:var(--phone-b)"></i>手机上做的</li>
+  <li><i style="background:var(--server);border-color:var(--server-b)"></i>后端做的</li>
+  <li><i style="background:var(--ask);border-color:var(--ask-b)"></i>判断</li>
+  <li><i style="background:var(--ink);border-color:var(--ink)"></i>接到另一张图，可以点</li>
+  <li><i style="border-style:dashed;border-color:var(--ink)"></i>虚线边：做法待定</li>
+</ul>
+<div class="bar">
+  <div class="states" id="states" role="group" aria-label="只看一种网络状态"></div>
+  <p id="say" aria-live="polite"></p>
+</div>
+<div id="charts"></div>
+</main>
+<script>
+// 改图只改这里。格子：[编号, 列, 行, 种类, 标题, 小字, 其它]；种类 p 玩家看到 x 被拦下 c 手机 s 后端 d 判断 j 接到另一张图。
+// 线：[从, 到, 字, 属于哪些状态, 其它]；状态 n 正常 o 没网 l 回复丢了或很慢 k 杀进程 d 另一台手机登录。
+// 其它里：open 待定；to 跳到哪张图；fs/ts 从哪边出、从哪边进（l r t b）；via 中间拐点 [列, 行]。
+const STATES = [
+  ['', '全部', '所有分支都亮着。点上面任意一种状态，只看它会走的路。'],
+  ['n', '网络正常', '进关等一次，过关后借胜利秀的时间等一次。关卡里没有一步在等网络。'],
+  ['o', '完全没网', '进不了新的一局；已经在关卡里的照常玩完，照常看到结果。'],
+  ['l', '回复丢了或网很慢', '后端可能已经做完了，手机分不清。再报时带着局号，后端就不会重复算。'],
+  ['k', '杀掉再打开', '不接着玩。登录时由后端结掉上一局：没进去过就撤销，打赢了算过关，其余判负。'],
+  ['d', '另一台手机登录', '那台手机里没有这一局的记录，后端马上判负。这台接着打完也不认。'],
+];
+const CASES = [
+  ['点了开始，请求没送到后端', '停在关前窗口，可以重试', '什么都没发生', '不扣', 'enter'],
+  ['后端开了局，回复没收到', '停在关前窗口；重试时先撤销那一局，再开新的', '撤销那一局，备战道具退还', '不扣', 'enter'],
+  ['收到回复，正在载入', '资源都在手机里，照常进去；载入失败就回大厅，撤销', '撤销那一局，备战道具退还', '不扣', 'enter'],
+  ['关卡画面出来了，一步没走', '照常玩', '判负', '扣 1 点', 'level'],
+  ['走到一半', '照常玩', '判负', '扣 1 点', 'level'],
+  ['切到后台、来电话', '回来接着打', '被系统关掉的，判负', '判负才扣 1 点', 'level'],
+  ['用了道具或买了步，还没报上', '照常玩，后台接着报', '判负，花掉的补报，照扣', '扣 1 点', 'level'],
+  ['步数用完，停在买步窗口', '金币够就照常买', '判负', '扣 1 点', 'lose'],
+  ['正在花真钱', '还没付就提示没网', '判负，付了的钱照样到账', '扣 1 点', 'pay'],
+  ['最后一步算完，过关了', '照常看胜利秀和过关界面，奖励联网后到', '算过关，登录时补发奖励', '不扣', 'win'],
+  ['过关报上了，回复没收到', '同一个局号再报，拿到同样的结果', '已经算过关，不会重复发', '不扣', 'win'],
+  ['失败或主动退出，没报上', '失败界面照常出来，下次进关时判负', '登录时判负', '扣 1 点，只扣一次', 'lose'],
+  ['失败报上了，回复没收到', '失败界面照常出来', '已经判过，不会再判', '扣 1 点，只扣一次', 'lose'],
+  ['另一台手机登录同一个账号', '那边一登录就判负，这台打完也不认', '已经判负', '扣 1 点', 'level'],
+];
+const CHARTS = [
+  { id: 'enter', name: '从点开始到进入关卡', note: '以关卡画面出来、可以操作为界。在这之前断掉，这一局不算打过，体力不扣。',
+    nodes: [
+      ['click', 0, 0, 'p', '点开始', '选好备战道具'],
+      ['send', 1, 0, 'c', '发进关请求', '新局号，带上「上一局」'],
+      ['last', 2, 0, 'j', '后端先结上一局', '', { to: 'last' }],
+      ['chk', 3, 0, 'd', '体力够吗？', '结完上一局再看'],
+      ['deny', 4, 0, 'x', '提示体力不够', '留在关前，可以买'],
+      ['open', 3, 1, 's', '开新的一局', '扣备战道具，不扣体力'],
+      ['got', 2, 1, 'd', '时限内有回复吗？', ''],
+      ['lost', 1, 1, 'x', '提示没网，留在关前', '记下「没进去过」'],
+      ['load', 2, 2, 'c', '载入关卡', ''],
+      ['ok', 3, 2, 'd', '载入成功吗？', ''],
+      ['mark', 4, 2, 'c', '记下「进去了」', '关卡画面出来的那一刻'],
+      ['lvl', 4, 3, 'j', '关卡里', '', { to: 'level' }],
+      ['bad', 3, 3, 'x', '回大厅，提示失败', '记下「没进去过」'],
+      ['kill', 0, 3, 'p', '这期间被杀掉', '还没看到关卡画面'],
+      ['re', 1, 3, 'j', '登录时撤销', '', { to: 'last' }],
+    ],
+    edges: [
+      ['click', 'send', '', 'nolk'], ['send', 'last', '', 'nlk'], ['last', 'chk', '', 'nlk'], ['chk', 'deny', '不够', ''], ['chk', 'open', '够', 'nlk'],
+      ['open', 'got', '', 'nl'], ['got', 'load', '有', 'n'], ['got', 'lost', '没有', 'l'], ['send', 'lost', '没送到', 'o'],
+      ['lost', 'click', '重试', 'ol', { fs: 'l', ts: 'b' }],
+      ['load', 'ok', '', 'n'], ['ok', 'mark', '成功', 'n'], ['ok', 'bad', '失败', ''], ['mark', 'lvl', '', 'n'], ['kill', 're', '', 'k'],
+    ] },
+  { id: 'level', name: '关卡里', note: '玩家的每一步都不等网络。只要程序还在，断多久都能接着打；程序没了就判负。',
+    nodes: [
+      ['op', 0, 0, 'p', '玩家动一下', ''],
+      ['kind', 1, 0, 'd', '是哪一种？', ''],
+      ['mv', 2, 0, 'c', '本地马上算', '不等网络'],
+      ['end', 3, 0, 'd', '这一局完了吗？', ''],
+      ['win', 4, 0, 'j', '过关', '', { to: 'win' }],
+      ['lose', 3, 1, 'j', '失败', '', { to: 'lose' }],
+      ['quit', 4, 1, 'p', '主动退出', '先提示会扣体力'],
+      ['has', 1, 1, 'd', '道具或金币够吗？', '看手机里的数量'],
+      ['use', 2, 1, 'c', '马上生效', '记一条花费，带序号'],
+      ['pay', 1, 2, 'j', '花真钱', '', { to: 'pay' }],
+      ['bg', 2, 2, 'c', '后台报给后端', '玩家没有感觉'],
+      ['bok', 3, 2, 'd', '收到回复了吗？', ''],
+      ['del', 4, 2, 'c', '划掉这一条', ''],
+      ['keep', 3, 3, 'c', '留着，不打断玩家', '进关、登录时也会带上'],
+      ['sw', 0, 4, 'p', '切到后台、来电话', ''],
+      ['live', 1, 4, 'd', '程序还在吗？', ''],
+      ['cont', 2, 4, 'p', '回来接着打', ''],
+      ['kill', 0, 5, 'p', '闪退、没电、被杀掉', ''],
+      ['re', 1, 5, 'j', '登录时判负', '', { to: 'last' }],
+      ['dev', 3, 5, 'p', '另一台手机登录', '同一个账号'],
+      ['gone', 4, 5, 's', '马上判负', '这台打完也不认', { open: 1 }],
+    ],
+    edges: [
+      ['op', 'kind', '', 'nol'], ['kind', 'mv', '走棋', 'nol'], ['mv', 'end', '', 'nol'], ['end', 'win', '过关', 'nol'], ['end', 'lose', '失败', 'nol'],
+      ['end', 'op', '没完，接着走', 'nol', { fs: 't', ts: 't' }], ['quit', 'lose', '', 'nol'],
+      ['kind', 'has', '道具、买步', 'nol'], ['has', 'use', '够', 'nol'], ['use', 'mv', '', 'nol'], ['has', 'pay', '不够', ''],
+      ['use', 'bg', '', 'nol'], ['bg', 'bok', '', 'nol'], ['bok', 'del', '收到', 'nl'], ['bok', 'keep', '没有', 'ol'], ['keep', 'bg', '再报', 'ol', { fs: 'l', ts: 'b' }],
+      ['sw', 'live', '', 'k'], ['live', 'cont', '还在', ''], ['live', 're', '不在了', 'k'], ['kill', 're', '', 'k'], ['dev', 'gone', '', 'd'],
+    ] },
+  { id: 'win', name: '过关', note: '最后一步一算完，先把录像存进手机，再放动画。所以从这一刻起，断网和杀进程都不会把赢的局变成输。',
+    nodes: [
+      ['end', 0, 0, 'c', '算完，确定过关', '先把录像存进手机'],
+      ['show', 1, 0, 'p', '放胜利秀', '同时把录像报上去'],
+      ['got', 2, 0, 'd', '收到回复了吗？', '胜利秀后再等 3 秒', { open: 1 }],
+      ['say', 3, 0, 'd', '后端认吗？', ''],
+      ['rew', 4, 0, 'p', '过关界面，奖励到账', ''],
+      ['no', 3, 1, 'x', '说明原因，不发奖励', '例如另一台手机登录过'],
+      ['late', 2, 1, 'p', '过关界面照常出来', '奖励写「联网后到账」', { open: 1 }],
+      ['bg', 2, 2, 'c', '后台接着报', '同一个局号，不会重复发'],
+      ['when', 2, 3, 'd', '报上了吗？', ''],
+      ['add', 3, 3, 'p', '补上奖励', '在哪个界面就在哪弹'],
+      ['next', 2, 4, 'j', '进关、登录时带上', '', { to: 'last' }],
+      ['kill', 0, 2, 'p', '这期间被杀掉', '从最后一步算完起'],
+      ['re', 1, 2, 'j', '登录时算过关', '', { to: 'last' }],
+    ],
+    edges: [
+      ['end', 'show', '', 'nold'], ['show', 'got', '', 'nold'], ['got', 'say', '收到', 'nd'], ['say', 'rew', '认', 'n'], ['say', 'no', '不认', 'd'],
+      ['got', 'late', '没有', 'ol'], ['late', 'bg', '', 'ol'], ['bg', 'when', '', 'ol'], ['when', 'add', '报上了', 'l'], ['when', 'next', '一直没有', 'o'],
+      ['kill', 're', '', 'k'],
+    ] },
+  { id: 'lose', name: '失败', note: '失败报没报上都一样：后端只要还记着这一局没结，下次进关或登录就会判负。一局只扣一次。',
+    nodes: [
+      ['out', 0, 0, 'p', '步数用完', ''],
+      ['buy', 1, 0, 'd', '买步吗？', '金币够就不等网络'],
+      ['back', 2, 0, 'j', '回到关卡里', '', { to: 'level' }],
+      ['quit', 0, 1, 'p', '主动退出', '先提示会扣体力'],
+      ['stuck', 0, 2, 'p', '没有可走的步', '洗牌也没用'],
+      ['lose', 1, 1, 'c', '算失败', '体力先显示少 1 点'],
+      ['face', 2, 1, 'p', '失败界面马上出来', '不等网络'],
+      ['rep', 3, 1, 'c', '后台报失败', ''],
+      ['got', 4, 1, 'd', '送到了吗？', ''],
+      ['wait', 4, 0, 'j', '下次进关、登录判负', '', { to: 'last' }],
+      ['now', 4, 2, 's', '判负', '扣 1 点体力，断连胜'],
+      ['pick', 2, 2, 'd', '玩家点什么？', ''],
+      ['again', 3, 2, 'j', '再来一次', '', { to: 'enter' }],
+      ['hall', 2, 3, 'p', '回大厅', ''],
+      ['kill', 0, 3, 'p', '这期间被杀掉', '买步窗口、失败界面'],
+      ['re', 1, 3, 'j', '登录时判负', '', { to: 'last' }],
+    ],
+    edges: [
+      ['out', 'buy', '', 'nol'], ['buy', 'back', '买', 'nol'], ['buy', 'lose', '不买', 'nol'], ['quit', 'lose', '', 'nol'], ['stuck', 'lose', '', 'nol', { fs: 'r', ts: 'b' }],
+      ['lose', 'face', '', 'nol'], ['face', 'rep', '', 'nol'], ['rep', 'got', '', 'nol'], ['got', 'wait', '没有', 'o'], ['got', 'now', '送到了', 'nl'],
+      ['face', 'pick', '', 'nol'], ['pick', 'again', '再来', 'nol'], ['pick', 'hall', '回大厅', 'nol'], ['kill', 're', '', 'k'],
+    ] },
+  { id: 'last', name: '后端结上一局', note: '登录和进关都先走这一张。结完以后，登录的进大厅，进关的接着看体力。不结完就不往下走。',
+    nodes: [
+      ['login', 0, 0, 'p', '重新打开，登录', ''],
+      ['enter', 0, 1, 'p', '点开始，进关', ''],
+      ['req', 1, 0, 'c', '请求里带上「上一局」', '局号、结果、没报的花费'],
+      ['spend', 2, 0, 's', '先扣没报的花费', '同一条只扣一次'],
+      ['open', 3, 0, 'd', '上一局还没结吗？', '后端自己记着'],
+      ['skip', 4, 0, 's', '不再结', '把上次的结果发回'],
+      ['say', 3, 1, 'd', '手机怎么说？', ''],
+      ['void', 4, 1, 's', '撤销这一局', '不扣体力，退备战道具', { open: 1 }],
+      ['calc', 3, 2, 's', '用录像重算', ''],
+      ['same', 3, 3, 'd', '真的过关了吗？', ''],
+      ['win', 4, 3, 's', '按过关结', '发奖励，不扣体力'],
+      ['diff', 3, 4, 's', '怎么处理待定', '', { open: 1 }],
+      ['lose', 2, 1, 's', '判负', '断连胜，花掉的不退'],
+      ['inf', 2, 2, 'd', '有无限体力吗？', '看进关的时候', { open: 1 }],
+      ['free', 1, 2, 's', '不扣体力', ''],
+      ['minus', 2, 3, 's', '扣 1 点，最少到 0', '从进关时间开始恢复', { open: 1 }],
+      ['old', 0, 4, 's', '晚到的旧请求', '局号比现在的小'],
+      ['ignore', 1, 4, 's', '不理', '不会把新的一局判负'],
+    ],
+    edges: [
+      ['login', 'req', '', 'nokd'], ['enter', 'req', '', 'nol', { fs: 'r', ts: 'b' }], ['req', 'spend', '', 'nolkd'], ['spend', 'open', '', 'nolkd'],
+      ['open', 'skip', '结过了', 'nl'], ['open', 'say', '没结', 'olkd'],
+      ['say', 'void', '没进去过', 'lk'], ['say', 'calc', '打赢了', 'ok'], ['say', 'lose', '其它', 'okd'],
+      ['calc', 'same', '', 'ok'], ['same', 'win', '是', 'ok'], ['same', 'diff', '对不上', ''],
+      ['lose', 'inf', '', 'okd'], ['inf', 'free', '有', 'okd'], ['inf', 'minus', '没有', 'okd'], ['old', 'ignore', '', 'l'],
+    ] },
+  { id: 'pay', name: '关卡里花真钱', note: '唯一必须等的地方。钱和这一局分开算：付款时被杀掉，局照样判负，付了的钱照样到账。',
+    nodes: [
+      ['want', 0, 0, 'p', '去商店买', ''],
+      ['net', 1, 0, 'd', '连得上吗？', ''],
+      ['no', 1, 1, 'x', '买不了，提示没网', '回到关卡里'],
+      ['plat', 2, 0, 'x', '平台的付款窗口', '要等平台回话'],
+      ['say', 3, 0, 'd', '平台怎么说？', ''],
+      ['can', 4, 0, 'p', '取消了，没扣钱', '回到关卡里'],
+      ['unk', 4, 1, 'x', '平台没回话', '留着单子，下次登录再问'],
+      ['conf', 3, 1, 'c', '把单子报给后端', '先在手机里存一份'],
+      ['got', 3, 2, 'd', '后端确认了吗？', ''],
+      ['give', 4, 2, 'p', '到账', '同一张单子只发一次'],
+      ['keep', 3, 3, 'x', '提示稍后到账', '不用再付一次'],
+      ['kill', 0, 3, 'p', '付款时被杀掉', ''],
+      ['re', 1, 3, 'c', '登录后接着确认单子', '局另外判负'],
+    ],
+    edges: [
+      ['want', 'net', '', 'nol'], ['net', 'plat', '连得上', 'nl'], ['net', 'no', '连不上', 'o'], ['plat', 'say', '', 'nl'],
+      ['say', 'can', '', ''], ['say', 'unk', '', '', { fs: 'r', ts: 'l' }], ['say', 'conf', '付了', 'nl'], ['conf', 'got', '', 'nl'],
+      ['got', 'give', '确认了', 'nl'], ['got', 'keep', '没有', 'l'], ['keep', 'conf', '再报', 'l', { fs: 'l', ts: 'l' }], ['kill', 're', '', 'k'],
+    ] },
+];
+
+const W = 176, H = 56, PX = 240, PY = 104, NS = 'http://www.w3.org/2000/svg';
+const make = (tag, attrs, parent, text) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const mx = c => c * PX + W / 2, my = r => r * PY + H / 2;
+const port = (n, side) => ({ l: [n.x, n.y + H / 2], r: [n.x + W, n.y + H / 2], t: [n.x + W / 2, n.y], b: [n.x + W / 2, n.y + H] })[side];
+
+function route(a, b, o) {
+  let fs = o.fs, ts = o.ts;
+  if (!fs) {
+    if (a.row === b.row) [fs, ts] = a.col < b.col ? ['r', 'l'] : ['l', 'r'];
+    else [fs, ts] = a.row < b.row ? ['b', 't'] : ['t', 'b'];
+  }
+  const p = port(a, fs), q = port(b, ts), flat = s => s === 'l' || s === 'r';
+  let mid = [];
+  if (o.via) mid = o.via.map(([c, r]) => [mx(c), my(r)]);
+  else if (fs === ts && flat(fs)) { const x = fs === 'l' ? Math.min(p[0], q[0]) - 32 : Math.max(p[0], q[0]) + 32; mid = [[x, p[1]], [x, q[1]]]; }
+  else if (fs === ts) { const y = Math.min(p[1], q[1]) - 28; mid = [[p[0], y], [q[0], y]]; }
+  else if (flat(fs) && flat(ts)) { if (p[1] !== q[1]) { const x = q[0] + (ts === 'l' ? -32 : 32); mid = [[x, p[1]], [x, q[1]]]; } }
+  else if (flat(fs)) mid = [[q[0], p[1]]];
+  else if (flat(ts)) mid = [[p[0], q[1]]];
+  return { pts: [p, ...mid, q], fs, ts };
+}
+function draw(pts) {
+  let d = 'M' + pts[0];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [a, b, c] = [pts[i - 1], pts[i], pts[i + 1]];
+    const step = (from, to) => { const l = Math.hypot(to[0] - from[0], to[1] - from[1]), k = Math.min(7, l / 2) / l; return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k]; };
+    d += 'L' + step(b, a) + 'Q' + b + ' ' + step(b, c);
+  }
+  return d + 'L' + pts[pts.length - 1];
+}
+const shape = (n, g) => {
+  const { x, y } = n;
+  if (n.kind === 'd') make('path', { class: 'box', d: `M${x + 14} ${y}H${x + W - 14}L${x + W} ${y + H / 2}L${x + W - 14} ${y + H}H${x + 14}L${x} ${y + H / 2}Z` }, g);
+  else make('rect', { class: 'box', x, y, width: W, height: H, rx: n.kind === 'j' ? H / 2 : 4 }, g);
+};
+
+document.querySelector('#cases tbody').innerHTML = CASES.map(([when, off, kill, energy, id]) =>
+  `<tr><td>${when}</td><td>${off}</td><td>${kill}</td><td><span class="tag${energy === '不扣' ? ' free' : ''}">${energy}</span></td><td><a href="#${id}">图 ${CHARTS.findIndex(c => c.id === id) + 1}</a></td></tr>`).join('');
+
+const drawn = [];
+CHARTS.forEach((chart, i) => {
+  const sec = document.createElement('section');
+  sec.id = chart.id;
+  sec.innerHTML = `<h2>图 ${i + 1}　${chart.name}</h2><p>${chart.note}</p><p class="none">这种状态不经过这张图。</p><div class="sheet"></div>`;
+  document.getElementById('charts').appendChild(sec);
+  const nodes = {};
+  chart.nodes.forEach(([id, col, row, kind, title, sub, o = {}]) => nodes[id] = { id, col, row, kind, title, sub, o, x: col * PX, y: row * PY });
+  const all = Object.values(nodes), cols = Math.max(...all.map(n => n.col)), rows = Math.max(...all.map(n => n.row));
+  const w = cols * PX + W + 112, h = rows * PY + H + 104;
+  const svg = make('svg', { style: `max-width:${w}px`, viewBox: `-56 -52 ${w} ${h}`, role: 'group', 'aria-label': chart.name + '流程图' });
+  sec.querySelector('.sheet').appendChild(svg);
+  const wires = make('g', {}, svg), boxes = make('g', {}, svg), labels = make('g', {}, svg);
+  const edges = chart.edges.map(([from, to, text, tags, o = {}]) => {
+    const g = make('g', {}, wires), { pts, fs, ts } = route(nodes[from], nodes[to], o);
+    make('path', { class: 'edge', d: draw(pts) }, g);
+    const [q, p] = [pts[pts.length - 1], pts[pts.length - 2]], ux = Math.sign(q[0] - p[0]), uy = Math.sign(q[1] - p[1]);
+    make('path', { class: 'tip', d: `M${q}L${q[0] - ux * 9 - uy * 5} ${q[1] - uy * 9 - ux * 5}L${q[0] - ux * 9 + uy * 5} ${q[1] - uy * 9 + ux * 5}Z` }, g);
+    let label = null;
+    if (text) {
+      const [x, y] = pts[0], far = fs === 't' && pts.length === 4, side = fs === 'l' && ts === 'l';
+      const at = side ? [pts[1][0] - 8, (pts[1][1] + pts[2][1]) / 2 + 4, 'end'] : far ? [(pts[1][0] + pts[2][0]) / 2, pts[1][1] - 6, 'middle'] : fs === 'r' ? [x + 32, y - 8, 'middle'] : fs === 'l' ? [x - 32, y - 8, 'middle'] : [x + 8, y + (fs === 'b' ? 26 : -18), 'start'];
+      label = make('text', { class: 'lab', x: at[0], y: at[1], 'text-anchor': at[2] }, labels, text);
+    }
+    return { from, to, tags, g, label, pts };
+  });
+  all.forEach(n => {
+    const g = n.g = make('g', { class: n.kind + (n.o.open ? ' open' : '') + (n.o.to ? ' go' : '') }, boxes), cx = n.x + W / 2;
+    shape(n, g);
+    let sub = n.sub;
+    if (n.o.to) {
+      const k = CHARTS.findIndex(c => c.id === n.o.to);
+      sub = (sub ? sub + '，' : '') + '见图 ' + (k + 1);
+      g.setAttribute('role', 'link'); g.setAttribute('tabindex', 0); g.setAttribute('aria-label', n.title + '，见图 ' + (k + 1));
+      const go = () => document.getElementById(n.o.to).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      g.addEventListener('click', go);
+      g.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
+    }
+    make('text', { class: 't', x: cx, y: n.y + (sub ? 24 : 33), 'text-anchor': 'middle' }, g, n.title);
+    if (sub) make('text', { class: 'u', x: cx, y: n.y + 43, 'text-anchor': 'middle' }, g, sub);
+  });
+  drawn.push({ sec, nodes, all, edges });
+});
+
+const bar = document.getElementById('states');
+function choose(key) {
+  [...bar.children].forEach(b => b.setAttribute('aria-pressed', b.dataset.key === key));
+  document.getElementById('say').textContent = STATES.find(s => s[0] === key)[2];
+  drawn.forEach(({ sec, nodes, all, edges }) => {
+    const lit = new Set();
+    edges.forEach(e => {
+      const on = key && e.tags.includes(key);
+      e.g.setAttribute('class', !key ? '' : on ? 'on' : 'dim');
+      if (e.label) e.label.classList.toggle('dim', !!key && !on);
+      if (on) { lit.add(nodes[e.from]); lit.add(nodes[e.to]); }
+    });
+    all.forEach(n => n.g.classList.toggle('dim', !!key && !lit.has(n)));
+    sec.classList.toggle('skip', !!key && !lit.size);
+  });
+}
+STATES.forEach(([key, name]) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.dataset.key = key; b.textContent = name;
+  b.onclick = () => choose(key);
+  bar.appendChild(b);
+});
+choose('');
+</script>
+</body>
+</html>
