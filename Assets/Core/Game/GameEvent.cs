@@ -89,6 +89,8 @@ namespace Match3.Game
         Bought,
         /// <summary>连胜奖励有地方放了，一次全部放下：Value 是几颗，后面紧跟着它们各自的 <see cref="Rewarded"/>。平常在开局时，那时放不下的，就在后来的某一步。</summary>
         StreakGiven,
+        /// <summary>外面要数的，数到了 To 格的 Entity，跟在它死亡或合成出来那一条后面：From 是数的哪一样，见 <see cref="Tally.Id"/>，Value 是这一局到现在一共几个。</summary>
+        Tallied,
     }
 
     /// <summary>核心里发生的一件事。画面只照着这些播放，不参与计算。</summary>
@@ -153,6 +155,8 @@ namespace Match3.Game
         internal static GameEvent Bought(int moves) => new GameEvent(EventKind.Bought, Entity.None, 0, value: moves);
         internal static GameEvent StreakGiven(int count) => new GameEvent(EventKind.StreakGiven, Entity.None, 0, value: count);
 
+        internal static GameEvent Tallied(int id, int total, Entity entity, int cell) => new GameEvent(EventKind.Tallied, entity, cell, id, value: total);
+
         /// <summary>同一件事，只是它的样子后来定了别的。</summary>
         internal GameEvent With(Traits traits) => new GameEvent(Kind, Entity, To, From, Other, Value, Damage, Piece, traits);
 
@@ -187,6 +191,7 @@ namespace Match3.Game
                 case EventKind.AllSetOff: return "一起引爆";
                 case EventKind.Bought: return "买了 " + Value + " 步";
                 case EventKind.StreakGiven: return "连胜奖励 " + Value + " 颗";
+                case EventKind.Tallied: return "数到 第 " + From + " 样 " + Entity + " @" + To + " 共 " + Value;
                 default: return Kind + " " + Entity + " @" + To;
             }
         }

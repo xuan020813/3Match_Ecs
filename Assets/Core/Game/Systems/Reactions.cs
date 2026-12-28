@@ -46,6 +46,9 @@ namespace Match3.Game
     /// </summary>
     public interface IOnCounted : IReaction { void OnCounted(GameState state, in Counted counted); }
 
+    /// <summary>匹配合成出了一颗，已经放在棋盘上。只能看，不能改局面。两颗组合成的、彩球变出来的、送的都不通知。</summary>
+    public interface IOnMerged : IReaction { void OnMerged(GameState state, Entity made); }
+
     /// <summary>一轮打完：匹配、爆炸、寻路都结算完了，还没有下落。又发起了攻击，或者又报了数，就再来一次。</summary>
     public interface IOnAttacksDone : IReaction { void OnAttacksDone(GameState state); }
 
@@ -88,6 +91,7 @@ namespace Match3.Game
         readonly IOnHurt[] hurt;
         readonly IOnEmptied[] emptied;
         readonly IOnCounted[] counted;
+        readonly IOnMerged[] merged;
         readonly IOnAttacksDone[] attacksDone;
         readonly IOnFallen[] fallen;
         readonly IOnFirstFall[] firstFall;
@@ -105,6 +109,7 @@ namespace Match3.Game
             hurt = systems.OfType<IOnHurt>().ToArray();
             emptied = systems.OfType<IOnEmptied>().ToArray();
             counted = systems.OfType<IOnCounted>().ToArray();
+            merged = systems.OfType<IOnMerged>().ToArray();
             attacksDone = systems.OfType<IOnAttacksDone>().ToArray();
             fallen = systems.OfType<IOnFallen>().ToArray();
             firstFall = systems.OfType<IOnFirstFall>().ToArray();
@@ -119,6 +124,7 @@ namespace Match3.Game
         public void Died(GameState state, Entity entity) { foreach (var system in died) system.OnDied(state, entity); }
         public void Hurt(GameState state, Entity entity, in Attack attack, DamageKinds kind, int cell) { foreach (var system in hurt) system.OnHurt(state, entity, attack, kind, cell); }
         public void Counted(GameState state, in Counted count) { foreach (var system in counted) system.OnCounted(state, count); }
+        public void Merged(GameState state, Entity made) { foreach (var system in merged) system.OnMerged(state, made); }
         public void AttacksDone(GameState state) { foreach (var system in attacksDone) system.OnAttacksDone(state); }
 
         public bool CanHurt(GameState state, Entity entity, DamageKinds kind, Colors color)

@@ -39,6 +39,7 @@ namespace Match3.Game
                         if (IsGone(state, i)) state.Events.Add(GameEvent.Merged(members[i].Entity, members[i].Cell, cell));
                     var made = Lifecycle.Spawn(state, plan.Rule.Product, cell, plan.Rule.Axis);
                     state.JustMade.Add(made);
+                    state.Reactions.Merged(state, made);
                     if (plan.Rule.Trigger) TriggerSystem.SetOff(state, made);
                 }
                 start = plan.End;

@@ -31,6 +31,8 @@ namespace Match3.Server
         public Outcome Outcome { get; init; }
         public int MovesLeft { get; init; }
         public ulong Checksum { get; init; }
+        /// <summary>收集活动的每种目标收集到了几个，重算出来的。只有叫它数的才有；录像有效、而且过关了才能用。</summary>
+        public IReadOnlyDictionary<ActivityTarget, int> Activity { get; init; } = new Dictionary<ActivityTarget, int>();
     }
 
     /// <summary>用同一份核心把一局重算一遍。</summary>
@@ -45,7 +47,9 @@ namespace Match3.Server
         /// <param name="keys">后端自己判断这一局该带哪些 key，例如查它存的连胜。不给就信录像里的，只适合离线核对。</param>
         /// <param name="streak">后端自己判断这一局该送哪些连胜奖励，写棋子的编号；没有该送的要给空的，不能不给。不给就信录像里的，也只适合离线核对。先后不算。</param>
         /// <param name="preBoosts">玩家这一局用掉了哪些备战道具，同上。</param>
-        public Verification Verify(Replay replay, IReadOnlyCollection<string> keys = null, IReadOnlyCollection<string> streak = null, IReadOnlyCollection<string> preBoosts = null)
+        /// <param name="activity">玩家进关时参加的收集活动，各要收集什么。没有就不给。</param>
+        public Verification Verify(Replay replay, IReadOnlyCollection<string> keys = null, IReadOnlyCollection<string> streak = null, IReadOnlyCollection<string> preBoosts = null,
+            IReadOnlyCollection<ActivityTarget> activity = null)
         {
             if (!content.TryGetLevel(replay.Level, out var config))
                 return new Verification { Verdict = Verdict.UnknownLevel, Detail = "没有关卡 " + replay.Level };
@@ -61,7 +65,7 @@ namespace Match3.Server
             if (WrongGifts(config, "备战道具", replay.PreBoosts, preBoosts) is string wrongBoosts) return new Verification { Verdict = Verdict.WrongGifts, Detail = wrongBoosts };
 
             var runner = new BoardRunner();
-            var state = runner.NewGame(config.WithGifts(replay.Streak, replay.PreBoosts), replay.Seed, replay.Keys);
+            var state = runner.NewGame(config.WithGifts(replay.Streak, replay.PreBoosts).WithActivity(activity?.ToArray() ?? Array.Empty<ActivityTarget>()), replay.Seed, replay.Keys);
             int? differentFrom = null;
             for (int i = 0; i < replay.Steps.Count; i++)
             {
@@ -93,6 +97,7 @@ namespace Match3.Server
             Outcome = state.Outcome,
             MovesLeft = state.MovesLeft,
             Checksum = state.Checksum(),
+            Activity = state.Activity(),
         };
     }
 }

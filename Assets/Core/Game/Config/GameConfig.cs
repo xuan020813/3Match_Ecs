@@ -23,6 +23,8 @@ namespace Match3.Game
         /// <summary>由配置内容算出来。客户端和后端的不同，就不能互相校验。</summary>
         public string Version { get; }
         public IReadOnlyList<BoosterDef> Boosters { get; }
+        /// <summary>这一局里替外面数的，见 <see cref="WithTallies"/>。平常没有。</summary>
+        public IReadOnlyList<Tally> Tallies { get; private set; } = Array.Empty<Tally>();
 
         /// <summary>编号是 <paramref name="id"/> 的道具，没有就是 null。</summary>
         public BoosterDef BoosterOf(string id) => IndexOfBooster(id) is int at && at >= 0 ? Boosters[at] : null;
@@ -64,6 +66,14 @@ namespace Match3.Game
             return piece >= 0 && BoardRules.CanReward(Pieces[piece]) && Rules.Replaces.All(rule => rule.From != piece || BoardRules.CanReward(Pieces[rule.To]));
         }
 
+        /// <summary>这一局里另外数这几样，数到几个看 <see cref="GameState.Tallies"/>。返回新的一份，原来的不动；数不数，盘面、校验码、录像都一样。</summary>
+        public GameConfig WithTallies(IReadOnlyList<Tally> tallies)
+        {
+            var config = (GameConfig)MemberwiseClone();
+            config.Tallies = tallies;
+            return config;
+        }
+
         int[] replaced;   // 每种棋子换成哪一种，没有要换的就是 null
 
         /// <summary>这一局里，这种棋子换成了哪一种。摆的、补的、合成的都已经换好了，只有自己从参数里挑棋子来放的系统才要问。</summary>
@@ -76,7 +86,7 @@ namespace Match3.Game
         internal GameConfig With(IEnumerable<string> keys)
         {
             var to = Rules.ReplacedBy(keys, Pieces.Count);
-            return to == null ? this : new GameConfig(Pieces, Rules.Replaced(to, Pieces), Level.Replaced(to, Pieces), Version, Boosters) { replaced = to };
+            return to == null ? this : new GameConfig(Pieces, Rules.Replaced(to, Pieces), Level.Replaced(to, Pieces), Version, Boosters) { replaced = to, Tallies = Tallies };
         }
     }
 }

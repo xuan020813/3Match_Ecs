@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Match3.Authoring.Editor;
 using Match3.Client;
+using Match3.Content;
 using Match3.Ecs;
 using Match3.Game;
 using NUnit.Framework;
@@ -59,6 +60,31 @@ namespace Match3.Tests.EditMode
                 Assert.IsTrue(planned.Acts.Where(act => act.At > start + Near && act.At < last + Timing.Reward - Near).All(act => act.Act == PieceAct.Appear));
                 foreach (var (one, _) in made)
                     Assert.AreEqual(last + Timing.Reward, planned.Acts.Where(act => act.Who.Entity == one && act.Act != PieceAct.Appear).Min(act => act.At), Near, "一起引爆");
+            }
+        }
+
+        /// <summary>开着收集活动，只是多几条事件：合成、过关、胜利秀，一样的东西在一样的时候演。</summary>
+        [Test]
+        public void Counting_for_an_activity_does_not_change_what_is_shown([Values] bool all)
+        {
+            WaitForAll(all, all, all);
+            goals = new[] { new Goal(KindOf("fruit"), CountKind.Cleared, 4) };
+            tweak = level => level.Moves = 4;
+            Observe(player);
+            for (ulong seed = 1; seed <= 5; seed++) CollectionAssert.AreEqual(Acts(seed, false), Acts(seed, true), "第 " + seed + " 局");
+
+            List<string> Acts(ulong seed, bool counting)
+            {
+                var config = Laid(new[] { "RRYGYBG", "RGRBYBY", "YBGYBGY" });
+                falling = runner.NewGame(counting ? config.WithActivity(ActivityTarget.RedFruit, ActivityTarget.Drone) : config, seed);
+                player.Show(falling);
+                float start = player.Time;
+                var events = runner.Step(falling, PlayerInput.Swap(8, 9)).Events;
+                Assert.AreEqual(Outcome.Won, falling.Outcome);
+                Assert.AreEqual(counting, events.Any(e => e.Kind == EventKind.Tallied));
+                if (counting) Assert.AreEqual(1, falling.Activity()[ActivityTarget.Drone]);
+                Watch(events, Frame);
+                return planned.Acts.Select(act => act.Who.Entity + " " + act.Act + " " + (act.At - start).ToString("F2")).ToList();
             }
         }
 

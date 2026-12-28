@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Match3.Authoring.Editor;
 using Match3.Client;
+using Match3.Content;
 using Match3.Ecs;
 using Match3.Game;
 using NUnit.Framework;
@@ -60,8 +61,8 @@ namespace Match3.Tests.EditMode
         public void Watching_does_not_change_what_is_played()
         {
             views = views.Select((view, i) => i < content.Pieces.Count ? view : Dressed(pieces[i])).ToList();
-            var watched = Played(new GameObject("Watched").transform);
-            var alone = Played(new GameObject("Alone").transform);
+            var watched = Logged("Watched");
+            var alone = Logged("Alone");
             watched.Player.Planned += _ => { };
             for (ulong seed = 101; seed <= 103; seed++)
             {
@@ -73,20 +74,57 @@ namespace Match3.Tests.EditMode
                     foreach (var (one, log) in new[] { watched, alone })
                     {
                         log.Clear();
-                        one.Play(result.Events);
-                        for (float left = 60f; one.Busy && left > 0f; left -= Frame) one.Advance(Frame);
+                        PlayOut(one, result.Events);
                         if (one == alone.Player) CollectionAssert.AreEqual(alone.Log, watched.Log);
                     }
             }
+        }
 
-            (BoardPlayer Player, List<string> Log) Played(Transform board)
+        /// <summary>另外摆一个盘面，把演出来的每一件都记下来。</summary>
+        (BoardPlayer Player, List<string> Log) Logged(string name)
+        {
+            var board = new GameObject(name).transform;
+            board.SetParent(root, false);
+            var one = new BoardPlayer(board, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
+            var log = new List<string>();
+            one.Acted += (piece, act, seconds) => log.Add(one.Time + " " + act + " " + seconds + " " + piece.name + " " + piece.transform.localPosition);
+            return (one, log);
+        }
+
+        static void PlayOut(BoardPlayer one, IReadOnlyList<GameEvent> events)
+        {
+            one.Play(events);
+            for (float left = 60f; one.Busy && left > 0f; left -= Frame) one.Advance(Frame);
+        }
+
+        /// <summary>开着收集活动，只是多几条事件，什么棋子都有的盘面也播得一模一样。</summary>
+        [Test]
+        public void Counting_for_an_activity_does_not_change_what_is_played()
+        {
+            views = views.Select((view, i) => i < content.Pieces.Count ? view : Dressed(pieces[i])).ToList();
+            var plain = Logged("Plain");
+            var counting = Logged("Counting");
+            int told = 0;
+            for (ulong seed = 101; seed <= 106; seed++)
             {
-                board.SetParent(root, false);
-                var one = new BoardPlayer(board, Cell, Ground, Color.white, Color.white, new BoardTiming(), views, preparedFx: 0);
-                var log = new List<string>();
-                one.Acted += (piece, act, seconds) => log.Add(one.Time + " " + act + " " + seconds + " " + piece.name + " " + piece.transform.localPosition);
-                return (one, log);
+                var picker = new Rng(seed);
+                var config = Mixture(ref picker, easy: seed % 2 == 0);
+                var same = picker;
+                GameState state = runner.NewGame(config, seed), other = runner.NewGame(config.WithActivity(ActivityTarget.RedFruit, ActivityTarget.Drone), seed);
+                plain.Player.Show(state);
+                counting.Player.Show(other);
+                while (RandomPlayer.TryStep(runner, state, ref picker, out _, out var result))
+                {
+                    Assert.IsTrue(RandomPlayer.TryStep(runner, other, ref same, out _, out var counted));
+                    plain.Log.Clear();
+                    counting.Log.Clear();
+                    PlayOut(plain.Player, result.Events);
+                    PlayOut(counting.Player, counted.Events);
+                    CollectionAssert.AreEqual(plain.Log, counting.Log, "第 " + seed + " 局\n" + string.Join("\n", counted.Events));
+                    told += counted.Events.Count(e => e.Kind == EventKind.Tallied);
+                }
             }
+            Assert.Greater(told, 0);
         }
 
         static string Said(RecordedStep step, IEnumerable<PlannedAct> acts) => string.Join(" → ", acts.Select(act => step.NameOf(act.Who) + RecordedStep.NameOf(act.Act, act.Who)));

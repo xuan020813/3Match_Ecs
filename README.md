@@ -211,10 +211,12 @@ key 是一串文字，由关卡外面决定带不带，核心不管它是什么�
 | 跳过胜利秀 | 不用叫，停掉画面，照 `GameState` 重新摆一遍 | — |
 | 能不能买步 | `runner.CanBuy(state)`。扣钱以前先问，不能买就不要弹窗 | — |
 | 买步 | 先扣钱，再 `runner.Step(state, PlayerInput.Buy(5, "rocket", "bomb"))`，后面是送的棋子编号，不送就不写 | `Bought`（`Value` 是几步）→ 每一颗：`Rewarded`（`Value` 是 −1）、`Left`、`Spawned`。返回 `CannotBuy` 或 `NoGift` 就是没有买成，局面没有变 |
+| 收集活动 | `config = config.WithActivity(ActivityTarget.RedFruit, ActivityTarget.Drone)`，和开局送的一样，开局以前叫。表里的数字直接转成 `ActivityTarget`，先用 `ActivityRules.Has` 问有没有这条规则，没有的会报错。几个活动收集同一样东西，写一次就行 | `Tallied`（`From` 是哪种目标，`To` 哪一格，`Value` 这一局到现在几个）。总数读 `state.Activity()` |
 | 提示 | `runner.FindHint(state)`，没有就是 null。隔多久叫由画面定 | `From` 晃的那一颗，`To` 换去哪里，`Cells` 凑在一起的那几颗，`Input` 可以直接交给 `Step` |
 
 - 结算用的剩余步数读 `state.MovesLeft`，它不会因为胜利秀变成 0。步数框上的倒数用 `Rewarded` 的 `Value`。
 - 开局送的写在录像开头的 `streak` 和 `preBoosts` 里。后端用 `ReplayVerifier.Verify(录像, key, 连胜奖励, 备战道具)` 核对，和它自己记下的不一样就不认；没有该送的要传空的，不传就等于信了录像。
+- 收集活动不写进录像。后端叫 `Verify` 时用 `activity` 告诉它数哪几种，从 `Verification.Activity` 拿重算出来的数，不用客户端报的；录像有效、而且过关了才能用。
 - 录像里买步是一行 `buy 步数 棋子… 校验码`。后端会照着重算，但**钱有没有付、这一次该送什么，后端要自己拿订单去对**，和道具一样。
 - 现成的例子：`Assets/Client/Runtime/PlaySession.cs` 里的 `Buy` 和 `Tick`，`Assets/LevelEditor/Runtime/TrialView.Help.cs`。
 

@@ -35,6 +35,7 @@ namespace Match3.Game
             new BecomesSystem(),
             new HidesSystem(),
             new RollUpSystem(),
+            new TallySystem(),
         };
     }
 }

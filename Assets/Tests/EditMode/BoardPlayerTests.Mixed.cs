@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Match3.Client;
+using Match3.Content;
 using Match3.Ecs;
 using Match3.Game;
 using NUnit.Framework;
@@ -30,7 +31,7 @@ namespace Match3.Tests.EditMode
             for (ulong seed = 1; seed <= 25; seed++)
             {
                 var picker = new Rng(seed);
-                var config = Mixture(ref picker, easy: seed % 3 == 0);
+                var config = Mixture(ref picker, easy: seed % 3 == 0).WithActivity(ActivityTarget.RedFruit, ActivityTarget.Drone);
                 var state = runner.NewGame(config, seed);
                 if (seed % 5 == 1)
                 {

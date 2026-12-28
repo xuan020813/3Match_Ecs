@@ -19,6 +19,7 @@ namespace Match3.Game
             Placed = new int[tables.Count == 0 || config.Level.Entrances == null ? 0 : config.Level.Entrances.Count];
             Used = new int[tables.Count][];
             for (int i = 0; i < Used.Length; i++) Used[i] = new int[tables[i].Items.Count];
+            foreach (var tally in config.Tallies) Tallied.Add(tally.Id, 0);
         }
 
         public GameConfig Config { get; }
@@ -39,6 +40,10 @@ namespace Match3.Game
         /// <summary>每条目标还差几个，先后和关卡里写的一样。开局算完才有；没有写目标的关卡一直是空的。</summary>
         public IReadOnlyList<GoalProgress> Goals => GoalList;
         internal GoalProgress[] GoalList = System.Array.Empty<GoalProgress>();
+
+        /// <summary>外面要数的每一样，这一局数到了几个，用 <see cref="Tally.Id"/> 查。不算局面。</summary>
+        public IReadOnlyDictionary<int, int> Tallies => Tallied;
+        internal Dictionary<int, int> Tallied { get; } = new Dictionary<int, int>();
 
         /// <summary>等着结算的攻击。一步走完时总是空的。</summary>
         public AttackQueue Attacks { get; } = new AttackQueue();
