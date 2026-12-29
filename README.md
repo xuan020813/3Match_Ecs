@@ -2,6 +2,8 @@
 
 Unity 三消游戏的新工程：玩法核心是纯 C#，Unity 和后端编译同一份源码。背景、规矩和后续顺序见 [docs/brief.md](docs/brief.md)，每个组件怎么用见 [docs/components.md](docs/components.md)。
 
+**2026-12-28 起，棋子、关卡和它们的编辑器都搬到了旧客户端**，以后在那边改，见 [docs/legacy-hookup.md](docs/legacy-hookup.md)。
+
 环境：Unity 6000.3.29f1、URP 17.3.0、.NET 10 SDK。
 
 ## 目录
