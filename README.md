@@ -2,7 +2,7 @@
 
 Unity 三消游戏的新工程：玩法核心是纯 C#，Unity 和后端编译同一份源码。背景、规矩和后续顺序见 [docs/brief.md](docs/brief.md)，每个组件怎么用见 [docs/components.md](docs/components.md)。
 
-**2026-12-28 起，棋子、关卡和它们的编辑器都搬到了旧客户端**，以后在那边改，见 [docs/legacy-hookup.md](docs/legacy-hookup.md)。
+**2026-12-28 起，棋子、关卡和它们的编辑器都搬到了旧客户端**，以后在那边改，见 [docs/legacy-hookup.md](docs/legacy-hookup.md)。同一样东西两边概念不同的（例如草地），见 [docs/legacy-concepts.md](docs/legacy-concepts.md)。
 
 环境：Unity 6000.3.29f1、URP 17.3.0、.NET 10 SDK。
 
@@ -239,7 +239,7 @@ key 是一串文字，由关卡外面决定带不带，核心不管它是什么�
 
 ## 还没有做
 
-- 关卡里还没有传送门、绳子、金币和重力。游戏画面里还没有道具栏，也不画提示；道具有几个、买步收多少钱，都在关卡外面，还没有。
+- 关卡里还没有金币和重力。传送门和绳子做在旧客户端里（见 [docs/legacy-hookup.md](docs/legacy-hookup.md)），这个工程没有。游戏画面里还没有道具栏，也不画提示；道具有几个、买步收多少钱，都在关卡外面，还没有。
 - 关卡检查还不会说：雪面铺在永远不走的棋子下面，「清除全部雪面」就完不成。
 - 旧工程有、这里还没有的画面，见 [docs/to-confirm.md](docs/to-confirm.md#旧工程有这次没有搬的)。最大的一块是游戏画面上的目标栏：没有它，收集到的棋子就没有地方可飞。
 - 谁来决定带哪些 key。超级彩球要连胜够了才带 `super_ball`，连胜的数据和「满几关」的配置都还没有，现在只能手动填。`super_ball` 是暂用名。
